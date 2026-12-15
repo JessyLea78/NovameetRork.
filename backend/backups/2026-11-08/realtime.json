@@ -1,0 +1,10 @@
+[
+  {
+    "schemaname": "public",
+    "tablename": "messages"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "notifications"
+  }
+]

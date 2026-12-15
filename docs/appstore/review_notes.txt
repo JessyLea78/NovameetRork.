@@ -1,0 +1,19 @@
+NovaMeet helps people from different countries meet, talk across languages and message each other at the right time. Build 3 addresses guideline 4.3(a) with features built around that purpose:
+
+1. PASSPORT (Home > "Passeport" card, or Search > "Explorer par pays et par langue"): passport card with country, city, local time and languages; "Le monde, maintenant" shows the local time of followed members and whether they are likely awake; language-exchange partners; community countries with their members and posts.
+2. LOCAL TIME IN CHATS (Messages > Yuki Tanaka): the header shows "05:00 à Tokyo" and a night banner says the message will wait until morning.
+3. ON-DEVICE TRANSLATION: a "Traduire (Japonais)" link appears under text written in another language than the device (Yuki's message, posts by Lucas and Yuki). It opens Apple's Translation sheet; NovaMeet's servers are not involved. Also available by long-pressing a message.
+4. LANGUAGES: Profile > Modifier > "Je parle" / "J'apprends". Shared languages and "Échange possible" are shown on profiles.
+5. "AU-DELÀ DES FRONTIÈRES" feed filter on Home: posts from other countries only, with flag and city.
+
+6. VOICE AND VIDEO CALLS (new in this build): Messages > Yuki Tanaka > phone or camera icon in the top bar. Calls are real peer-to-peer WebRTC calls, encrypted (DTLS-SRTP), never recorded or stored; only call metadata (who, when, duration, status) is kept for the in-chat call history. Microphone/camera permission is asked only when a call starts. You can only call someone who follows you or already wrote to you; at most 3 unanswered calls to the same person in 10 minutes; blocking someone ends any call immediately. The demo member Yuki is not operated by a person, so an outgoing call will ring and then show "Pas de réponse" after about 45 seconds; a missed-call entry then appears in the chat. To test a full call with two devices, create a second account, follow each other, and call from the chat.
+7. NOTIFICATIONS: new messages and incoming calls are delivered by push (Apple Push Notification service / PushKit + CallKit on device). Missed calls also appear in the in-app Notifications list.
+
+Privacy: city, country and local time are only shown when the member turns on "Afficher ma ville, mon pays et mon heure locale".
+
+Demo account (already populated): see the sign-in fields of this review form.
+It follows demo members in Japan (Yuki), Brazil (Lucas) and Canada (Maya); Yuki has sent a message. The interface is in French.
+
+Safety: report and block from any profile, post or chat menu; account deletion in Profile > Réglages > Supprimer mon compte.
+
+The "NovaWorld" button on Home only shows a "coming soon" screen and is not a feature of this version.

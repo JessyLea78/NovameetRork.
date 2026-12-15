@@ -1,0 +1,49 @@
+# Cinéma et séries
+1|Comment s'appelle le cow-boy de « Toy Story » ?|Woody|Buzz|Rex|Zigzag
+1|Dans quel film suit-on le lionceau Simba ?|Le Roi lion|Bambi|Le Livre de la jungle|Tarzan
+1|Quel jeune sorcier porte une cicatrice en forme d'éclair ?|Harry Potter|Gandalf|Merlin|Dumbledore
+1|Quelle princesse de Disney perd une pantoufle de verre ?|Cendrillon|Blanche-Neige|Aurore|Ariel
+1|Comment s'appelle l'ogre vert des studios DreamWorks ?|Shrek|Hulk|Le Grinch|Fiona
+1|Dans « La Reine des neiges », comment s'appelle le bonhomme de neige ?|Olaf|Sven|Kristoff|Hans
+1|Quel super-héros est surnommé « l'homme d'acier » ?|Superman|Batman|Iron Man|Captain America
+1|Dans quelle ville vit Batman ?|Gotham City|Metropolis|New York|Star City
+1|Quel petit poisson-clown est recherché par son père Marin ?|Nemo|Dory|Gill|Bubulle
+1|Quelle saga met en scène des Jedi et des Sith ?|Star Wars|Star Trek|Dune|Avatar
+1|Quel personnage s'écrie « Vers l'infini et au-delà ! » ?|Buzz l'Éclair|Woody|Shrek|WALL-E
+1|Dans « Ratatouille », quel animal rêve de devenir chef ?|Un rat|Une souris|Un chat|Un hamster
+1|Comment s'appelle la princesse dans « Aladdin » ?|Jasmine|Ariel|Belle|Mulan
+1|Quel super-héros a été mordu par une araignée ?|Spider-Man|Ant-Man|Batman|Flash
+1|Comment s'appellent les petits personnages jaunes de « Moi, moche et méchant » ?|Les Minions|Les Schtroumpfs|Les Oompa-Loompas|Les Gremlins
+1|Dans « Le Livre de la jungle », comment s'appelle l'ours ?|Baloo|Bagheera|Shere Khan|Kaa
+2|Qui a réalisé le film « Titanic » de 1997 ?|James Cameron|Steven Spielberg|Ridley Scott|Christopher Nolan
+2|Quel acteur incarne Jack Sparrow dans « Pirates des Caraïbes » ?|Johnny Depp|Orlando Bloom|Brad Pitt|Leonardo DiCaprio
+2|Dans quelle série les familles Stark et Lannister se disputent-elles le Trône de fer ?|Game of Thrones|The Witcher|Vikings|The Crown
+2|Quel film de 2009 se déroule sur la lune Pandora ?|Avatar|Interstellar|Dune|Gravity
+2|Dans quelle ville se déroule « Stranger Things » ?|Hawkins|Riverdale|Springfield|Derry
+2|Qui a réalisé « Jurassic Park » ?|Steven Spielberg|George Lucas|James Cameron|Peter Jackson
+2|Quelle série espagnole raconte un braquage de la Fabrique nationale de la monnaie ?|La Casa de Papel|Élite|Narcos|Vis a vis
+2|Dans « Le Seigneur des anneaux », qui porte l'Anneau jusqu'à la montagne du Destin ?|Frodon|Sam|Aragorn|Gandalf
+2|Quel film français de 2011 raconte l'amitié entre Philippe et Driss ?|Intouchables|Bienvenue chez les Ch'tis|Le Dîner de cons|La Grande Vadrouille
+2|Quelle famille jaune vit à Springfield ?|Les Simpson|Les Griffin|Les Pierrafeu|Les Bélier
+2|Quel acteur incarne Iron Man dans l'univers Marvel ?|Robert Downey Jr.|Chris Evans|Chris Hemsworth|Mark Ruffalo
+2|Quel professeur de chimie devient fabricant de drogue dans « Breaking Bad » ?|Walter White|Tony Soprano|Dexter Morgan|Saul Goodman
+2|Quelle série sud-coréenne de Netflix met en scène des jeux d'enfants mortels ?|Squid Game|Kingdom|Alice in Borderland|All of Us Are Dead
+2|Quel film de Pixar se déroule dans la tête d'une jeune fille ?|Vice-versa|Coco|Soul|Là-haut
+2|Quel festival de cinéma décerne la Palme d'or ?|Le Festival de Cannes|La Mostra de Venise|La Berlinale|Les César
+2|Quel acteur incarne Forrest Gump ?|Tom Hanks|Kevin Costner|Tom Cruise|Robin Williams
+3|Quel film a remporté l'Oscar du meilleur film lors de la cérémonie de 2020 ?|Parasite|1917|Joker|Once Upon a Time in Hollywood
+3|Qui a réalisé « Pulp Fiction » ?|Quentin Tarantino|Martin Scorsese|David Fincher|Guy Ritchie
+3|Dans quel film de Stanley Kubrick apparaît l'ordinateur HAL 9000 ?|2001 : l'Odyssée de l'espace|Shining|Orange mécanique|Full Metal Jacket
+3|Quel réalisateur japonais a créé « Le Voyage de Chihiro » ?|Hayao Miyazaki|Isao Takahata|Makoto Shinkai|Mamoru Hosoda
+3|Quel film muet français a remporté l'Oscar du meilleur film en 2012 ?|The Artist|Intouchables|Amour|La Môme
+3|Dans quelle ville se déroule « Breaking Bad » ?|Albuquerque|Las Vegas|Phoenix|El Paso
+3|Qui a réalisé « Inception » ?|Christopher Nolan|Denis Villeneuve|Ridley Scott|David Fincher
+3|Quelle actrice française a remporté l'Oscar pour « La Môme » ?|Marion Cotillard|Audrey Tautou|Juliette Binoche|Léa Seydoux
+3|Combien d'épisodes compte la saga principale « Star Wars » ?|9|6|8|12
+3|Qui a réalisé « Le Fabuleux Destin d'Amélie Poulain » ?|Jean-Pierre Jeunet|Luc Besson|Jacques Audiard|François Ozon
+3|Quel film de Steven Spielberg sorti en 1975 met en scène un requin ?|Les Dents de la mer|Abyss|Orca|Peur bleue
+3|Dans « Friends », quel est le métier de Ross ?|Paléontologue|Chef cuisinier|Acteur|Masseur
+3|Qui a réalisé « Le Parrain » ?|Francis Ford Coppola|Martin Scorsese|Brian De Palma|Sergio Leone
+3|Quel film de Luc Besson est consacré à la plongée en apnée ?|Le Grand Bleu|Nikita|Léon|Subway
+3|Quelle série britannique suit la famille Shelby à Birmingham ?|Peaky Blinders|Downton Abbey|Sherlock|The Crown
+3|Quel acteur a joué le Joker dans « The Dark Knight » en 2008 ?|Heath Ledger|Joaquin Phoenix|Jared Leto|Jack Nicholson

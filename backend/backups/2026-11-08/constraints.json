@@ -1,0 +1,122 @@
+[
+  {
+    "tbl": "profiles",
+    "conname": "username_format",
+    "def": "CHECK ((username ~ '^[a-z0-9._]{3,30}$'::text))"
+  },
+  {
+    "tbl": "profiles",
+    "conname": "profiles_pkey",
+    "def": "PRIMARY KEY (id)"
+  },
+  {
+    "tbl": "private_profiles",
+    "conname": "private_profiles_pkey",
+    "def": "PRIMARY KEY (id)"
+  },
+  {
+    "tbl": "follows",
+    "conname": "follows_check",
+    "def": "CHECK ((follower_id <> following_id))"
+  },
+  {
+    "tbl": "follows",
+    "conname": "follows_pkey",
+    "def": "PRIMARY KEY (follower_id, following_id)"
+  },
+  {
+    "tbl": "posts",
+    "conname": "posts_kind_check",
+    "def": "CHECK ((kind = ANY (ARRAY['photo'::text, 'video'::text, 'text'::text])))"
+  },
+  {
+    "tbl": "posts",
+    "conname": "posts_pkey",
+    "def": "PRIMARY KEY (id)"
+  },
+  {
+    "tbl": "posts",
+    "conname": "posts_visibility_check",
+    "def": "CHECK ((visibility = ANY (ARRAY['public'::text, 'friends'::text])))"
+  },
+  {
+    "tbl": "likes",
+    "conname": "likes_pkey",
+    "def": "PRIMARY KEY (user_id, post_id)"
+  },
+  {
+    "tbl": "saves",
+    "conname": "saves_pkey",
+    "def": "PRIMARY KEY (user_id, post_id)"
+  },
+  {
+    "tbl": "comments",
+    "conname": "comments_pkey",
+    "def": "PRIMARY KEY (id)"
+  },
+  {
+    "tbl": "comments",
+    "conname": "comments_body_check",
+    "def": "CHECK (((char_length(body) >= 1) AND (char_length(body) <= 1000)))"
+  },
+  {
+    "tbl": "stories",
+    "conname": "stories_visibility_check",
+    "def": "CHECK ((visibility = ANY (ARRAY['public'::text, 'friends'::text])))"
+  },
+  {
+    "tbl": "stories",
+    "conname": "stories_pkey",
+    "def": "PRIMARY KEY (id)"
+  },
+  {
+    "tbl": "stories",
+    "conname": "stories_kind_check",
+    "def": "CHECK ((kind = ANY (ARRAY['photo'::text, 'video'::text])))"
+  },
+  {
+    "tbl": "story_reactions",
+    "conname": "story_reactions_pkey",
+    "def": "PRIMARY KEY (story_id, user_id)"
+  },
+  {
+    "tbl": "blocks",
+    "conname": "blocks_pkey",
+    "def": "PRIMARY KEY (blocker_id, blocked_id)"
+  },
+  {
+    "tbl": "reports",
+    "conname": "reports_pkey",
+    "def": "PRIMARY KEY (id)"
+  },
+  {
+    "tbl": "conversations",
+    "conname": "conversations_pkey",
+    "def": "PRIMARY KEY (id)"
+  },
+  {
+    "tbl": "conversation_members",
+    "conname": "conversation_members_pkey",
+    "def": "PRIMARY KEY (conversation_id, user_id)"
+  },
+  {
+    "tbl": "messages",
+    "conname": "messages_media_kind_check",
+    "def": "CHECK (((media_kind IS NULL) OR (media_kind = ANY (ARRAY['photo'::text, 'video'::text, 'audio'::text]))))"
+  },
+  {
+    "tbl": "messages",
+    "conname": "messages_pkey",
+    "def": "PRIMARY KEY (id)"
+  },
+  {
+    "tbl": "notifications",
+    "conname": "notifications_pkey",
+    "def": "PRIMARY KEY (id)"
+  },
+  {
+    "tbl": "notifications",
+    "conname": "notifications_kind_check",
+    "def": "CHECK ((kind = ANY (ARRAY['follow'::text, 'like'::text, 'comment'::text, 'mention'::text, 'message'::text, 'story'::text, 'live'::text, 'invite'::text, 'call'::text, 'world'::text, 'match'::text])))"
+  }
+]

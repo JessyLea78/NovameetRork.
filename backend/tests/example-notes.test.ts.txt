@@ -1,0 +1,47 @@
+// supabase/tests/notes.test.ts: who may read, add, change and delete notes. Run with `bun test` in supabase/tests.
+import { afterAll, beforeAll, expect, test } from "bun:test";
+
+import { createTestDatabase } from "./rls-harness";
+
+const db = await createTestDatabase({ auth: "rork" });
+const alice = { userId: "usr_alice" };
+const bob = { userId: "usr_bob" };
+
+beforeAll(async () => {
+  await db.admin(`insert into profiles (id, name) values ('usr_alice', 'Alice'), ('usr_bob', 'Bob')`);
+  await db.admin(`insert into notes (user_id, title) values ('usr_alice', 'Alice''s note'), ('usr_bob', 'Bob''s note')`);
+});
+
+afterAll(() => db.close());
+
+test("a user reads only their own notes", async () => {
+  const titles = await db.as(alice, (q) => q("select title from notes order by title"));
+  expect(titles).toEqual([{ title: "Alice's note" }]);
+});
+
+test("a signed-out visitor reads no notes", async () => {
+  expect(await db.as("anon", (q) => q("select id from notes"))).toEqual([]);
+});
+
+test("a user adds a note of their own", async () => {
+  const added = await db.as(alice, (q) => q("insert into notes (user_id, title) values ('usr_alice', 'New') returning title"));
+  expect(added).toEqual([{ title: "New" }]);
+});
+
+test("a user cannot add a note in someone else's name", async () => {
+  const insert = db.as(alice, (q) => q("insert into notes (user_id, title) values ('usr_bob', 'Forged')"));
+  await expect(insert).rejects.toThrow(/row-level security/);
+});
+
+test("a user cannot change or delete someone else's note", async () => {
+  const changed = await db.as(alice, (q) => q("update notes set title = 'Hacked' where user_id = 'usr_bob' returning id"));
+  const deleted = await db.as(alice, (q) => q("delete from notes where user_id = 'usr_bob' returning id"));
+  expect([changed, deleted]).toEqual([[], []]);
+  expect(await db.admin("select title from notes where user_id = 'usr_bob'")).toEqual([{ title: "Bob's note" }]);
+});
+
+test("a user changes and deletes a note of their own", async () => {
+  const changed = await db.as(alice, (q) => q("update notes set title = 'Edited' where user_id = 'usr_alice' returning title"));
+  const deleted = await db.as(alice, (q) => q("delete from notes where user_id = 'usr_alice' returning title"));
+  expect([changed, deleted]).toEqual([[{ title: "Edited" }], [{ title: "Alice's note" }]]);
+});

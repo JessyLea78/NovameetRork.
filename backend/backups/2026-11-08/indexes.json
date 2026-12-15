@@ -1,0 +1,147 @@
+[
+  {
+    "tablename": "blocks",
+    "indexname": "blocks_pkey",
+    "indexdef": "CREATE UNIQUE INDEX blocks_pkey ON public.blocks USING btree (blocker_id, blocked_id)"
+  },
+  {
+    "tablename": "comments",
+    "indexname": "comments_post_idx",
+    "indexdef": "CREATE INDEX comments_post_idx ON public.comments USING btree (post_id, created_at)"
+  },
+  {
+    "tablename": "comments",
+    "indexname": "comments_pkey",
+    "indexdef": "CREATE UNIQUE INDEX comments_pkey ON public.comments USING btree (id)"
+  },
+  {
+    "tablename": "conversation_members",
+    "indexname": "conv_members_user_idx",
+    "indexdef": "CREATE INDEX conv_members_user_idx ON public.conversation_members USING btree (user_id)"
+  },
+  {
+    "tablename": "conversation_members",
+    "indexname": "conversation_members_pkey",
+    "indexdef": "CREATE UNIQUE INDEX conversation_members_pkey ON public.conversation_members USING btree (conversation_id, user_id)"
+  },
+  {
+    "tablename": "conversations",
+    "indexname": "conversations_pkey",
+    "indexdef": "CREATE UNIQUE INDEX conversations_pkey ON public.conversations USING btree (id)"
+  },
+  {
+    "tablename": "follows",
+    "indexname": "follows_following_idx",
+    "indexdef": "CREATE INDEX follows_following_idx ON public.follows USING btree (following_id)"
+  },
+  {
+    "tablename": "follows",
+    "indexname": "follows_pkey",
+    "indexdef": "CREATE UNIQUE INDEX follows_pkey ON public.follows USING btree (follower_id, following_id)"
+  },
+  {
+    "tablename": "likes",
+    "indexname": "likes_pkey",
+    "indexdef": "CREATE UNIQUE INDEX likes_pkey ON public.likes USING btree (user_id, post_id)"
+  },
+  {
+    "tablename": "likes",
+    "indexname": "likes_post_idx",
+    "indexdef": "CREATE INDEX likes_post_idx ON public.likes USING btree (post_id)"
+  },
+  {
+    "tablename": "messages",
+    "indexname": "messages_conv_idx",
+    "indexdef": "CREATE INDEX messages_conv_idx ON public.messages USING btree (conversation_id, created_at)"
+  },
+  {
+    "tablename": "messages",
+    "indexname": "messages_pkey",
+    "indexdef": "CREATE UNIQUE INDEX messages_pkey ON public.messages USING btree (id)"
+  },
+  {
+    "tablename": "notifications",
+    "indexname": "notifications_user_idx",
+    "indexdef": "CREATE INDEX notifications_user_idx ON public.notifications USING btree (user_id, created_at DESC)"
+  },
+  {
+    "tablename": "notifications",
+    "indexname": "notifications_pkey",
+    "indexdef": "CREATE UNIQUE INDEX notifications_pkey ON public.notifications USING btree (id)"
+  },
+  {
+    "tablename": "posts",
+    "indexname": "posts_created_idx",
+    "indexdef": "CREATE INDEX posts_created_idx ON public.posts USING btree (created_at DESC)"
+  },
+  {
+    "tablename": "posts",
+    "indexname": "posts_hashtags_idx",
+    "indexdef": "CREATE INDEX posts_hashtags_idx ON public.posts USING gin (hashtags)"
+  },
+  {
+    "tablename": "posts",
+    "indexname": "posts_pkey",
+    "indexdef": "CREATE UNIQUE INDEX posts_pkey ON public.posts USING btree (id)"
+  },
+  {
+    "tablename": "posts",
+    "indexname": "posts_kind_idx",
+    "indexdef": "CREATE INDEX posts_kind_idx ON public.posts USING btree (kind, created_at DESC)"
+  },
+  {
+    "tablename": "posts",
+    "indexname": "posts_user_idx",
+    "indexdef": "CREATE INDEX posts_user_idx ON public.posts USING btree (user_id, created_at DESC)"
+  },
+  {
+    "tablename": "private_profiles",
+    "indexname": "private_profiles_pkey",
+    "indexdef": "CREATE UNIQUE INDEX private_profiles_pkey ON public.private_profiles USING btree (id)"
+  },
+  {
+    "tablename": "profiles",
+    "indexname": "profiles_username_key",
+    "indexdef": "CREATE UNIQUE INDEX profiles_username_key ON public.profiles USING btree (lower(username))"
+  },
+  {
+    "tablename": "profiles",
+    "indexname": "profiles_pkey",
+    "indexdef": "CREATE UNIQUE INDEX profiles_pkey ON public.profiles USING btree (id)"
+  },
+  {
+    "tablename": "profiles",
+    "indexname": "profiles_city_idx",
+    "indexdef": "CREATE INDEX profiles_city_idx ON public.profiles USING btree (city)"
+  },
+  {
+    "tablename": "profiles",
+    "indexname": "profiles_country_idx",
+    "indexdef": "CREATE INDEX profiles_country_idx ON public.profiles USING btree (country)"
+  },
+  {
+    "tablename": "reports",
+    "indexname": "reports_pkey",
+    "indexdef": "CREATE UNIQUE INDEX reports_pkey ON public.reports USING btree (id)"
+  },
+  {
+    "tablename": "saves",
+    "indexname": "saves_pkey",
+    "indexdef": "CREATE UNIQUE INDEX saves_pkey ON public.saves USING btree (user_id, post_id)"
+  },
+  {
+    "tablename": "stories",
+    "indexname": "stories_active_idx",
+    "indexdef": "CREATE INDEX stories_active_idx ON public.stories USING btree (expires_at DESC, user_id)"
+  },
+  {
+    "tablename": "stories",
+    "indexname": "stories_pkey",
+    "indexdef": "CREATE UNIQUE INDEX stories_pkey ON public.stories USING btree (id)"
+  },
+  {
+    "tablename": "story_reactions",
+    "indexname": "story_reactions_pkey",
+    "indexdef": "CREATE UNIQUE INDEX story_reactions_pkey ON public.story_reactions USING btree (story_id, user_id)"
+  }
+]

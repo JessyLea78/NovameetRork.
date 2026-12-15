@@ -1,0 +1,47 @@
+[
+  {
+    "proname": "bump_post_counts",
+    "def": "CREATE OR REPLACE FUNCTION public.bump_post_counts()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nBEGIN\n  IF TG_TABLE_NAME = 'likes' THEN\n    IF TG_OP = 'INSERT' THEN UPDATE posts SET like_count = like_count + 1 WHERE id = new.post_id;\n    ELSE UPDATE posts SET like_count = greatest(like_count - 1, 0) WHERE id = old.post_id; END IF;\n  ELSIF TG_TABLE_NAME = 'comments' THEN\n    IF TG_OP = 'INSERT' THEN UPDATE posts SET comment_count = comment_count + 1 WHERE id = new.post_id;\n    ELSE UPDATE posts SET comment_count = greatest(comment_count - 1, 0) WHERE id = old.post_id; END IF;\n  END IF;\n  RETURN NULL;\nEND;\n$function$\n",
+    "secdef": true
+  },
+  {
+    "proname": "get_or_create_direct_conversation",
+    "def": "CREATE OR REPLACE FUNCTION public.get_or_create_direct_conversation(other uuid)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nDECLARE\n  me uuid := auth.uid();\n  conv uuid;\nBEGIN\n  IF me IS NULL THEN RAISE EXCEPTION 'not authenticated'; END IF;\n  IF other = me THEN RAISE EXCEPTION 'cannot message yourself'; END IF;\n  IF EXISTS (SELECT 1 FROM blocks WHERE (blocker_id = other AND blocked_id = me) OR (blocker_id = me AND blocked_id = other)) THEN\n    RAISE EXCEPTION 'conversation unavailable';\n  END IF;\n  SELECT a.conversation_id INTO conv FROM conversation_members a\n  JOIN conversation_members b ON b.conversation_id = a.conversation_id AND b.user_id = other\n  WHERE a.user_id = me\n  AND (SELECT count(*) FROM conversation_members c WHERE c.conversation_id = a.conversation_id) = 2\n  LIMIT 1;\n  IF conv IS NULL THEN\n    INSERT INTO conversations DEFAULT VALUES RETURNING id INTO conv;\n    INSERT INTO conversation_members (conversation_id, user_id) VALUES (conv, me), (conv, other);\n  END IF;\n  RETURN conv;\nEND;\n$function$\n",
+    "secdef": true
+  },
+  {
+    "proname": "handle_new_user",
+    "def": "CREATE OR REPLACE FUNCTION public.handle_new_user()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nDECLARE\n  meta jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);\n  uname text := lower(coalesce(nullif(meta->>'username', ''), 'user' || substr(replace(new.id::text, '-', ''), 1, 10)));\n  bdate date;\nBEGIN\n  IF uname !~ '^[a-z0-9._]{3,30}$' OR EXISTS (SELECT 1 FROM public.profiles WHERE lower(username) = uname) THEN\n    uname := 'user' || substr(replace(new.id::text, '-', ''), 1, 10);\n  END IF;\n  BEGIN\n    bdate := nullif(meta->>'birth_date', '')::date;\n  EXCEPTION WHEN others THEN bdate := NULL;\n  END;\n  INSERT INTO public.profiles (id, username, first_name, last_name, display_name, country, city, language, timezone)\n  VALUES (\n    new.id, uname,\n    nullif(meta->>'first_name', ''), nullif(meta->>'last_name', ''),\n    coalesce(nullif(trim(coalesce(meta->>'first_name', '') || ' ' || coalesce(meta->>'last_name', '')), ''), nullif(meta->>'full_name', ''), nullif(meta->>'name', ''), uname),\n    nullif(meta->>'country', ''), nullif(meta->>'city', ''), nullif(meta->>'language', ''), nullif(meta->>'timezone', '')\n  ) ON CONFLICT (id) DO NOTHING;\n  INSERT INTO public.private_profiles (id, birth_date) VALUES (new.id, bdate) ON CONFLICT (id) DO NOTHING;\n  RETURN new;\nEND;\n$function$\n",
+    "secdef": true
+  },
+  {
+    "proname": "is_conversation_member",
+    "def": "CREATE OR REPLACE FUNCTION public.is_conversation_member(conv uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  SELECT EXISTS (SELECT 1 FROM conversation_members WHERE conversation_id = conv AND user_id = auth.uid());\n$function$\n",
+    "secdef": true
+  },
+  {
+    "proname": "notify_social",
+    "def": "CREATE OR REPLACE FUNCTION public.notify_social()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nDECLARE owner uuid;\nBEGIN\n  IF TG_TABLE_NAME = 'follows' THEN\n    INSERT INTO notifications (user_id, actor_id, kind, body)\n    SELECT new.following_id, new.follower_id, 'follow', 'a commencé à vous suivre'\n    FROM private_profiles p WHERE p.id = new.following_id AND p.notify_follows;\n  ELSIF TG_TABLE_NAME = 'likes' THEN\n    SELECT user_id INTO owner FROM posts WHERE id = new.post_id;\n    IF owner IS NOT NULL AND owner <> new.user_id THEN\n      INSERT INTO notifications (user_id, actor_id, kind, post_id, body)\n      SELECT owner, new.user_id, 'like', new.post_id, 'a aimé votre publication'\n      FROM private_profiles p WHERE p.id = owner AND p.notify_likes;\n    END IF;\n  ELSIF TG_TABLE_NAME = 'comments' THEN\n    SELECT user_id INTO owner FROM posts WHERE id = new.post_id;\n    IF owner IS NOT NULL AND owner <> new.user_id THEN\n      INSERT INTO notifications (user_id, actor_id, kind, post_id, body)\n      SELECT owner, new.user_id, 'comment', new.post_id, left(new.body, 120)\n      FROM private_profiles p WHERE p.id = owner AND p.notify_comments;\n    END IF;\n  END IF;\n  RETURN NULL;\nEND;\n$function$\n",
+    "secdef": true
+  },
+  {
+    "proname": "on_message_insert",
+    "def": "CREATE OR REPLACE FUNCTION public.on_message_insert()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nDECLARE preview text;\nBEGIN\n  preview := CASE WHEN new.body <> '' THEN left(new.body, 120) WHEN new.media_kind = 'photo' THEN '📷 Photo' WHEN new.media_kind = 'video' THEN '🎬 Vidéo' ELSE 'Message' END;\n  UPDATE conversations SET last_message_at = new.created_at, last_message_preview = preview WHERE id = new.conversation_id;\n  UPDATE conversation_members SET last_read_at = new.created_at WHERE conversation_id = new.conversation_id AND user_id = new.sender_id;\n  INSERT INTO notifications (user_id, actor_id, kind, conversation_id, body)\n  SELECT m.user_id, new.sender_id, 'message', new.conversation_id, preview\n  FROM conversation_members m JOIN private_profiles p ON p.id = m.user_id\n  WHERE m.conversation_id = new.conversation_id AND m.user_id <> new.sender_id AND p.notify_messages;\n  RETURN new;\nEND;\n$function$\n",
+    "secdef": true
+  },
+  {
+    "proname": "record_post_view",
+    "def": "CREATE OR REPLACE FUNCTION public.record_post_view(target uuid)\n RETURNS void\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  UPDATE posts SET view_count = view_count + 1 WHERE id = target;\n$function$\n",
+    "secdef": true
+  },
+  {
+    "proname": "rls_auto_enable",
+    "def": "CREATE OR REPLACE FUNCTION public.rls_auto_enable()\n RETURNS event_trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE\n  cmd record;\n  tbl name;\nBEGIN\n  FOR cmd IN\n    SELECT *\n    FROM pg_event_trigger_ddl_commands()\n    WHERE command_tag IN ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')\n      AND object_type IN ('table','partitioned table')\n  LOOP\n     IF cmd.schema_name IS NOT NULL AND cmd.schema_name IN ('public') AND cmd.schema_name NOT IN ('pg_catalog','information_schema') AND cmd.schema_name NOT LIKE 'pg_toast%' AND cmd.schema_name NOT LIKE 'pg_temp%' THEN\n      BEGIN\n        SELECT c.relname INTO tbl FROM pg_catalog.pg_class c WHERE c.oid = cmd.objid;\n        EXECUTE format('alter table if exists %I.%I enable row level security', cmd.schema_name, tbl);\n        RAISE LOG 'rls_auto_enable: enabled RLS on %', cmd.object_identity;\n      EXCEPTION\n        WHEN OTHERS THEN\n          RAISE LOG 'rls_auto_enable: failed to enable RLS on %', cmd.object_identity;\n      END;\n     ELSE\n        RAISE LOG 'rls_auto_enable: skip % (either system schema or not in enforced list: %.)', cmd.object_identity, cmd.schema_name;\n     END IF;\n  END LOOP;\nEND;\n$function$\n",
+    "secdef": true
+  },
+  {
+    "proname": "username_available",
+    "def": "CREATE OR REPLACE FUNCTION public.username_available(candidate text)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  SELECT NOT EXISTS (SELECT 1 FROM public.profiles WHERE lower(username) = lower(candidate));\n$function$\n",
+    "secdef": true
+  }
+]

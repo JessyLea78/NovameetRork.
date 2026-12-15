@@ -1,0 +1,398 @@
+[
+  {
+    "schemaname": "public",
+    "tablename": "blocks",
+    "policyname": "blocks own delete",
+    "cmd": "DELETE",
+    "roles": "{public}",
+    "qual": "(auth.uid() = blocker_id)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "blocks",
+    "policyname": "blocks own insert",
+    "cmd": "INSERT",
+    "roles": "{public}",
+    "qual": null,
+    "with_check": "(auth.uid() = blocker_id)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "blocks",
+    "policyname": "blocks own read",
+    "cmd": "SELECT",
+    "roles": "{public}",
+    "qual": "(auth.uid() = blocker_id)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "comments",
+    "policyname": "comments delete own",
+    "cmd": "DELETE",
+    "roles": "{public}",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "comments",
+    "policyname": "comments insert own",
+    "cmd": "INSERT",
+    "roles": "{public}",
+    "qual": null,
+    "with_check": "(auth.uid() = user_id)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "comments",
+    "policyname": "comments readable",
+    "cmd": "SELECT",
+    "roles": "{public}",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "conversation_members",
+    "policyname": "members read",
+    "cmd": "SELECT",
+    "roles": "{public}",
+    "qual": "is_conversation_member(conversation_id)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "conversation_members",
+    "policyname": "members update own",
+    "cmd": "UPDATE",
+    "roles": "{public}",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": "(auth.uid() = user_id)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "conversations",
+    "policyname": "conv member read",
+    "cmd": "SELECT",
+    "roles": "{public}",
+    "qual": "is_conversation_member(id)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "follows",
+    "policyname": "follows delete own",
+    "cmd": "DELETE",
+    "roles": "{public}",
+    "qual": "(auth.uid() = follower_id)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "follows",
+    "policyname": "follows insert own",
+    "cmd": "INSERT",
+    "roles": "{public}",
+    "qual": null,
+    "with_check": "(auth.uid() = follower_id)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "follows",
+    "policyname": "follows readable",
+    "cmd": "SELECT",
+    "roles": "{public}",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "likes",
+    "policyname": "likes delete own",
+    "cmd": "DELETE",
+    "roles": "{public}",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "likes",
+    "policyname": "likes insert own",
+    "cmd": "INSERT",
+    "roles": "{public}",
+    "qual": null,
+    "with_check": "(auth.uid() = user_id)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "likes",
+    "policyname": "likes readable",
+    "cmd": "SELECT",
+    "roles": "{public}",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "messages",
+    "policyname": "messages member insert",
+    "cmd": "INSERT",
+    "roles": "{public}",
+    "qual": null,
+    "with_check": "((auth.uid() = sender_id) AND is_conversation_member(conversation_id) AND (NOT (EXISTS ( SELECT 1\n   FROM (conversation_members m\n     JOIN blocks b ON (((b.blocker_id = m.user_id) AND (b.blocked_id = auth.uid()))))\n  WHERE (m.conversation_id = messages.conversation_id)))))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "messages",
+    "policyname": "messages member read",
+    "cmd": "SELECT",
+    "roles": "{public}",
+    "qual": "is_conversation_member(conversation_id)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "notifications",
+    "policyname": "notifications delete own",
+    "cmd": "DELETE",
+    "roles": "{public}",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "notifications",
+    "policyname": "notifications read own",
+    "cmd": "SELECT",
+    "roles": "{public}",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "notifications",
+    "policyname": "notifications update own",
+    "cmd": "UPDATE",
+    "roles": "{public}",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": "(auth.uid() = user_id)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "posts",
+    "policyname": "posts delete own",
+    "cmd": "DELETE",
+    "roles": "{public}",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "posts",
+    "policyname": "posts insert own",
+    "cmd": "INSERT",
+    "roles": "{public}",
+    "qual": null,
+    "with_check": "(auth.uid() = user_id)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "posts",
+    "policyname": "posts readable",
+    "cmd": "SELECT",
+    "roles": "{public}",
+    "qual": "((visibility = 'public'::text) OR (user_id = auth.uid()) OR (EXISTS ( SELECT 1\n   FROM follows f\n  WHERE ((f.follower_id = auth.uid()) AND (f.following_id = posts.user_id)))))",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "posts",
+    "policyname": "posts update own",
+    "cmd": "UPDATE",
+    "roles": "{public}",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": "(auth.uid() = user_id)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "private_profiles",
+    "policyname": "private insert own",
+    "cmd": "INSERT",
+    "roles": "{public}",
+    "qual": null,
+    "with_check": "(auth.uid() = id)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "private_profiles",
+    "policyname": "private read own",
+    "cmd": "SELECT",
+    "roles": "{public}",
+    "qual": "(auth.uid() = id)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "private_profiles",
+    "policyname": "private update own",
+    "cmd": "UPDATE",
+    "roles": "{public}",
+    "qual": "(auth.uid() = id)",
+    "with_check": "(auth.uid() = id)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "profiles",
+    "policyname": "profiles insert own",
+    "cmd": "INSERT",
+    "roles": "{public}",
+    "qual": null,
+    "with_check": "(auth.uid() = id)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "profiles",
+    "policyname": "profiles readable",
+    "cmd": "SELECT",
+    "roles": "{public}",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "profiles",
+    "policyname": "profiles update own",
+    "cmd": "UPDATE",
+    "roles": "{public}",
+    "qual": "(auth.uid() = id)",
+    "with_check": "(auth.uid() = id)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "reports",
+    "policyname": "reports insert own",
+    "cmd": "INSERT",
+    "roles": "{public}",
+    "qual": null,
+    "with_check": "(auth.uid() = reporter_id)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "reports",
+    "policyname": "reports read own",
+    "cmd": "SELECT",
+    "roles": "{public}",
+    "qual": "(auth.uid() = reporter_id)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "saves",
+    "policyname": "saves delete own",
+    "cmd": "DELETE",
+    "roles": "{public}",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "saves",
+    "policyname": "saves insert own",
+    "cmd": "INSERT",
+    "roles": "{public}",
+    "qual": null,
+    "with_check": "(auth.uid() = user_id)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "saves",
+    "policyname": "saves own",
+    "cmd": "SELECT",
+    "roles": "{public}",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "stories",
+    "policyname": "stories delete own",
+    "cmd": "DELETE",
+    "roles": "{public}",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "stories",
+    "policyname": "stories insert own",
+    "cmd": "INSERT",
+    "roles": "{public}",
+    "qual": null,
+    "with_check": "(auth.uid() = user_id)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "stories",
+    "policyname": "stories readable",
+    "cmd": "SELECT",
+    "roles": "{public}",
+    "qual": "((visibility = 'public'::text) OR (user_id = auth.uid()) OR (EXISTS ( SELECT 1\n   FROM follows f\n  WHERE ((f.follower_id = auth.uid()) AND (f.following_id = stories.user_id)))))",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "story_reactions",
+    "policyname": "story reactions read",
+    "cmd": "SELECT",
+    "roles": "{public}",
+    "qual": "((auth.uid() = user_id) OR (EXISTS ( SELECT 1\n   FROM stories s\n  WHERE ((s.id = story_reactions.story_id) AND (s.user_id = auth.uid())))))",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "story_reactions",
+    "policyname": "story reactions update own",
+    "cmd": "UPDATE",
+    "roles": "{public}",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": "(auth.uid() = user_id)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "story_reactions",
+    "policyname": "story reactions upsert own",
+    "cmd": "INSERT",
+    "roles": "{public}",
+    "qual": null,
+    "with_check": "(auth.uid() = user_id)"
+  },
+  {
+    "schemaname": "storage",
+    "tablename": "objects",
+    "policyname": "media delete own folder",
+    "cmd": "DELETE",
+    "roles": "{authenticated}",
+    "qual": "((bucket_id = 'media'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))",
+    "with_check": null
+  },
+  {
+    "schemaname": "storage",
+    "tablename": "objects",
+    "policyname": "media insert own folder",
+    "cmd": "INSERT",
+    "roles": "{authenticated}",
+    "qual": null,
+    "with_check": "((bucket_id = 'media'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))"
+  },
+  {
+    "schemaname": "storage",
+    "tablename": "objects",
+    "policyname": "media update own folder",
+    "cmd": "UPDATE",
+    "roles": "{authenticated}",
+    "qual": "((bucket_id = 'media'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))",
+    "with_check": "((bucket_id = 'media'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))"
+  }
+]

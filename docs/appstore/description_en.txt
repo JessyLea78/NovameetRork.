@@ -1,0 +1,30 @@
+NovaMeet brings people together across borders: meet people from other countries, talk in their language and message them at the right time.
+
+PASSPORT
+• Your passport card: country, city, local time and languages
+• "The world, right now": the local time of everyone you follow, and whether they are probably awake or asleep
+• Community countries, with their members and posts
+
+LANGUAGE EXCHANGE
+• Add the languages you speak and the ones you are learning
+• NovaMeet suggests partners: people learning your language, or speaking the one you are learning
+• Shared languages are highlighted on every profile
+
+ON-DEVICE TRANSLATION
+• A "Translate" link appears under posts, comments and messages written in another language than yours
+• Translation is handled by Apple, without going through NovaMeet's servers
+
+MESSAGES AT THE RIGHT TIME
+• Your contact's local time and city right in the conversation
+• A gentle reminder when it is night for them: your message will be waiting when they wake up
+
+SHARE
+• Photo and video posts, stories, comments and mentions
+• "Beyond borders" feed showing only what is happening in other countries
+• Flag and city on every post
+
+PRIVACY FIRST
+• City, country and local time are only shown if you turn it on
+• Private account, blocking and reporting, account deletion inside the app
+
+NovaMeet — Meet Beyond Borders.

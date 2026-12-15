@@ -1,0 +1,204 @@
+{
+  "sourceLanguage" : "fr",
+  "strings" : {
+    "Accès limité" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Limited access" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Accès limité" } }
+      }
+    },
+    "Annuler" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Cancel" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Annuler" } }
+      }
+    },
+    "Autorisation requise" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Permission required" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Autorisation requise" } }
+      }
+    },
+    "Autorisations de l'application" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "App Permissions" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Autorisations de l'application" } }
+      }
+    },
+    "Autoriser" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Allow" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Autoriser" } }
+      }
+    },
+    "Autorisée" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Authorized" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Autorisée" } }
+      }
+    },
+    "Caméra" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Camera" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Caméra" } }
+      }
+    },
+    "Certaines autorisations sont nécessaires pour continuer. Vous pourrez les modifier à tout moment dans Réglages > NovaMeet." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Some permissions are needed to continue. You can change them at any time in Settings > NovaMeet." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Certaines autorisations sont nécessaires pour continuer. Vous pourrez les modifier à tout moment dans Réglages > NovaMeet." } }
+      }
+    },
+    "Microphone" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Microphone" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Microphone" } }
+      }
+    },
+    "Non demandée" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Not requested" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Non demandée" } }
+      }
+    },
+    "Notifications" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Notifications" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Notifications" } }
+      }
+    },
+    "NovaMeet n'utilise ces autorisations que pour les fonctions que vous lancez : appareil photo, messages vocaux, appels, galerie et alertes. Aucune n'est jamais utilisée en arrière-plan pour vous suivre." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "NovaMeet uses these permissions only for features you start: camera, voice messages, calls, gallery and alerts. None of them is ever used in the background to track you." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "NovaMeet n'utilise ces autorisations que pour les fonctions que vous lancez : appareil photo, messages vocaux, appels, galerie et alertes. Aucune n'est jamais utilisée en arrière-plan pour vous suivre." } }
+      }
+    },
+    "Ouvrir les réglages" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open Settings" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ouvrir les réglages" } }
+      }
+    },
+    "Photos et vidéos" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Photos & Videos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Photos et vidéos" } }
+      }
+    },
+    "Pour enregistrer des messages vocaux, le son de vos vidéos et parler pendant vos appels." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "To record voice messages, the sound of your videos and to talk during your calls." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pour enregistrer des messages vocaux, le son de vos vidéos et parler pendant vos appels." } }
+      }
+    },
+    "Pour prendre des photos et filmer des vidéos pour vos messages, vos stories et vos appels vidéo." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "To take photos and shoot videos for your messages, stories and video calls." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pour prendre des photos et filmer des vidéos pour vos messages, vos stories et vos appels vidéo." } }
+      }
+    },
+    "Pour vous prévenir des nouveaux messages, des appels entrants et de l'activité sur vos publications." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "To alert you about new messages, incoming calls and activity on your posts." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pour vous prévenir des nouveaux messages, des appels entrants et de l'activité sur vos publications." } }
+      }
+    },
+    "Pour choisir des photos et des vidéos de votre photothèque à publier ou envoyer, et enregistrer celles que vous téléchargez." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "To choose photos and videos from your photo library to post or send, and to save the ones you download." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pour choisir des photos et des vidéos de votre photothèque à publier ou envoyer, et enregistrer celles que vous téléchargez." } }
+      }
+    },
+    "Refusée" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Denied" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Refusée" } }
+      }
+    },
+    "Vous pourrez changer ce choix à tout moment dans Réglages > NovaMeet." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "You can change this at any time in Settings > NovaMeet." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Vous pourrez changer ce choix à tout moment dans Réglages > NovaMeet." } }
+      }
+    },
+    "La double authentification requiert une application d'authentification gratuite, incluse dans iOS via Mots de passe d'Apple (ou Google Authenticator, Microsoft Authenticator…). Aucun SMS n'est envoyé. L'e-mail confirmé n'est pas une double authentification : c'est une vérification complémentaire, déjà exigée pour la certification." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Two-factor authentication requires a free authenticator app, included in iOS via Apple Passwords (or Google Authenticator, Microsoft Authenticator…). No text messages are sent. A confirmed email is not two-factor authentication: it is an additional check, already required for certification." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "La double authentification requiert une application d'authentification gratuite, incluse dans iOS via Mots de passe d'Apple (ou Google Authenticator, Microsoft Authenticator…). Aucun SMS n'est envoyé. L'e-mail confirmé n'est pas une double authentification : c'est une vérification complémentaire, déjà exigée pour la certification." } }
+      }
+    },
+    "La double authentification requiert une application d'authentification gratuite, incluse dans iOS via Mots de passe d'Apple. L'e-mail confirmé reste une vérification complémentaire, déjà exigée pour la certification : ce n'est pas un équivalent au TOTP." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Two-factor authentication requires a free authenticator app, included in iOS via Apple Passwords. A confirmed email remains an additional check, already required for certification: it is not equivalent to TOTP." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "La double authentification requiert une application d'authentification gratuite, incluse dans iOS via Mots de passe d'Apple. L'e-mail confirmé reste une vérification complémentaire, déjà exigée pour la certification : ce n'est pas un équivalent au TOTP." } }
+      }
+    },
+    "Choisissez comment ajouter NovaMeet à votre application d'authentification. La 2FA ne sera activée qu'après vérification du code à 6 chiffres." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Choose how to add NovaMeet to your authenticator app. 2FA is only enabled after the 6-digit code is verified." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Choisissez comment ajouter NovaMeet à votre application d'authentification. La 2FA ne sera activée qu'après vérification du code à 6 chiffres." } }
+      }
+    },
+    "Sur cet appareil" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "On this device" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Sur cet appareil" } }
+      }
+    },
+    "Un seul téléphone suffit : touchez le bouton ci-dessous, iOS propose alors d'enregistrer NovaMeet dans Mots de passe d'Apple ou dans une autre application d'authentification installée (Google Authenticator, Microsoft Authenticator…)." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "One phone is enough: tap the button below and iOS will offer to save NovaMeet in Apple Passwords or another installed authenticator app (Google Authenticator, Microsoft Authenticator…)." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Un seul téléphone suffit : touchez le bouton ci-dessous, iOS propose alors d'enregistrer NovaMeet dans Mots de passe d'Apple ou dans une autre application d'authentification installée (Google Authenticator, Microsoft Authenticator…)." } }
+      }
+    },
+    "Configurer sur cet appareil" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Set up on this device" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Configurer sur cet appareil" } }
+      }
+    },
+    "Avec un autre appareil" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "With another device" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Avec un autre appareil" } }
+      }
+    },
+    "Scannez ce QR code avec votre application d'authentification depuis un autre appareil." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Scan this QR code with your authenticator app from another device." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Scannez ce QR code avec votre application d'authentification depuis un autre appareil." } }
+      }
+    },
+    "Configurer manuellement" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Set up manually" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Configurer manuellement" } }
+      }
+    },
+    "1. Ouvrez votre application d'authentification (Mots de passe d'Apple, Google Authenticator, Microsoft Authenticator…).\n2. Touchez « Ajouter un compte » (ou « + »).\n3. Choisissez la saisie manuelle d'une clé de configuration.\n4. Copiez la clé ci-dessous, collez-la, et nommez le compte « NovaMeet ».\n5. Revenez ici et saisissez le code à 6 chiffres affiché." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "1. Open your authenticator app (Apple Passwords, Google Authenticator, Microsoft Authenticator…).\n2. Tap \"Add account\" (or \"+\").\n3. Choose manual entry of a setup key.\n4. Copy the key below, paste it, and name the account \"NovaMeet\".\n5. Come back here and enter the 6-digit code shown." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "1. Ouvrez votre application d'authentification (Mots de passe d'Apple, Google Authenticator, Microsoft Authenticator…).\n2. Touchez « Ajouter un compte » (ou « + »).\n3. Choisissez la saisie manuelle d'une clé de configuration.\n4. Copiez la clé ci-dessous, collez-la, et nommez le compte « NovaMeet ».\n5. Revenez ici et saisissez le code à 6 chiffres affiché." } }
+      }
+    },
+    "La clé copiée expire dans 2 minutes et reste sur cet appareil : ne la partagez avec personne." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The copied key expires in 2 minutes and stays on this device: never share it." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "La clé copiée expire dans 2 minutes et reste sur cet appareil : ne la partagez avec personne." } }
+      }
+    },
+    "Vérifier et activer" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Verify and enable" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Vérifier et activer" } }
+      }
+    },
+    "Saisissez le code à 6 chiffres affiché dans votre application d'authentification. La 2FA ne sera activée qu'après vérification de ce code." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Enter the 6-digit code shown in your authenticator app. 2FA is only enabled after this code is verified." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Saisissez le code à 6 chiffres affiché dans votre application d'authentification. La 2FA ne sera activée qu'après vérification de ce code." } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

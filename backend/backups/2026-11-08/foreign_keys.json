@@ -1,0 +1,202 @@
+[
+  {
+    "table_name": "blocks",
+    "column_name": "blocker_id",
+    "ref_table": "profiles",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "blocks_blocker_id_fkey"
+  },
+  {
+    "table_name": "blocks",
+    "column_name": "blocked_id",
+    "ref_table": "profiles",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "blocks_blocked_id_fkey"
+  },
+  {
+    "table_name": "comments",
+    "column_name": "post_id",
+    "ref_table": "posts",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "comments_post_id_fkey"
+  },
+  {
+    "table_name": "comments",
+    "column_name": "user_id",
+    "ref_table": "profiles",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "comments_user_id_fkey"
+  },
+  {
+    "table_name": "conversation_members",
+    "column_name": "conversation_id",
+    "ref_table": "conversations",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "conversation_members_conversation_id_fkey"
+  },
+  {
+    "table_name": "conversation_members",
+    "column_name": "user_id",
+    "ref_table": "profiles",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "conversation_members_user_id_fkey"
+  },
+  {
+    "table_name": "follows",
+    "column_name": "following_id",
+    "ref_table": "profiles",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "follows_following_id_fkey"
+  },
+  {
+    "table_name": "follows",
+    "column_name": "follower_id",
+    "ref_table": "profiles",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "follows_follower_id_fkey"
+  },
+  {
+    "table_name": "likes",
+    "column_name": "user_id",
+    "ref_table": "profiles",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "likes_user_id_fkey"
+  },
+  {
+    "table_name": "likes",
+    "column_name": "post_id",
+    "ref_table": "posts",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "likes_post_id_fkey"
+  },
+  {
+    "table_name": "messages",
+    "column_name": "sender_id",
+    "ref_table": "profiles",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "messages_sender_id_fkey"
+  },
+  {
+    "table_name": "messages",
+    "column_name": "conversation_id",
+    "ref_table": "conversations",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "messages_conversation_id_fkey"
+  },
+  {
+    "table_name": "notifications",
+    "column_name": "conversation_id",
+    "ref_table": "conversations",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "notifications_conversation_id_fkey"
+  },
+  {
+    "table_name": "notifications",
+    "column_name": "user_id",
+    "ref_table": "profiles",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "notifications_user_id_fkey"
+  },
+  {
+    "table_name": "notifications",
+    "column_name": "actor_id",
+    "ref_table": "profiles",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "notifications_actor_id_fkey"
+  },
+  {
+    "table_name": "notifications",
+    "column_name": "post_id",
+    "ref_table": "posts",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "notifications_post_id_fkey"
+  },
+  {
+    "table_name": "posts",
+    "column_name": "user_id",
+    "ref_table": "profiles",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "posts_user_id_fkey"
+  },
+  {
+    "table_name": "reports",
+    "column_name": "target_post_id",
+    "ref_table": "posts",
+    "ref_col": "id",
+    "delete_rule": "SET NULL",
+    "constraint_name": "reports_target_post_id_fkey"
+  },
+  {
+    "table_name": "reports",
+    "column_name": "reporter_id",
+    "ref_table": "profiles",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "reports_reporter_id_fkey"
+  },
+  {
+    "table_name": "reports",
+    "column_name": "target_user_id",
+    "ref_table": "profiles",
+    "ref_col": "id",
+    "delete_rule": "SET NULL",
+    "constraint_name": "reports_target_user_id_fkey"
+  },
+  {
+    "table_name": "saves",
+    "column_name": "user_id",
+    "ref_table": "profiles",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "saves_user_id_fkey"
+  },
+  {
+    "table_name": "saves",
+    "column_name": "post_id",
+    "ref_table": "posts",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "saves_post_id_fkey"
+  },
+  {
+    "table_name": "stories",
+    "column_name": "user_id",
+    "ref_table": "profiles",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "stories_user_id_fkey"
+  },
+  {
+    "table_name": "story_reactions",
+    "column_name": "story_id",
+    "ref_table": "stories",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "story_reactions_story_id_fkey"
+  },
+  {
+    "table_name": "story_reactions",
+    "column_name": "user_id",
+    "ref_table": "profiles",
+    "ref_col": "id",
+    "delete_rule": "CASCADE",
+    "constraint_name": "story_reactions_user_id_fkey"
+  }
+]

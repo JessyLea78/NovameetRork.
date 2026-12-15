@@ -1,0 +1,567 @@
+import Foundation
+import Supabase
+
+nonisolated struct SavedRow: Decodable, Sendable { let post: Post? }
+nonisolated struct PostIdRow: Decodable, Sendable {
+    let postId: UUID
+    enum CodingKeys: String, CodingKey { case postId = "post_id" }
+}
+nonisolated struct FollowingIdRow: Decodable, Sendable {
+    let followingId: UUID
+    enum CodingKeys: String, CodingKey { case followingId = "following_id" }
+}
+
+/// Every data call the app makes. All errors bubble up to the UI unchanged (shown via `friendlyMessage`).
+enum API {
+    static var db: SupabaseClient { Supa.client }
+    /// Colonnes utiles uniquement (modèles Decodable vérifiés un par un) : Profile exige
+    /// id/username/show_location/is_private/is_verified/created_at non optionnels, le reste
+    /// couvre tous les champs optionnels lus par l'app. Post exige ses compteurs/hashtags/
+    /// visibilité ; `tagged_usernames` et autres colonnes serveur inutilisées ne sont plus ramenées.
+    static let profileSelect = "id,username,first_name,last_name,display_name,bio,avatar_url,banner_url,country,city,language,timezone,spoken_languages,learning_languages,profile_music,show_location,is_private,is_verified,invisible,created_at"
+    static let postColumns = "id,user_id,kind,caption,media_url,media_path,media_bucket,hashtags,visibility,allow_download,like_count,comment_count,view_count,created_at,show_on_profile,media_fit,media_aspect,pinned_at,comments_policy"
+    /// Explicit foreign key: likes/saves also link posts to profiles, so a bare `profiles(*)` is ambiguous (PGRST201).
+    static let postSelect = "\(postColumns), author:profiles!posts_user_id_fkey(\(profileSelect))"
+
+    static func me() throws -> UUID {
+        guard let id = Supa.currentId else { throw NovaError("Session expirée. Reconnectez-vous.") }
+        return id
+    }
+
+    static func iso(_ date: Date) -> String {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f.string(from: date)
+    }
+
+    // MARK: Posts
+
+    /// Home feed: every post (photo, text, video) the database lets me see — public, friends-only
+    /// for friends, private for me only. `show_on_profile` never hides a post from the feed.
+    static func feed(limit: Int = 30, before: Date? = nil) async throws -> [Post] {
+        // Personnalisation du fil (feed_preferences) : mode following = abonnements uniquement,
+        // hashtags masqués et profils cachés filtrés ; recent/for_you restent chronologiques.
+        let prefs = try? await feedPrefs()
+        var q = db.from("posts").select(postSelect)
+        if prefs?.mode == "following", let ids = try? await followingIds() {
+            var allowed = Set(ids.map(\.uuidString))
+            if let uid = Supa.currentId { allowed.insert(uid.uuidString) }
+            q = q.in("user_id", values: Array(allowed))
+        }
+        if let before { q = q.lt("created_at", value: iso(before)) }
+        // Surcharge quand des hashtags sont masqués (filtrage client), curseur de pagination conservé.
+        let fetchLimit = (prefs?.mutedHashtags.isEmpty == false) ? min(limit * 3, 90) : limit
+        var rows: [Post] = try await q.order("created_at", ascending: false).limit(fetchLimit).execute().value
+        if let prefs {
+            let muted = Set(prefs.mutedHashtags.map { $0.lowercased() })
+            let hidden = Set(prefs.hiddenProfiles)
+            rows = rows.filter { !hidden.contains($0.userId) && Set($0.hashtags.map { $0.lowercased() }).isDisjoint(with: muted) }
+        }
+        return Array(rows.prefix(limit))
+    }
+
+    /// Inner join on the author so posts can be filtered by the author's country.
+    static let postSelectInner = "\(postColumns), author:profiles!posts_user_id_fkey!inner(\(profileSelect))"
+
+    /// "Au-delà des frontières": posts whose author lives in another country than mine.
+    static func borderlessFeed(excluding country: String, limit: Int = 30, before: Date? = nil) async throws -> [Post] {
+        var q = db.from("posts").select(postSelectInner).neq("kind", value: "video")
+            .neq("author.country", value: country)
+        if let before { q = q.lt("created_at", value: iso(before)) }
+        let rows: [Post] = try await q.order("created_at", ascending: false).limit(limit).execute().value
+        return await feedVisible(rows)
+    }
+
+    static func posts(fromCountry country: String, limit: Int = 30) async throws -> [Post] {
+        try await db.from("posts").select(postSelectInner).eq("author.country", value: country)
+            .order("created_at", ascending: false).limit(limit).execute().value
+    }
+
+    static func videos(tag: String?, onlyFrom users: [UUID]?) async throws -> [Post] {
+        var q = db.from("posts").select(postSelect).eq("kind", value: "video")
+        if let tag { q = q.contains("hashtags", value: [tag]) }
+        if let users {
+            if users.isEmpty { return [] }
+            q = q.in("user_id", values: users.map(\.uuidString))
+        }
+        return try await q.order("created_at", ascending: false).limit(40).execute().value
+    }
+
+    /// Profile grid. Other people only see posts the author chose to show on the profile;
+    /// the author sees all of them (hidden ones are marked in the UI).
+    static func posts(by user: UUID) async throws -> [Post] {
+        var q = db.from("posts").select(postSelect).eq("user_id", value: user.uuidString)
+        if user != (try? me()) { q = q.eq("show_on_profile", value: true) }
+        return try await q.order("pinned_at", ascending: false, nullsFirst: false)
+            .order("created_at", ascending: false).limit(60).execute().value
+    }
+
+    /// One post, or nil when it does not exist or I am not allowed to see it (RLS).
+    static func post(_ id: UUID) async throws -> Post? {
+        let rows: [Post] = try await db.from("posts").select(postSelect).eq("id", value: id.uuidString).limit(1).execute().value
+        return rows.first
+    }
+
+    static func setShowOnProfile(_ post: UUID, _ on: Bool) async throws {
+        try await db.from("posts").update(ShowOnProfileUpdate(showOnProfile: on))
+            .eq("id", value: post.uuidString).eq("user_id", value: try me().uuidString).execute()
+    }
+
+    static func posts(hashtag: String) async throws -> [Post] {
+        try await db.from("posts").select(postSelect).contains("hashtags", value: [hashtag])
+            .order("created_at", ascending: false).limit(60).execute().value
+    }
+
+    static func searchPosts(_ text: String) async throws -> [Post] {
+        try await db.from("posts").select(postSelect).ilike("caption", pattern: "%\(sanitize(text))%")
+            .order("created_at", ascending: false).limit(30).execute().value
+    }
+
+    static func savedPosts() async throws -> [Post] {
+        let rows: [SavedRow] = try await db.from("saves").select("post:posts(\(postSelect))")
+            .eq("user_id", value: try me().uuidString)
+            .order("created_at", ascending: false).limit(60).execute().value
+        return rows.compactMap(\.post)
+    }
+
+    nonisolated struct IdRow: Decodable, Sendable { let id: UUID }
+
+    @discardableResult
+    static func createPost(_ insert: PostInsert) async throws -> UUID {
+        let rows: [IdRow] = try await db.from("posts").insert(insert).select("id").execute().value
+        guard let id = rows.first?.id else { throw NovaError("La publication n'a pas pu être créée. Réessayez.") }
+        return id
+    }
+
+    /// Carousel items for many posts in ONE query (grouped by post id, ordered by position).
+    static func postMedia(for ids: [UUID]) async throws -> [UUID: [PostMedia]] {
+        guard !ids.isEmpty else { return [:] }
+        let rows: [PostMedia] = try await db.from("post_media").select()
+            .in("post_id", values: ids.map(\.uuidString)).order("position", ascending: true).limit(500).execute().value
+        return Dictionary(grouping: rows) { $0.postId }
+    }
+
+    static func addPostMedia(_ items: [PostMediaInsert]) async throws {
+        guard !items.isEmpty else { return }
+        try await db.from("post_media").insert(items).execute()
+    }
+
+    static func deletePost(_ id: UUID) async throws {
+        try await db.from("posts").delete().eq("id", value: id.uuidString).execute()
+    }
+
+    /// Épingle (ou désépingle) une de mes publications ; 3 maximum.
+    static func setPinned(_ post: UUID, _ pinned: Bool) async throws {
+        let uid = try me().uuidString
+        if pinned {
+            let n: [PostIdRow] = try await db.from("posts").select("id").eq("user_id", value: uid)
+                .not("pinned_at", operator: .is, value: AnyJSON.null).execute().value
+            if n.count >= 3 { throw NSError(domain: "pin", code: 1, userInfo: [NSLocalizedDescriptionKey: "Vous pouvez épingler 3 publications au maximum."]) }
+        }
+        try await db.from("posts").update(PinUpdate(pinnedAt: pinned ? Date() : nil))
+            .eq("id", value: post.uuidString).eq("user_id", value: uid).execute()
+    }
+
+    /// Qui peut commenter : everyone, followers, mutuals, off (appliqué côté serveur par RLS).
+    static func setCommentsPolicy(_ post: UUID, _ policy: String) async throws {
+        try await db.from("posts").update(CommentsPolicyUpdate(commentsPolicy: policy))
+            .eq("id", value: post.uuidString).eq("user_id", value: try me().uuidString).execute()
+    }
+
+    static func recordView(_ id: UUID) async {
+        _ = try? await db.rpc("record_post_view", params: TargetParams(target: id)).execute()
+    }
+
+    static func likedIds(_ ids: [UUID]) async throws -> Set<UUID> {
+        guard !ids.isEmpty else { return [] }
+        let rows: [PostIdRow] = try await db.from("likes").select("post_id")
+            .eq("user_id", value: try me().uuidString)
+            .in("post_id", values: ids.map(\.uuidString)).execute().value
+        return Set(rows.map(\.postId))
+    }
+
+    static func savedIds(_ ids: [UUID]) async throws -> Set<UUID> {
+        guard !ids.isEmpty else { return [] }
+        let rows: [PostIdRow] = try await db.from("saves").select("post_id")
+            .eq("user_id", value: try me().uuidString)
+            .in("post_id", values: ids.map(\.uuidString)).execute().value
+        return Set(rows.map(\.postId))
+    }
+
+    static func setLike(_ post: UUID, on: Bool) async throws {
+        let uid = try me()
+        if on {
+            try await db.from("likes").insert(UserPostPair(userId: uid, postId: post)).execute()
+        } else {
+            try await db.from("likes").delete().eq("user_id", value: uid.uuidString).eq("post_id", value: post.uuidString).execute()
+        }
+    }
+
+    static func setSave(_ post: UUID, on: Bool) async throws {
+        let uid = try me()
+        if on {
+            try await db.from("saves").insert(UserPostPair(userId: uid, postId: post)).execute()
+        } else {
+            try await db.from("saves").delete().eq("user_id", value: uid.uuidString).eq("post_id", value: post.uuidString).execute()
+        }
+    }
+
+    // MARK: Comments
+
+    static func comments(_ post: UUID) async throws -> [Comment] {
+        try await db.from("comments").select("id,post_id,user_id,body,created_at,parent_id,like_count,edited_at, author:profiles(\(profileSelect))").eq("post_id", value: post.uuidString)
+            .order("created_at", ascending: true).limit(200).execute().value
+    }
+
+    static func comment(_ id: UUID) async throws -> Comment? {
+        let rows: [Comment] = try await db.from("comments").select("id,post_id,user_id,body,created_at,parent_id,like_count,edited_at, author:profiles(\(profileSelect))")
+            .eq("id", value: id.uuidString).limit(1).execute().value
+        return rows.first
+    }
+
+    static func addComment(_ post: UUID, body: String, parent: UUID? = nil) async throws {
+        try await db.from("comments").insert(CommentInsert(postId: post, userId: try me(), body: body, parentId: parent)).execute()
+    }
+
+    static func editComment(_ id: UUID, body: String) async throws {
+        try await db.from("comments").update(CommentBodyUpdate(body: body))
+            .eq("id", value: id.uuidString).eq("user_id", value: try me().uuidString).execute()
+    }
+
+    static func deleteComment(_ id: UUID) async throws {
+        try await db.from("comments").delete().eq("id", value: id.uuidString).execute()
+    }
+
+    static func likedCommentIds(_ ids: [UUID]) async throws -> Set<UUID> {
+        guard !ids.isEmpty else { return [] }
+        let rows: [CommentLikeRow] = try await db.from("comment_likes").select("comment_id, user_id")
+            .eq("user_id", value: try me().uuidString)
+            .in("comment_id", values: ids.map(\.uuidString)).execute().value
+        return Set(rows.map(\.commentId))
+    }
+
+    static func setCommentLike(_ comment: UUID, on: Bool) async throws {
+        let uid = try me()
+        if on {
+            try await db.from("comment_likes").insert(CommentLikeRow(commentId: comment, userId: uid)).execute()
+        } else {
+            try await db.from("comment_likes").delete().eq("user_id", value: uid.uuidString).eq("comment_id", value: comment.uuidString).execute()
+        }
+    }
+
+    static func reportComment(_ c: Comment, reason: String) async throws {
+        try await db.from("reports").insert(CommentReportInsert(reporterId: try me(), targetUserId: c.userId, targetPostId: c.postId,
+                                                                 targetCommentId: c.id, reason: "Commentaire : \(reason)")).execute()
+    }
+
+    // MARK: Stories
+
+    static func activeStories() async throws -> [Story] {
+        try await db.from("stories").select("id,user_id,media_url,media_path,media_bucket,kind,created_at,expires_at,music_url,music_path,music_title,music_start,music_volume,original_volume,duration_seconds,clip_start, author:profiles!stories_user_id_fkey(\(profileSelect))")
+            .gt("expires_at", value: iso(Date()))
+            .order("created_at", ascending: true).limit(200).execute().value
+    }
+
+    static func addStory(_ insert: StoryInsert) async throws {
+        try await db.from("stories").insert(insert).execute()
+    }
+
+    static func deleteStory(_ id: UUID) async throws {
+        try await db.from("stories").delete().eq("id", value: id.uuidString).execute()
+    }
+
+    static func react(story: UUID, emoji: String) async throws {
+        try await db.from("story_reactions").insert(StoryReactionUpsert(storyId: story, userId: try me(), emoji: emoji)).execute()
+    }
+
+    // MARK: Profiles & follows
+
+    static func profile(_ id: UUID) async throws -> Profile? {
+        let rows: [Profile] = try await db.from("profiles").select().eq("id", value: id.uuidString).limit(1).execute().value
+        return rows.first
+    }
+
+    static func profile(username: String) async throws -> Profile? {
+        let rows: [Profile] = try await db.from("profiles").select().eq("username", value: username.lowercased()).limit(1).execute().value
+        return rows.first
+    }
+
+    static func searchProfiles(_ text: String) async throws -> [Profile] {
+        let s = sanitize(text)
+        guard !s.isEmpty else { return [] }
+        return try await db.from("profiles").select()
+            .or("username.ilike.%\(s)%,display_name.ilike.%\(s)%,first_name.ilike.%\(s)%,last_name.ilike.%\(s)%,city.ilike.%\(s)%,country.ilike.%\(s)%")
+            .limit(30).execute().value
+    }
+
+    // MARK: Passport (countries, languages, local time)
+
+    nonisolated struct CountryRow: Decodable, Sendable { let country: String? }
+
+    /// Number of members per country code, most represented first.
+    static func countryCounts() async throws -> [CountryCount] {
+        let rows: [CountryRow] = try await db.from("profiles").select("country")
+            .not("country", operator: .is, value: "null").limit(1000).execute().value
+        var counts: [String: Int] = [:]
+        for r in rows { if let c = r.country, !c.isEmpty { counts[c, default: 0] += 1 } }
+        return counts.map { CountryCount(code: $0.key, count: $0.value) }
+            .sorted { $0.count == $1.count ? $0.code < $1.code : $0.count > $1.count }
+    }
+
+    static func profiles(country: String, excluding: UUID?) async throws -> [Profile] {
+        var q = db.from("profiles").select().eq("country", value: country)
+        if let excluding { q = q.neq("id", value: excluding.uuidString) }
+        return try await q.order("created_at", ascending: false).limit(50).execute().value
+    }
+
+    static func profiles(ids: [UUID]) async throws -> [Profile] {
+        guard !ids.isEmpty else { return [] }
+        return try await db.from("profiles").select().in("id", values: ids.map(\.uuidString)).limit(100).execute().value
+    }
+
+    /// Members who learn a language I speak, or speak a language I learn.
+    static func languagePartners(spoken: [String], learning: [String], excluding: UUID?) async throws -> [Profile] {
+        var found: [Profile] = []
+        if !spoken.isEmpty {
+            var q = db.from("profiles").select().overlaps("learning_languages", value: spoken)
+            if let excluding { q = q.neq("id", value: excluding.uuidString) }
+            let rows: [Profile] = try await q.limit(30).execute().value
+            found = rows
+        }
+        if !learning.isEmpty {
+            var q = db.from("profiles").select().overlaps("spoken_languages", value: learning)
+            if let excluding { q = q.neq("id", value: excluding.uuidString) }
+            let more: [Profile] = try await q.limit(30).execute().value
+            for p in more where !found.contains(where: { $0.id == p.id }) { found.append(p) }
+        }
+        return found
+    }
+
+    static func recentProfiles(excluding: UUID?) async throws -> [Profile] {
+        var q = db.from("profiles").select()
+        if let excluding { q = q.neq("id", value: excluding.uuidString) }
+        return try await q.order("created_at", ascending: false).limit(20).execute().value
+    }
+
+    static func updateProfile(_ id: UUID, _ update: ProfileUpdate) async throws {
+        try await db.from("profiles").update(update).eq("id", value: id.uuidString).execute()
+    }
+
+    static func followingIds() async throws -> [UUID] {
+        let rows: [FollowingIdRow] = try await db.from("follows").select("following_id")
+            .eq("follower_id", value: try me().uuidString).execute().value
+        return rows.map(\.followingId)
+    }
+
+    static func isFollowing(_ other: UUID) async throws -> Bool {
+        let count = try await db.from("follows").select("follower_id", head: true, count: .exact)
+            .eq("follower_id", value: try me().uuidString).eq("following_id", value: other.uuidString).execute().count
+        return (count ?? 0) > 0
+    }
+
+    static func setFollow(_ other: UUID, on: Bool) async throws {
+        let uid = try me()
+        if on {
+            try await db.from("follows").insert(FollowRow(followerId: uid, followingId: other)).execute()
+        } else {
+            try await db.from("follows").delete().eq("follower_id", value: uid.uuidString).eq("following_id", value: other.uuidString).execute()
+        }
+    }
+
+    struct Stats: Sendable { var posts = 0; var followers = 0; var following = 0 }
+
+    static func stats(_ user: UUID) async throws -> Stats {
+        async let p = db.from("posts").select("id", head: true, count: .exact).eq("user_id", value: user.uuidString).execute().count
+        async let f1 = db.from("follows").select("follower_id", head: true, count: .exact).eq("following_id", value: user.uuidString).execute().count
+        async let f2 = db.from("follows").select("follower_id", head: true, count: .exact).eq("follower_id", value: user.uuidString).execute().count
+        return try await Stats(posts: p ?? 0, followers: f1 ?? 0, following: f2 ?? 0)
+    }
+
+    // MARK: Safety
+
+    static func block(_ other: UUID) async throws {
+        let uid = try me()
+        try await db.from("blocks").insert(BlockRow(blockerId: uid, blockedId: other)).execute()
+        // Blocking ends the relationship both ways (the database lets you remove someone who follows you).
+        _ = try? await db.from("follows").delete().eq("follower_id", value: uid.uuidString).eq("following_id", value: other.uuidString).execute()
+        _ = try? await db.from("follows").delete().eq("follower_id", value: other.uuidString).eq("following_id", value: uid.uuidString).execute()
+    }
+
+    static func unblock(_ other: UUID) async throws {
+        try await db.from("blocks").delete().eq("blocker_id", value: try me().uuidString).eq("blocked_id", value: other.uuidString).execute()
+    }
+
+    static func blocked() async throws -> [BlockedEntry] {
+        try await db.from("blocks").select("blocked_id, blocked:profiles!blocks_blocked_id_fkey(*)")
+            .eq("blocker_id", value: try me().uuidString).execute().value
+    }
+
+    static func report(user: UUID?, post: UUID?, reason: String) async throws {
+        try await db.from("reports").insert(ReportInsert(reporterId: try me(), targetUserId: user, targetPostId: post, reason: reason)).execute()
+    }
+
+    // MARK: Messaging
+
+    static func conversations() async throws -> [Conversation] {
+        try await db.from("conversations").select("*, conversation_members(user_id, last_read_at, profiles(*))")
+            .order("last_message_at", ascending: false).limit(100).execute().value
+    }
+
+    static func directConversation(with other: UUID) async throws -> UUID {
+        try await db.rpc("get_or_create_direct_conversation", params: OtherUserParams(other: other)).execute().value
+    }
+
+    static func messages(_ conv: UUID, after: Date? = nil) async throws -> [Message] {
+        var q = db.from("messages").select().eq("conversation_id", value: conv.uuidString)
+        if let after { q = q.gt("created_at", value: iso(after)) }
+        let rows: [Message] = try await q.order("created_at", ascending: false).limit(200).execute().value
+        return rows.reversed()
+    }
+
+    /// One page of history walking backwards: the `limit` messages just before `before`
+    /// (or the latest ones when `before` is nil), returned oldest-first.
+    static func messagesPage(_ conv: UUID, before: Date? = nil, limit: Int = 50) async throws -> [Message] {
+        var q = db.from("messages").select().eq("conversation_id", value: conv.uuidString)
+        if let before { q = q.lt("created_at", value: iso(before)) }
+        let rows: [Message] = try await q.order("created_at", ascending: false).limit(limit).execute().value
+        return rows.reversed()
+    }
+
+    static func conversation(_ id: UUID) async throws -> Conversation? {
+        let rows: [Conversation] = try await db.from("conversations")
+            .select("*, conversation_members(user_id, last_read_at, profiles(*))")
+            .eq("id", value: id.uuidString).limit(1).execute().value
+        return rows.first
+    }
+
+    /// Group creation goes through the SECURITY DEFINER RPC (migration 28):
+    /// it checks the caller, drops blocked/existing/self ids and inserts membership rows.
+    static func createGroupConversation(title: String, members: [UUID]) async throws -> UUID {
+        try await db.rpc("create_group_conversation", params: GroupConversationParams(title: title, memberIds: members)).execute().value
+    }
+
+    static func setProfileMusic(_ music: ProfileMusic?) async throws {
+        try await db.from("profiles").update(ProfileMusicUpdate(profileMusic: music))
+            .eq("id", value: try me().uuidString).execute()
+    }
+
+    static func send(_ conv: UUID, body: String, mediaPath: String? = nil, mediaBucket: String? = nil, mediaKind: String? = nil, thumbPath: String? = nil, duration: Double? = nil) async throws {
+        try await db.from("messages").insert(MessageInsert(conversationId: conv, senderId: try me(), body: body, mediaPath: mediaPath, mediaBucket: mediaBucket, mediaKind: mediaKind, mediaThumbPath: thumbPath, mediaDuration: duration)).execute()
+    }
+
+    /// Sends a post into a conversation. The recipient only sees its content if the post's own
+    /// visibility allows it (RLS) — sharing never widens the audience.
+    static func sharePost(_ post: UUID, to conv: UUID, note: String) async throws {
+        try await db.from("messages").insert(MessageInsert(conversationId: conv, senderId: try me(), body: note,
+                                                           mediaPath: nil, mediaBucket: nil, mediaKind: nil,
+                                                           sharedPostId: post)).execute()
+    }
+
+    static func markRead(_ conv: UUID) async {
+        guard let uid = try? me() else { return }
+        _ = try? await db.from("conversation_members").update(ReadAtUpdate(lastReadAt: Date()))
+            .eq("conversation_id", value: conv.uuidString).eq("user_id", value: uid.uuidString).execute()
+    }
+
+    // MARK: Notifications
+
+    static func notifications() async throws -> [AppNotification] {
+        try await db.from("notifications").select("*, actor:profiles!notifications_actor_id_fkey(*)")
+            .eq("user_id", value: try me().uuidString)
+            .order("created_at", ascending: false).limit(100).execute().value
+    }
+
+    static func unreadNotificationCount() async throws -> Int {
+        let count = try await db.from("notifications").select("id", head: true, count: .exact)
+            .eq("user_id", value: try me().uuidString).eq("read", value: false).execute().count
+        return count ?? 0
+    }
+
+    static func markAllNotificationsRead() async throws {
+        try await db.from("notifications").update(ReadFlag(read: true))
+            .eq("user_id", value: try me().uuidString).eq("read", value: false).execute()
+    }
+
+    /// Marque UNE notification lue (tap in-app ou tap push résolu par son id).
+    /// Restreint au compte courant : ne touche ni le compteur des autres ni les préférences.
+    static func markNotificationRead(id: UUID) async throws {
+        try await db.from("notifications").update(ReadFlag(read: true))
+            .eq("id", value: id.uuidString).eq("user_id", value: try me().uuidString).execute()
+    }
+
+    /// Tap push sans `notification_id` (payload ancien ou lookup serveur sans résultat) :
+    /// marque lues les non-lues du compte courant correspondant au type + contenu visés.
+    static func markNotificationsRead(kind: String, postId: UUID? = nil, conversationId: UUID? = nil,
+                                      channelId: UUID? = nil, matchId: UUID? = nil, roomId: UUID? = nil, liveId: UUID? = nil) async throws {
+        let uid = try me().uuidString
+        var q = try db.from("notifications").update(ReadFlag(read: true))
+            .eq("user_id", value: uid).eq("read", value: false).eq("kind", value: kind)
+        if let postId { q = q.eq("post_id", value: postId.uuidString) }
+        if let conversationId { q = q.eq("conversation_id", value: conversationId.uuidString) }
+        if let channelId { q = q.eq("channel_id", value: channelId.uuidString) }
+        if let matchId { q = q.eq("match_id", value: matchId.uuidString) }
+        if let roomId { q = q.eq("room_id", value: roomId.uuidString) }
+        if let liveId { q = q.eq("live_id", value: liveId.uuidString) }
+        try await q.execute()
+    }
+
+    // MARK: Private settings
+
+    static func privateProfile() async throws -> PrivateProfile? {
+        let rows: [PrivateProfile] = try await db.from("private_profiles").select().eq("id", value: try me().uuidString).limit(1).execute().value
+        return rows.first
+    }
+
+    static func updateNotificationPrefs(_ prefs: NotificationPrefsUpdate) async throws {
+        try await db.from("private_profiles").update(prefs).eq("id", value: try me().uuidString).execute()
+    }
+
+    /// Saisie unique de la date de naissance (le serveur la verrouille ensuite, migration 42).
+    static func setBirthDateOnce(_ date: String) async throws {
+        try await db.from("private_profiles").update(BirthDateUpdate(birthDate: date)).eq("id", value: try me().uuidString).execute()
+    }
+
+    /// Demande de correction d'une date déjà verrouillée, examinée par l'OWNER.
+    static func requestBirthDateCorrection(_ date: String, reason: String) async throws {
+        try await db.from("birth_date_corrections")
+            .insert(BirthDateCorrectionInsert(userId: try me(), requestedDate: date, reason: reason)).execute()
+    }
+
+    static func updateHidePresence(_ hide: Bool) async throws {
+        try await db.from("private_profiles").update(HidePresenceUpdate(hidePresence: hide)).eq("id", value: try me().uuidString).execute()
+    }
+
+    // MARK: Presence (no history: one row per person, only "online now" is ever returned)
+
+    static func presencePing(online: Bool) async {
+        _ = try? await db.rpc("presence_ping", params: PresencePingParams(online: online)).execute()
+    }
+
+    static func onlineAmong(_ ids: [UUID]) async throws -> Set<UUID> {
+        guard !ids.isEmpty else { return [] }
+        let rows: [LooseUUID] = try await db.rpc("online_among", params: OnlineAmongParams(ids: Array(ids.prefix(200)))).execute().value
+        return Set(rows.compactMap(\.value))
+    }
+
+    // MARK: Personal sounds (private to their owner)
+
+    static func mySounds() async throws -> [UserSound] {
+        try await db.from("user_sounds").select().eq("user_id", value: try me().uuidString)
+            .order("created_at", ascending: false).limit(100).execute().value
+    }
+
+    static func addSound(_ insert: UserSoundInsert) async throws {
+        try await db.from("user_sounds").insert(insert).execute()
+    }
+
+    static func deleteSound(_ s: UserSound) async throws {
+        try await db.from("user_sounds").delete().eq("id", value: s.id.uuidString).execute()
+        _ = try? await db.storage.from("private-media").remove(paths: [s.path])
+    }
+
+    /// Strips characters that would break PostgREST filter syntax.
+    static func sanitize(_ s: String) -> String {
+        let banned = CharacterSet(charactersIn: ",()%*\\:\"'")
+        return s.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: banned).joined()
+    }
+}

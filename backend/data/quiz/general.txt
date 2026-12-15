@@ -1,0 +1,50 @@
+# Culture générale — diff|question|bonne réponse|faux1|faux2|faux3
+1|Combien de jours compte une année bissextile ?|366|365|364|360
+1|Quelle couleur obtient-on en mélangeant du bleu et du jaune ?|Vert|Violet|Orange|Marron
+1|Combien de minutes y a-t-il dans une heure ?|60|100|50|30
+1|Quel est le contraire de « chaud » ?|Froid|Tiède|Brûlant|Doux
+1|Combien de côtés a un triangle ?|3|4|5|6
+1|Dans quelle ville se trouve la tour Eiffel ?|Paris|Lyon|Marseille|Bruxelles
+1|Combien de mois compte une année ?|12|10|11|13
+1|Quel jour suit le mercredi ?|Jeudi|Mardi|Vendredi|Samedi
+1|Quelle est la monnaie utilisée en France ?|L'euro|Le franc|Le dollar|La livre
+1|Combien de doigts compte une main humaine ?|5|4|6|10
+1|Quel fruit est jaune et allongé ?|La banane|La pomme|La cerise|La prune
+1|Quel instrument sert à mesurer la température ?|Le thermomètre|Le baromètre|La balance|Le chronomètre
+1|Combien de roues a un tricycle ?|3|2|4|1
+1|Quelle saison suit l'été ?|L'automne|Le printemps|L'hiver|La mousson
+1|Combien de lettres compte l'alphabet français ?|26|24|25|28
+1|Quel est le premier mois de l'année ?|Janvier|Février|Mars|Décembre
+2|Combien de zéros compte un million ?|6|5|7|9
+2|Quel est le chiffre romain pour 50 ?|L|C|D|V
+2|Qui a écrit les « Fables » au XVIIe siècle ?|Jean de La Fontaine|Molière|Jean Racine|Pierre Corneille
+2|Quelle est la langue officielle du Brésil ?|Le portugais|L'espagnol|Le brésilien|L'anglais
+2|Qui a écrit « Roméo et Juliette » ?|William Shakespeare|Charles Dickens|Victor Hugo|Molière
+2|Combien de pièces compte un jeu d'échecs au total ?|32|16|24|36
+2|Quel est le plus long fleuve de France ?|La Loire|La Seine|Le Rhône|La Garonne
+2|Que célèbre-t-on en France le 14 juillet ?|La fête nationale|La fête du Travail|L'Armistice|La Toussaint
+2|Quel célèbre détective a été créé par Arthur Conan Doyle ?|Sherlock Holmes|Hercule Poirot|Arsène Lupin|Maigret
+2|Combien de secondes y a-t-il dans une heure ?|3 600|6 000|360|1 200
+2|Combien de couleurs compte traditionnellement un arc-en-ciel ?|7|5|6|8
+2|Qui a écrit « Le Petit Prince » ?|Antoine de Saint-Exupéry|Jules Verne|Marcel Pagnol|Albert Camus
+2|Quelle est la monnaie du Royaume-Uni ?|La livre sterling|L'euro|Le dollar|Le franc
+2|Combien de cartes compte un jeu classique sans jokers ?|52|54|32|48
+2|Dans quel pays actuel Gutenberg a-t-il développé son imprimerie ?|L'Allemagne|La France|L'Italie|Les Pays-Bas
+2|Quel est le plus grand océan du monde ?|Le Pacifique|L'Atlantique|L'océan Indien|L'Arctique
+3|Qui a écrit « À la recherche du temps perdu » ?|Marcel Proust|Gustave Flaubert|Honoré de Balzac|Stendhal
+3|Quel est le chiffre romain pour 1 000 ?|M|D|C|K
+3|Combien d'États membres compte l'Union européenne depuis 2020 ?|27|28|25|30
+3|Quelle est la devise de la République française ?|Liberté, Égalité, Fraternité|Travail, Famille, Patrie|Unité, Progrès, Justice|Paix, Liberté, Justice
+3|Quel philosophe a écrit « Je pense, donc je suis » ?|René Descartes|Blaise Pascal|Voltaire|Jean-Jacques Rousseau
+3|Combien de cases compte un échiquier ?|64|81|100|49
+3|Quelle est la langue officielle de l'Autriche ?|L'allemand|L'autrichien|Le hongrois|Le tchèque
+3|Qui a peint le plafond de la chapelle Sixtine ?|Michel-Ange|Raphaël|Léonard de Vinci|Le Caravage
+3|Quelle merveille du monde antique est encore debout aujourd'hui ?|La pyramide de Khéops|Le phare d'Alexandrie|Le colosse de Rhodes|Les jardins de Babylone
+3|Combien d'années dure le mandat présidentiel en France depuis 2002 ?|5 ans|7 ans|4 ans|6 ans
+3|Quel écrivain a créé le personnage de Jean Valjean ?|Victor Hugo|Émile Zola|Alexandre Dumas|Gustave Flaubert
+3|Qui a écrit « Les Trois Mousquetaires » ?|Alexandre Dumas|Victor Hugo|Jules Verne|Molière
+3|Quelle organisation siège à New York et compte 193 États membres ?|L'ONU|L'OTAN|L'Unesco|L'OMS
+3|Quel métal est liquide à température ambiante ?|Le mercure|Le plomb|L'étain|Le zinc
+3|En quelle unité mesure-t-on une fréquence ?|Le hertz|Le watt|Le joule|Le pascal
+3|Quel traité de 1957 a fondé la Communauté économique européenne ?|Le traité de Rome|Le traité de Maastricht|Le traité de Versailles|Le traité de Lisbonne
+3|Qui a écrit « L'Étranger » ?|Albert Camus|Jean-Paul Sartre|André Gide|Boris Vian

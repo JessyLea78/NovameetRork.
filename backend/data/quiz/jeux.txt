@@ -1,0 +1,50 @@
+# Jeux vidéo
+1|Quel plombier moustachu est la mascotte de Nintendo ?|Mario|Luigi|Wario|Link
+1|De quelle couleur est Sonic le hérisson ?|Bleu|Rouge|Vert|Jaune
+1|Dans quel jeu construit-on dans un monde fait de cubes ?|Minecraft|Fortnite|Tetris|Among Us
+1|Quel Pokémon jaune est la mascotte de la série ?|Pikachu|Évoli|Rondoudou|Salamèche
+1|Dans quel jeu empile-t-on des pièces formées de quatre carrés ?|Tetris|Pac-Man|Snake|Pong
+1|Quel personnage jaune mange des pac-gommes en fuyant des fantômes ?|Pac-Man|Kirby|Mario|Rayman
+1|Quelle princesse Mario doit-il souvent sauver ?|Peach|Daisy|Zelda|Harmonie
+1|Comment s'appelle le héros à la tunique verte de « The Legend of Zelda » ?|Link|Zelda|Ganon|Epona
+1|Quel jeu de « battle royale » d'Epic Games est célèbre pour ses danses ?|Fortnite|Apex Legends|PUBG|Valorant
+1|Quelle entreprise fabrique la PlayStation ?|Sony|Nintendo|Microsoft|Sega
+1|Quelle entreprise fabrique la Xbox ?|Microsoft|Sony|Nintendo|Apple
+1|Dans « Among Us », comment appelle-t-on les saboteurs ?|Les imposteurs|Les espions|Les intrus|Les zombies
+1|Qui est le frère de Mario ?|Luigi|Wario|Toad|Yoshi
+1|Quel dinosaure vert accompagne Mario ?|Yoshi|Bowser|Donkey Kong|Birdo
+1|Quelle créature verte explose dans Minecraft ?|Le creeper|Le zombie|L'enderman|Le squelette
+1|Qui est le grand méchant de la série Mario ?|Bowser|Wario|Ganon|Eggman
+2|Quel gorille porte une cravate rouge chez Nintendo ?|Donkey Kong|Diddy Kong|King K. Rool|Cranky Kong
+2|Dans quelle série de jeux incarne-t-on Kratos ?|God of War|Devil May Cry|Dark Souls|Bayonetta
+2|Quel éditeur français a créé Rayman ?|Ubisoft|Quantic Dream|Arkane|Dontnod
+2|En quelle année est sortie la Nintendo Switch ?|2017|2015|2019|2016
+2|Quel savant fou est l'ennemi juré de Sonic ?|Le docteur Eggman|Le docteur Wily|Le docteur Neo Cortex|Le docteur Light
+2|Dans quelle ville imaginaire se déroule « Grand Theft Auto V » ?|Los Santos|Liberty City|Vice City|San Fierro
+2|Quel jeu de Riot Games oppose deux équipes de cinq champions ?|League of Legends|Dota 2|Overwatch|Smite
+2|Comment s'appelle la chasseuse de primes en armure de « Metroid » ?|Samus Aran|Lara Croft|Fox McCloud|Bayonetta
+2|Combien de Pokémon de départ propose-t-on traditionnellement en début d'aventure ?|3|2|4|5
+2|Dans quelle série de Square Enix rencontre-t-on des Chocobos ?|Final Fantasy|Dragon Quest|Chrono Trigger|Tales of
+2|Quel jeu de 2017 propose un monde ouvert dans le royaume d'Hyrule ?|Breath of the Wild|Ocarina of Time|Twilight Princess|Skyward Sword
+2|Quel est le surnom du héros en armure verte de « Halo » ?|Master Chief|Marcus Fenix|Doomguy|Commander Shepard
+2|Quel jeu de course de Nintendo utilise des carapaces et des peaux de banane ?|Mario Kart|Crash Team Racing|Gran Turismo|Need for Speed
+2|Quel jeu de 1972 simulait le tennis de table ?|Pong|Breakout|Space Invaders|Asteroids
+2|Dans quel jeu s'installe-t-on sur une île aux côtés de Tom Nook ?|Animal Crossing|Stardew Valley|Harvest Moon|Les Sims
+2|Quelle console portable de Nintendo avait deux écrans ?|La Nintendo DS|La Game Boy|La PSP|La Switch Lite
+3|En quelle année est sorti le premier « Super Mario Bros. » sur NES ?|1985|1981|1990|1988
+3|Qui est le créateur de Mario et de Zelda ?|Shigeru Miyamoto|Hideo Kojima|Satoru Iwata|Yuji Naka
+3|Quel studio a développé « The Witcher 3 » ?|CD Projekt Red|BioWare|Bethesda|Ubisoft
+3|Qui a créé la série « Metal Gear » ?|Hideo Kojima|Hidetaka Miyazaki|Shinji Mikami|Fumito Ueda
+3|Quel jeu de FromSoftware sorti en 2022 se déroule dans l'Entre-terre ?|Elden Ring|Dark Souls III|Sekiro|Bloodborne
+3|Quelle a été la dernière console de salon de Sega ?|La Dreamcast|La Saturn|La Mega Drive|La Master System
+3|Combien de Pokémon comptait la première génération ?|151|150|100|251
+3|Qui a créé « Pac-Man » ?|Toru Iwatani|Shigeru Miyamoto|Hideo Kojima|Yu Suzuki
+3|Quel jeu indépendant met en scène un chevalier insecte à Hallownest ?|Hollow Knight|Celeste|Ori and the Blind Forest|Dead Cells
+3|Quel éditeur publie la série « Assassin's Creed » ?|Ubisoft|Electronic Arts|Activision|Square Enix
+3|Sous quel nom la NES est-elle sortie au Japon en 1983 ?|Famicom|Super Famicom|Game Boy|Virtual Boy
+3|Comment s'appelle le royaume où vit la princesse Peach ?|Le royaume Champignon|Hyrule|Le royaume Fleur|Dream Land
+3|Dans quel jeu de Valve incarne-t-on Gordon Freeman ?|Half-Life|Portal|Counter-Strike|Left 4 Dead
+3|Comment s'appelle l'intelligence artificielle de « Portal » ?|GLaDOS|HAL 9000|SHODAN|Cortana
+3|Dans quel jeu de 1996 apparaît Lara Croft pour la première fois ?|Tomb Raider|Uncharted|Prince of Persia|Resident Evil
+3|Quel jeu vidéo est le plus vendu de l'histoire ?|Minecraft|Tetris|GTA V|Wii Sports
+3|Quelle série d'horreur de Capcom se déroule notamment à Raccoon City ?|Resident Evil|Silent Hill|Dead Space|The Evil Within

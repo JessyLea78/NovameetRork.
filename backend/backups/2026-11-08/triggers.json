@@ -1,0 +1,65 @@
+[
+  {
+    "tbl": "comments",
+    "trigger_name": "comments_count_trg",
+    "action_timing": "AFTER",
+    "event_manipulation": "DELETE",
+    "action_statement": "EXECUTE FUNCTION bump_post_counts()"
+  },
+  {
+    "tbl": "comments",
+    "trigger_name": "comments_count_trg",
+    "action_timing": "AFTER",
+    "event_manipulation": "INSERT",
+    "action_statement": "EXECUTE FUNCTION bump_post_counts()"
+  },
+  {
+    "tbl": "comments",
+    "trigger_name": "comments_notify",
+    "action_timing": "AFTER",
+    "event_manipulation": "INSERT",
+    "action_statement": "EXECUTE FUNCTION notify_social()"
+  },
+  {
+    "tbl": "follows",
+    "trigger_name": "follows_notify",
+    "action_timing": "AFTER",
+    "event_manipulation": "INSERT",
+    "action_statement": "EXECUTE FUNCTION notify_social()"
+  },
+  {
+    "tbl": "likes",
+    "trigger_name": "likes_count_trg",
+    "action_timing": "AFTER",
+    "event_manipulation": "INSERT",
+    "action_statement": "EXECUTE FUNCTION bump_post_counts()"
+  },
+  {
+    "tbl": "likes",
+    "trigger_name": "likes_count_trg",
+    "action_timing": "AFTER",
+    "event_manipulation": "DELETE",
+    "action_statement": "EXECUTE FUNCTION bump_post_counts()"
+  },
+  {
+    "tbl": "likes",
+    "trigger_name": "likes_notify",
+    "action_timing": "AFTER",
+    "event_manipulation": "INSERT",
+    "action_statement": "EXECUTE FUNCTION notify_social()"
+  },
+  {
+    "tbl": "messages",
+    "trigger_name": "messages_after_insert",
+    "action_timing": "AFTER",
+    "event_manipulation": "INSERT",
+    "action_statement": "EXECUTE FUNCTION on_message_insert()"
+  },
+  {
+    "tbl": "users",
+    "trigger_name": "on_auth_user_created",
+    "action_timing": "AFTER",
+    "event_manipulation": "INSERT",
+    "action_statement": "EXECUTE FUNCTION handle_new_user()"
+  }
+]

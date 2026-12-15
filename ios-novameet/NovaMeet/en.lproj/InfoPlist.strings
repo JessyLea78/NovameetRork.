@@ -1,0 +1,6 @@
+/* English permission messages */
+"NSCameraUsageDescription" = "NovaMeet uses the camera during your video calls and when you take a photo or record a video for a conversation or a story.";
+"NSMicrophoneUsageDescription" = "NovaMeet uses the microphone during your voice and video calls, to record the sound of videos you film for a conversation or a story, and for personal sounds you record yourself for your stories.";
+"NSLocationWhenInUseUsageDescription" = "NovaMeet uses your location only if you add a place to a story, to show your city's name. Your precise location is never published.";
+"NSPhotoLibraryAddUsageDescription" = "NovaMeet saves to your photo library the photos and videos you choose to download.";
+"NSFaceIDUsageDescription" = "NovaMeet uses Face ID to quickly sign you back in to an account remembered on this device.";

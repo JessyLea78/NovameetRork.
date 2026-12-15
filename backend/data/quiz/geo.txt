@@ -1,0 +1,49 @@
+# Géographie
+1|Quelle est la capitale du Japon ?|Tokyo|Osaka|Kyoto|Séoul
+1|Quelle est la capitale de l'Italie ?|Rome|Milan|Naples|Florence
+1|Quelle est la capitale de l'Espagne ?|Madrid|Barcelone|Séville|Valence
+1|Quel est le plus grand pays du monde par sa superficie ?|La Russie|Le Canada|La Chine|Les États-Unis
+1|Dans quel pays se trouve Marrakech ?|Le Maroc|La Tunisie|L'Algérie|L'Égypte
+1|Quelle est la capitale de l'Allemagne ?|Berlin|Munich|Francfort|Hambourg
+1|Sur quel continent se trouve le Kenya ?|L'Afrique|L'Asie|L'Amérique du Sud|L'Océanie
+1|Quel océan borde la côte ouest de la France ?|L'Atlantique|Le Pacifique|L'océan Indien|L'Arctique
+1|Quelle ville est surnommée la « Grosse Pomme » ?|New York|Chicago|Los Angeles|Boston
+1|Quelle est la capitale du Royaume-Uni ?|Londres|Manchester|Édimbourg|Dublin
+1|Dans quel pays se trouve Rio de Janeiro ?|Le Brésil|L'Argentine|Le Portugal|Le Mexique
+1|Quel est le plus grand désert chaud du monde ?|Le Sahara|Le Gobi|Le Kalahari|L'Atacama
+1|Quelle est la capitale de la Belgique ?|Bruxelles|Anvers|Liège|Bruges
+1|Quel pays a la forme d'une botte ?|L'Italie|La Grèce|Le Portugal|La Croatie
+1|Dans quel pays se trouvent les pyramides de Gizeh ?|L'Égypte|Le Mexique|Le Soudan|L'Irak
+1|Quelle est la plus haute montagne du monde ?|L'Everest|Le K2|Le mont Blanc|Le Kilimandjaro
+2|Quelle est la capitale du Canada ?|Ottawa|Toronto|Montréal|Vancouver
+2|Quelle est la capitale de l'Australie ?|Canberra|Sydney|Melbourne|Perth
+2|Quel est le plus long fleuve d'Afrique ?|Le Nil|Le Congo|Le Niger|Le Zambèze
+2|Quelle est la capitale du Sénégal ?|Dakar|Bamako|Abidjan|Conakry
+2|Dans quel pays se trouve le Machu Picchu ?|Le Pérou|La Bolivie|Le Chili|Le Mexique
+2|Quelle est la capitale de la Corée du Sud ?|Séoul|Busan|Pyongyang|Incheon
+2|Quel fleuve traverse Paris ?|La Seine|La Loire|Le Rhône|La Marne
+2|Quelle est la capitale de la Turquie ?|Ankara|Istanbul|Izmir|Antalya
+2|Quel détroit sépare l'Espagne du Maroc ?|Le détroit de Gibraltar|Le Bosphore|Le détroit de Magellan|Le détroit d'Ormuz
+2|Dans quel pays se trouve Cracovie ?|La Pologne|La Tchéquie|La Hongrie|La Slovaquie
+2|Quelle est la capitale de l'Argentine ?|Buenos Aires|Santiago|Montevideo|Lima
+2|Quelle mer borde Marseille ?|La Méditerranée|La mer du Nord|La Manche|La mer Noire
+2|Quelle est la capitale du Portugal ?|Lisbonne|Porto|Faro|Coimbra
+2|Combien de pays ont une frontière terrestre avec la France métropolitaine ?|8|6|7|9
+2|Quelle est la capitale du Maroc ?|Rabat|Casablanca|Marrakech|Fès
+2|Quelle est la plus haute montagne des Alpes ?|Le mont Blanc|Le Cervin|La Barre des Écrins|Le mont Rose
+3|Quelle est la capitale de la Nouvelle-Zélande ?|Wellington|Auckland|Christchurch|Dunedin
+3|Quel est le plus long fleuve d'Europe ?|La Volga|Le Danube|Le Rhin|Le Dniepr
+3|Quelle est la capitale du Kazakhstan ?|Astana|Almaty|Bichkek|Tachkent
+3|Quel pays compte le plus de fuseaux horaires en incluant ses territoires ?|La France|La Russie|Les États-Unis|Le Royaume-Uni
+3|Quelle est la capitale fédérale de la Suisse ?|Berne|Zurich|Genève|Lausanne
+3|Où se trouve le point émergé le plus bas de la Terre ?|Sur les rives de la mer Morte|Dans la vallée de la Mort|Au lac Assal|Dans la dépression de Qattara
+3|Quel est le lac le plus profond du monde ?|Le lac Baïkal|Le lac Tanganyika|Le lac Supérieur|Le lac Victoria
+3|Quelle est la capitale du Nigeria ?|Abuja|Lagos|Kano|Ibadan
+3|Quel pays est entièrement entouré par l'Afrique du Sud ?|Le Lesotho|Le Botswana|L'Eswatini|Le Zimbabwe
+3|Quelle est la capitale du Viêt Nam ?|Hanoï|Hô Chi Minh-Ville|Hué|Da Nang
+3|Quel fleuve traverse Budapest ?|Le Danube|Le Rhin|La Vistule|L'Elbe
+3|Quel est le plus petit pays du monde ?|Le Vatican|Monaco|Saint-Marin|Le Liechtenstein
+3|Quelle chaîne de montagnes de Russie marque la limite traditionnelle entre l'Europe et l'Asie ?|L'Oural|Les Alpes|L'Himalaya|Les Carpates
+3|Quelle est la capitale de l'Éthiopie ?|Addis-Abeba|Nairobi|Asmara|Khartoum
+3|Avec la Bolivie, quel pays d'Amérique du Sud n'a aucun accès à la mer ?|Le Paraguay|L'Uruguay|L'Équateur|Le Venezuela
+3|Quelle est la plus grande île de la Méditerranée ?|La Sicile|La Sardaigne|Chypre|La Corse

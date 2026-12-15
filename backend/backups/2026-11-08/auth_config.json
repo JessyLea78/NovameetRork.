@@ -1,0 +1,20 @@
+{
+  "_note": "Snapshot of Supabase Auth settings before the 2026-11-08 security audit (no secrets were set).",
+  "disable_signup": false,
+  "external_email_enabled": true,
+  "external_apple_enabled": false,
+  "external_google_enabled": false,
+  "external_facebook_enabled": false,
+  "mailer_autoconfirm": false,
+  "mailer_otp_length": 8,
+  "mailer_otp_exp": 3600,
+  "password_min_length": 6,
+  "password_hibp_enabled": false,
+  "rate_limit_email_sent": 2,
+  "refresh_token_rotation_enabled": true,
+  "security_update_password_require_reauthentication": false,
+  "site_url": "http://localhost:3000",
+  "uri_allow_list": "novameet://**",
+  "smtp_pass": "[not set]",
+  "mailer_templates": "Supabase defaults (English)"
+}

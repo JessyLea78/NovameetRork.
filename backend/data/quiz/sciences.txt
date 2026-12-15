@@ -1,0 +1,51 @@
+# Sciences et nature
+1|Quelle planète est surnommée la planète rouge ?|Mars|Vénus|Jupiter|Mercure
+1|Quel organe pompe le sang dans le corps ?|Le cœur|Le foie|Les poumons|Les reins
+1|À quelle température l'eau bout-elle au niveau de la mer ?|100 °C|90 °C|120 °C|80 °C
+1|Quelle est l'étoile la plus proche de la Terre ?|Le Soleil|Proxima du Centaure|Sirius|L'étoile Polaire
+1|Quel gaz respirons-nous pour vivre ?|L'oxygène|L'azote|L'hélium|Le dioxyde de carbone
+1|À quelle température l'eau pure gèle-t-elle ?|0 °C|-10 °C|4 °C|10 °C
+1|Combien de planètes compte le système solaire ?|8|9|7|10
+1|Quel est le satellite naturel de la Terre ?|La Lune|Mars|Le Soleil|Phobos
+1|Quelle partie de la plante absorbe l'eau du sol ?|Les racines|Les feuilles|Les fleurs|Les pétales
+1|Quel sens utilise-t-on avec le nez ?|L'odorat|Le goût|L'ouïe|Le toucher
+1|Sous quel état se trouve l'eau quand c'est de la glace ?|Solide|Liquide|Gazeux|Plasma
+1|Quelle force nous maintient au sol ?|La gravité|Le magnétisme|L'électricité|Le frottement
+1|Quelle planète est la plus proche du Soleil ?|Mercure|Vénus|Mars|La Terre
+1|Quel est l'aliment principal d'une vache ?|L'herbe|La viande|Le poisson|Les insectes
+1|Combien de saisons compte une année en France ?|4|2|3|6
+1|Quel astre éclaire la Terre pendant la journée ?|Le Soleil|La Lune|Vénus|L'étoile Polaire
+2|Quel est le symbole chimique de l'or ?|Au|Ag|Or|Fe
+2|Combien d'os compte le squelette d'un adulte ?|206|186|226|306
+2|Quelle est la plus grande planète du système solaire ?|Jupiter|Saturne|Neptune|Uranus
+2|Quel gaz les plantes absorbent-elles pour la photosynthèse ?|Le dioxyde de carbone|L'oxygène|L'azote|L'hélium
+2|Quelle est la vitesse approximative de la lumière dans le vide ?|300 000 km/s|30 000 km/s|3 000 km/s|3 000 000 km/s
+2|Quel est le plus grand organe du corps humain ?|La peau|Le foie|Le cerveau|L'intestin
+2|Quelle est la formule chimique de l'eau ?|H2O|CO2|O2|H2O2
+2|Combien de chromosomes compte une cellule humaine ordinaire ?|46|23|44|48
+2|Qui a formulé la théorie de la relativité ?|Albert Einstein|Isaac Newton|Niels Bohr|Stephen Hawking
+2|Quel est le symbole chimique du fer ?|Fe|Fr|Ir|F
+2|Quelle planète possède les anneaux les plus visibles ?|Saturne|Jupiter|Uranus|Neptune
+2|Qui a découvert la pénicilline ?|Alexander Fleming|Louis Pasteur|Marie Curie|Robert Koch
+2|Combien de dents compte un adulte avec ses dents de sagesse ?|32|28|30|36
+2|Quel groupe sanguin est appelé « donneur universel » ?|O négatif|AB positif|A positif|B négatif
+2|Combien de temps met la lumière du Soleil pour atteindre la Terre ?|Environ 8 minutes|Environ 8 secondes|Environ 1 heure|Environ 1 seconde
+2|Quelle partie de l'œil lui donne sa couleur ?|L'iris|La pupille|La rétine|La cornée
+2|Qui a mis au point le vaccin contre la rage ?|Louis Pasteur|Edward Jenner|Robert Koch|Claude Bernard
+3|Quel est l'élément chimique le plus abondant dans l'Univers ?|L'hydrogène|L'hélium|L'oxygène|Le carbone
+3|Quel est le symbole chimique du potassium ?|K|P|Po|Pt
+3|Quelle particule porte une charge électrique négative ?|L'électron|Le proton|Le neutron|Le photon
+3|Quelle est la planète la plus chaude du système solaire ?|Vénus|Mercure|Mars|Jupiter
+3|Qui a reçu un prix Nobel en physique puis en chimie ?|Marie Curie|Albert Einstein|Linus Pauling|Niels Bohr
+3|Combien de paires de côtes possède un être humain ?|12|10|14|11
+3|Quelle unité mesure la résistance électrique ?|L'ohm|Le volt|L'ampère|Le watt
+3|Quel est le numéro atomique du carbone ?|6|12|8|14
+3|Quel organite est surnommé la « centrale énergétique » de la cellule ?|La mitochondrie|Le ribosome|Le noyau|L'appareil de Golgi
+3|Quelle est la valeur approximative de la pesanteur à la surface de la Terre ?|9,81 m/s²|8,91 m/s²|10,81 m/s²|6,67 m/s²
+3|Quel savant a énoncé les trois lois du mouvement ?|Isaac Newton|Galilée|Johannes Kepler|Blaise Pascal
+3|Quel est le plus petit os du corps humain ?|L'étrier|L'enclume|Le marteau|Une phalange
+3|Quel gaz donne la lueur rouge-orangé des enseignes lumineuses ?|Le néon|L'argon|Le krypton|Le xénon
+3|Quelle planète tourne sur elle-même presque couchée sur le côté ?|Uranus|Neptune|Saturne|Vénus
+3|Qui a publié le premier tableau périodique des éléments en 1869 ?|Dmitri Mendeleïev|Antoine Lavoisier|John Dalton|Ernest Rutherford
+3|Dans quelle couche de l'atmosphère vivons-nous ?|La troposphère|La stratosphère|La mésosphère|La thermosphère
+3|Quelle hormone fait baisser le taux de sucre dans le sang ?|L'insuline|L'adrénaline|La mélatonine|La thyroxine

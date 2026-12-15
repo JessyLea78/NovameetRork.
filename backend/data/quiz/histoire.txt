@@ -1,0 +1,50 @@
+# Histoire
+1|En quelle année l'homme a-t-il marché sur la Lune pour la première fois ?|1969|1965|1972|1959
+1|Quelle civilisation a construit les pyramides de Gizeh ?|Les Égyptiens|Les Romains|Les Mayas|Les Grecs
+1|En quelle année a commencé la Révolution française ?|1789|1799|1776|1815
+1|Qui fut le premier empereur des Français ?|Napoléon Ier|Louis XIV|Charlemagne|Napoléon III
+1|Quel roi était surnommé le Roi-Soleil ?|Louis XIV|Louis XVI|François Ier|Henri IV
+1|En quelle année est tombé le mur de Berlin ?|1989|1991|1985|1979
+1|Quelle ville était la capitale de l'Empire romain ?|Rome|Athènes|Carthage|Alexandrie
+1|Qui a atteint l'Amérique en 1492 ?|Christophe Colomb|Vasco de Gama|Magellan|Marco Polo
+1|En quelle année a pris fin la Seconde Guerre mondiale ?|1945|1944|1939|1918
+1|Quel peuple a construit le Colisée ?|Les Romains|Les Grecs|Les Égyptiens|Les Gaulois
+1|Qui fut le premier homme à marcher sur la Lune ?|Neil Armstrong|Buzz Aldrin|Youri Gagarine|Michael Collins
+1|Quelle reine de France fut guillotinée en 1793 ?|Marie-Antoinette|Catherine de Médicis|Anne d'Autriche|Marie de Médicis
+1|Quelle forteresse parisienne fut prise le 14 juillet 1789 ?|La Bastille|Le Louvre|Versailles|Les Tuileries
+1|Comment appelle-t-on les guerriers scandinaves qui naviguaient sur des drakkars ?|Les Vikings|Les Celtes|Les Huns|Les Goths
+1|Quel chef gaulois a été vaincu à Alésia ?|Vercingétorix|Astérix|Clovis|Brennus
+1|Quel président américain a fait abolir l'esclavage ?|Abraham Lincoln|George Washington|Thomas Jefferson|John F. Kennedy
+2|En quelle année a commencé la Première Guerre mondiale ?|1914|1912|1918|1905
+2|Qui fut le premier président de l'Afrique du Sud élu démocratiquement ?|Nelson Mandela|Thabo Mbeki|Desmond Tutu|Jacob Zuma
+2|En quelle année Charlemagne a-t-il été couronné empereur ?|800|732|987|1066
+2|Quelle bataille de 1815 marque la défaite finale de Napoléon ?|Waterloo|Austerlitz|Iéna|Wagram
+2|Quelle reine d'Égypte fut l'alliée de Jules César puis de Marc Antoine ?|Cléopâtre|Néfertiti|Hatchepsout|Néfertari
+2|Quelle jeune femme a mené les troupes françaises pendant la guerre de Cent Ans ?|Jeanne d'Arc|Catherine de Médicis|Aliénor d'Aquitaine|Blanche de Castille
+2|Dans quelle ville John F. Kennedy a-t-il été assassiné ?|Dallas|Washington|New York|Houston
+2|Quel paquebot a coulé en 1912 après avoir heurté un iceberg ?|Le Titanic|Le Lusitania|Le Britannic|Le Queen Mary
+2|En quelle année les Françaises ont-elles voté pour la première fois ?|1945|1918|1936|1958
+2|Quel pays a offert la statue de la Liberté aux États-Unis ?|La France|Le Royaume-Uni|L'Espagne|L'Italie
+2|Qui dirigeait l'URSS pendant la Seconde Guerre mondiale ?|Staline|Lénine|Khrouchtchev|Gorbatchev
+2|Quelle est la date du Débarquement allié en Normandie ?|6 juin 1944|8 mai 1945|11 novembre 1918|14 juillet 1944
+2|Quel navigateur portugais a atteint l'Inde par la mer en 1498 ?|Vasco de Gama|Magellan|Bartolomeu Dias|Pedro Álvares Cabral
+2|Dans quelle ville se trouvait la plus célèbre bibliothèque de l'Antiquité ?|Alexandrie|Athènes|Rome|Babylone
+2|Quel roi a fait de Versailles le château que l'on connaît ?|Louis XIV|Louis XIII|Louis XV|Henri IV
+2|Qui a inventé l'imprimerie à caractères mobiles en Europe vers 1450 ?|Gutenberg|Léonard de Vinci|Galilée|Copernic
+3|En quelle année a été signée la déclaration d'indépendance des États-Unis ?|1776|1789|1763|1812
+3|Quelle dynastie régnait sur la Chine lors de la construction de la Cité interdite ?|Les Ming|Les Qing|Les Han|Les Tang
+3|Qui fut le premier empereur romain ?|Auguste|Jules César|Néron|Caligula
+3|En quelle année Constantinople est-elle tombée aux mains des Ottomans ?|1453|1492|1204|1517
+3|Quel traité a mis fin à la Première Guerre mondiale avec l'Allemagne ?|Le traité de Versailles|Le traité de Paris|Le traité de Vienne|Le traité de Westphalie
+3|Quel roi de France a remporté la bataille de Marignan en 1515 ?|François Ier|Henri II|Louis XII|Charles VIII
+3|Quel peuple a fondé la ville de Tenochtitlan ?|Les Aztèques|Les Mayas|Les Incas|Les Olmèques
+3|En quelle année a eu lieu la bataille d'Hastings ?|1066|1095|987|1214
+3|Quel général carthaginois a traversé les Alpes avec des éléphants ?|Hannibal|Hamilcar|Scipion|Massinissa
+3|Quel édit de 1598 accordait la liberté de culte aux protestants ?|L'édit de Nantes|L'édit de Fontainebleau|L'édit de Villers-Cotterêts|L'édit de Milan
+3|Qui a été le premier président de la Ve République ?|Charles de Gaulle|Georges Pompidou|Vincent Auriol|René Coty
+3|En quelle année l'esclavage a-t-il été définitivement aboli en France ?|1848|1794|1815|1870
+3|Quel pharaon est célèbre pour son tombeau découvert presque intact en 1922 ?|Toutânkhamon|Ramsès II|Khéops|Akhenaton
+3|Quelle guerre a opposé le Nord et le Sud des États-Unis de 1861 à 1865 ?|La guerre de Sécession|La guerre d'indépendance|La guerre de 1812|La guerre hispano-américaine
+3|Quelle cité grecque était la rivale d'Athènes pendant la guerre du Péloponnèse ?|Sparte|Corinthe|Thèbes|Delphes
+3|Quel chancelier a unifié l'Allemagne en 1871 ?|Otto von Bismarck|Guillaume II|Frédéric le Grand|Metternich
+3|Quelle révolution a porté les bolcheviks au pouvoir en Russie ?|La révolution d'Octobre 1917|La révolution de 1905|La révolution de Février 1917|La révolution de 1848

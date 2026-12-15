@@ -1,0 +1,49 @@
+# Animaux
+1|Combien de pattes a une araignée ?|8|6|10|12
+1|Quel est l'animal terrestre le plus rapide ?|Le guépard|Le lion|L'antilope|Le cheval
+1|Quel oiseau ne vole pas mais nage très bien ?|Le manchot|L'autruche|Le flamant rose|Le pélican
+1|Quel animal est surnommé le roi des animaux ?|Le lion|Le tigre|L'éléphant|Le gorille
+1|Quel est le plus grand animal du monde ?|La baleine bleue|L'éléphant d'Afrique|La girafe|Le requin-baleine
+1|Combien de pattes a un insecte ?|6|8|4|10
+1|Quel animal possède une trompe ?|L'éléphant|Le rhinocéros|L'hippopotame|La girafe
+1|Quel animal fournit la plus grande partie du lait bu en France ?|La vache|La chèvre|La brebis|L'ânesse
+1|Comment appelle-t-on le petit du chat ?|Le chaton|Le chiot|Le poulain|Le veau
+1|Quel animal aux longues oreilles adore les carottes ?|Le lapin|Le chat|Le hamster|Le renard
+1|Quel animal d'Afrique possède le plus long cou ?|La girafe|Le zèbre|Le chameau|Le gnou
+1|Quel mammifère est capable de voler ?|La chauve-souris|L'écureuil|Le hibou|Le pingouin
+1|Quel animal porte sa coquille sur son dos ?|L'escargot|La limace|Le ver de terre|La chenille
+1|Quel animal noir et blanc se nourrit de bambou ?|Le panda géant|Le zèbre|Le blaireau|L'orque
+1|Comment appelle-t-on le petit du chien ?|Le chiot|Le chaton|L'agneau|Le louveteau
+1|Quel insecte fabrique le miel ?|L'abeille|La guêpe|La fourmi|Le papillon
+2|Combien de cœurs possède une pieuvre ?|3|1|2|4
+2|Quel marsupial australien se déplace en sautant ?|Le kangourou|Le koala|Le wombat|L'ornithorynque
+2|Quel est le plus grand félin du monde ?|Le tigre|Le lion|Le jaguar|Le léopard
+2|Comment appelle-t-on le petit de la chèvre ?|Le chevreau|Le faon|L'agneau|Le poulain
+2|Quel oiseau est capable de voler en arrière ?|Le colibri|Le moineau|L'aigle|Le pigeon
+2|Combien de bosses a un dromadaire ?|1|2|3|0
+2|Quel reptile change de couleur et a des yeux indépendants ?|Le caméléon|Le gecko|L'iguane|La salamandre
+2|Quelle chenille produit la soie utilisée pour les tissus ?|Le ver à soie|La processionnaire du pin|La chenille du chou|Le sphinx
+2|Quel est le plus grand oiseau du monde ?|L'autruche|L'émeu|Le condor|L'albatros
+2|Comment appelle-t-on un groupe de loups ?|Une meute|Un troupeau|Une harde|Un banc
+2|Quel reptile peut vivre plus de 150 ans ?|La tortue géante|Le crocodile|L'iguane|Le python
+2|Quel animal marin a exactement huit bras ?|La pieuvre|Le homard|La méduse|L'étoile de mer
+2|Quel mammifère pond des œufs ?|L'ornithorynque|Le castor|La loutre|Le koala
+2|Quel animal construit des barrages sur les rivières ?|Le castor|La loutre|Le rat musqué|Le ragondin
+2|Combien de temps dure environ la gestation d'une éléphante ?|22 mois|9 mois|12 mois|36 mois
+2|Que fait le cerf quand il pousse son cri ?|Il brame|Il barrit|Il rugit|Il hennit
+3|Combien de compartiments compte l'estomac d'une vache ?|4|2|3|1
+3|Quel est le nom scientifique du loup ?|Canis lupus|Felis catus|Ursus arctos|Vulpes vulpes
+3|Quel est le plus grand reptile vivant ?|Le crocodile marin|L'anaconda vert|Le dragon de Komodo|La tortue luth
+3|Quel oiseau possède la plus grande envergure ?|L'albatros hurleur|Le condor des Andes|L'aigle royal|Le pélican blanc
+3|Quel mammifère marin est surnommé la « licorne des mers » ?|Le narval|Le béluga|Le dauphin|Le dugong
+3|Parmi ces animaux, lequel dort le plus chaque jour ?|Le koala|Le chien|L'éléphant|La girafe
+3|De quoi se nourrit presque exclusivement le koala ?|De feuilles d'eucalyptus|De bambou|De fruits|D'insectes
+3|Comment appelle-t-on la femelle du sanglier ?|La laie|La biche|La hase|La louve
+3|Quel poisson peut changer de sexe au cours de sa vie ?|Le poisson-clown|Le saumon|La truite|Le thon
+3|Quelle vitesse de pointe le guépard peut-il atteindre environ ?|110 km/h|70 km/h|150 km/h|90 km/h
+3|Combien de pattes possède un homard, pinces comprises ?|10|8|6|12
+3|Comment appelle-t-on le petit du lièvre ?|Le levraut|Le lapereau|Le marcassin|Le faon
+3|Quel animal possède le cœur le plus lourd du monde ?|La baleine bleue|L'éléphant d'Afrique|La girafe|Le cachalot
+3|Quel est le plus grand rongeur du monde ?|Le capybara|Le castor|Le porc-épic|La marmotte
+3|Combien de dents peut compter la langue râpeuse d'un escargot ?|Des milliers|Aucune|Une dizaine|Une centaine
+3|Comment appelle-t-on le petit du sanglier ?|Le marcassin|Le levraut|Le faon|Le chevreau

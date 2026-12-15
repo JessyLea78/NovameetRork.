@@ -1,0 +1,422 @@
+[
+  {
+    "tablename": "profiles",
+    "policyname": "profiles insert own",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(auth.uid() = id)"
+  },
+  {
+    "tablename": "profiles",
+    "policyname": "profiles update own",
+    "cmd": "UPDATE",
+    "qual": "(auth.uid() = id)",
+    "with_check": "(auth.uid() = id)"
+  },
+  {
+    "tablename": "private_profiles",
+    "policyname": "private read own",
+    "cmd": "SELECT",
+    "qual": "(auth.uid() = id)",
+    "with_check": null
+  },
+  {
+    "tablename": "private_profiles",
+    "policyname": "private insert own",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(auth.uid() = id)"
+  },
+  {
+    "tablename": "private_profiles",
+    "policyname": "private update own",
+    "cmd": "UPDATE",
+    "qual": "(auth.uid() = id)",
+    "with_check": "(auth.uid() = id)"
+  },
+  {
+    "tablename": "posts",
+    "policyname": "posts update own",
+    "cmd": "UPDATE",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": "(auth.uid() = user_id)"
+  },
+  {
+    "tablename": "posts",
+    "policyname": "posts delete own",
+    "cmd": "DELETE",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": null
+  },
+  {
+    "tablename": "likes",
+    "policyname": "likes delete own",
+    "cmd": "DELETE",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": null
+  },
+  {
+    "tablename": "saves",
+    "policyname": "saves own",
+    "cmd": "SELECT",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": null
+  },
+  {
+    "tablename": "saves",
+    "policyname": "saves delete own",
+    "cmd": "DELETE",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": null
+  },
+  {
+    "tablename": "stories",
+    "policyname": "stories delete own",
+    "cmd": "DELETE",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": null
+  },
+  {
+    "tablename": "story_reactions",
+    "policyname": "story reactions read",
+    "cmd": "SELECT",
+    "qual": "((auth.uid() = user_id) OR (EXISTS ( SELECT 1\n   FROM stories s\n  WHERE ((s.id = story_reactions.story_id) AND (s.user_id = auth.uid())))))",
+    "with_check": null
+  },
+  {
+    "tablename": "story_reactions",
+    "policyname": "story reactions update own",
+    "cmd": "UPDATE",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": "(auth.uid() = user_id)"
+  },
+  {
+    "tablename": "blocks",
+    "policyname": "blocks own read",
+    "cmd": "SELECT",
+    "qual": "(auth.uid() = blocker_id)",
+    "with_check": null
+  },
+  {
+    "tablename": "blocks",
+    "policyname": "blocks own delete",
+    "cmd": "DELETE",
+    "qual": "(auth.uid() = blocker_id)",
+    "with_check": null
+  },
+  {
+    "tablename": "reports",
+    "policyname": "reports read own",
+    "cmd": "SELECT",
+    "qual": "(auth.uid() = reporter_id)",
+    "with_check": null
+  },
+  {
+    "tablename": "conversations",
+    "policyname": "conv member read",
+    "cmd": "SELECT",
+    "qual": "is_conversation_member(id)",
+    "with_check": null
+  },
+  {
+    "tablename": "conversation_members",
+    "policyname": "members read",
+    "cmd": "SELECT",
+    "qual": "is_conversation_member(conversation_id)",
+    "with_check": null
+  },
+  {
+    "tablename": "conversation_members",
+    "policyname": "members update own",
+    "cmd": "UPDATE",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": "(auth.uid() = user_id)"
+  },
+  {
+    "tablename": "messages",
+    "policyname": "messages member read",
+    "cmd": "SELECT",
+    "qual": "is_conversation_member(conversation_id)",
+    "with_check": null
+  },
+  {
+    "tablename": "notifications",
+    "policyname": "notifications read own",
+    "cmd": "SELECT",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": null
+  },
+  {
+    "tablename": "notifications",
+    "policyname": "notifications update own",
+    "cmd": "UPDATE",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": "(auth.uid() = user_id)"
+  },
+  {
+    "tablename": "notifications",
+    "policyname": "notifications delete own",
+    "cmd": "DELETE",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": null
+  },
+  {
+    "tablename": "game_room_private",
+    "policyname": "game_room_private_own",
+    "cmd": "SELECT",
+    "qual": "(user_id = auth.uid())",
+    "with_check": null
+  },
+  {
+    "tablename": "posts",
+    "policyname": "posts readable",
+    "cmd": "SELECT",
+    "qual": "can_view_content(user_id, visibility)",
+    "with_check": null
+  },
+  {
+    "tablename": "stories",
+    "policyname": "stories readable",
+    "cmd": "SELECT",
+    "qual": "((user_id = auth.uid()) OR ((expires_at > now()) AND can_view_content(user_id, visibility)))",
+    "with_check": null
+  },
+  {
+    "tablename": "comments",
+    "policyname": "comments readable",
+    "cmd": "SELECT",
+    "qual": "((EXISTS ( SELECT 1\n   FROM posts p\n  WHERE (p.id = comments.post_id))) AND (NOT is_blocked_between(user_id, auth.uid())))",
+    "with_check": null
+  },
+  {
+    "tablename": "comments",
+    "policyname": "comments insert own",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((auth.uid() = user_id) AND (EXISTS ( SELECT 1\n   FROM posts p\n  WHERE (p.id = comments.post_id))))"
+  },
+  {
+    "tablename": "comments",
+    "policyname": "comments delete own",
+    "cmd": "DELETE",
+    "qual": "((auth.uid() = user_id) OR (EXISTS ( SELECT 1\n   FROM posts p\n  WHERE ((p.id = comments.post_id) AND (p.user_id = auth.uid())))))",
+    "with_check": null
+  },
+  {
+    "tablename": "likes",
+    "policyname": "likes readable",
+    "cmd": "SELECT",
+    "qual": "((auth.uid() = user_id) OR (EXISTS ( SELECT 1\n   FROM posts p\n  WHERE (p.id = likes.post_id))))",
+    "with_check": null
+  },
+  {
+    "tablename": "likes",
+    "policyname": "likes insert own",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((auth.uid() = user_id) AND (EXISTS ( SELECT 1\n   FROM posts p\n  WHERE (p.id = likes.post_id))))"
+  },
+  {
+    "tablename": "saves",
+    "policyname": "saves insert own",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((auth.uid() = user_id) AND (EXISTS ( SELECT 1\n   FROM posts p\n  WHERE (p.id = saves.post_id))))"
+  },
+  {
+    "tablename": "story_reactions",
+    "policyname": "story reactions upsert own",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((auth.uid() = user_id) AND (EXISTS ( SELECT 1\n   FROM stories s\n  WHERE (s.id = story_reactions.story_id))))"
+  },
+  {
+    "tablename": "follows",
+    "policyname": "follows insert own",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((auth.uid() = follower_id) AND (NOT is_blocked_between(follower_id, following_id)))"
+  },
+  {
+    "tablename": "follows",
+    "policyname": "follows readable",
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "follows",
+    "policyname": "follows delete own",
+    "cmd": "DELETE",
+    "qual": "((auth.uid() = follower_id) OR (auth.uid() = following_id))",
+    "with_check": null
+  },
+  {
+    "tablename": "blocks",
+    "policyname": "blocks own insert",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((auth.uid() = blocker_id) AND (blocker_id <> blocked_id))"
+  },
+  {
+    "tablename": "profiles",
+    "policyname": "profiles readable",
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "reports",
+    "policyname": "reports insert own",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((auth.uid() = reporter_id) AND ((char_length(reason) >= 1) AND (char_length(reason) <= 500)) AND ((target_user_id IS NULL) OR (target_user_id <> auth.uid())) AND ((target_user_id IS NOT NULL) OR (target_post_id IS NOT NULL)))"
+  },
+  {
+    "tablename": "posts",
+    "policyname": "posts insert own",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((auth.uid() = user_id) AND ((media_path IS NULL) OR (split_part(media_path, '/'::text, 1) = (auth.uid())::text)))"
+  },
+  {
+    "tablename": "stories",
+    "policyname": "stories insert own",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((auth.uid() = user_id) AND ((media_path IS NULL) OR (split_part(media_path, '/'::text, 1) = (auth.uid())::text)))"
+  },
+  {
+    "tablename": "messages",
+    "policyname": "messages member insert",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((auth.uid() = sender_id) AND is_conversation_member(conversation_id) AND ((media_path IS NULL) OR (split_part(media_path, '/'::text, 1) = (auth.uid())::text)) AND (NOT (EXISTS ( SELECT 1\n   FROM (conversation_members m\n     JOIN blocks b ON (((b.blocker_id = m.user_id) AND (b.blocked_id = auth.uid()))))\n  WHERE (m.conversation_id = messages.conversation_id)))))"
+  },
+  {
+    "tablename": "calls",
+    "policyname": "calls_select_participants",
+    "cmd": "SELECT",
+    "qual": "((auth.uid() = caller_id) OR (auth.uid() = callee_id))",
+    "with_check": null
+  },
+  {
+    "tablename": "call_signals",
+    "policyname": "call_signals_select_participants",
+    "cmd": "SELECT",
+    "qual": "(EXISTS ( SELECT 1\n   FROM calls c\n  WHERE ((c.id = call_signals.call_id) AND ((auth.uid() = c.caller_id) OR (auth.uid() = c.callee_id)))))",
+    "with_check": null
+  },
+  {
+    "tablename": "comments",
+    "policyname": "comments update own",
+    "cmd": "UPDATE",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": "(auth.uid() = user_id)"
+  },
+  {
+    "tablename": "call_signals",
+    "policyname": "call_signals_insert_participants",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((sender_id = auth.uid()) AND (EXISTS ( SELECT 1\n   FROM calls c\n  WHERE ((c.id = call_signals.call_id) AND (c.status = ANY (ARRAY['ringing'::text, 'accepted'::text])) AND ((auth.uid() = c.caller_id) OR (auth.uid() = c.callee_id))))))"
+  },
+  {
+    "tablename": "push_tokens",
+    "policyname": "push_tokens_own_select",
+    "cmd": "SELECT",
+    "qual": "(user_id = auth.uid())",
+    "with_check": null
+  },
+  {
+    "tablename": "push_tokens",
+    "policyname": "push_tokens_own_delete",
+    "cmd": "DELETE",
+    "qual": "(user_id = auth.uid())",
+    "with_check": null
+  },
+  {
+    "tablename": "game_matches",
+    "policyname": "game_matches_select_players",
+    "cmd": "SELECT",
+    "qual": "((auth.uid() = host_id) OR (auth.uid() = guest_id))",
+    "with_check": null
+  },
+  {
+    "tablename": "game_scores",
+    "policyname": "game_scores_select_all",
+    "cmd": "SELECT",
+    "qual": "((user_id = auth.uid()) OR (NOT is_blocked_between(auth.uid(), user_id)))",
+    "with_check": null
+  },
+  {
+    "tablename": "game_rooms",
+    "policyname": "game_rooms_select_members",
+    "cmd": "SELECT",
+    "qual": "is_room_member(id, auth.uid())",
+    "with_check": null
+  },
+  {
+    "tablename": "game_room_players",
+    "policyname": "game_room_players_select_members",
+    "cmd": "SELECT",
+    "qual": "is_room_member(room_id, auth.uid())",
+    "with_check": null
+  },
+  {
+    "tablename": "comments",
+    "policyname": "comments not blocked",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(NOT is_blocked_between(auth.uid(), ( SELECT p.user_id\n   FROM posts p\n  WHERE (p.id = comments.post_id))))"
+  },
+  {
+    "tablename": "comment_likes",
+    "policyname": "comment likes readable",
+    "cmd": "SELECT",
+    "qual": "(EXISTS ( SELECT 1\n   FROM comments c\n  WHERE (c.id = comment_likes.comment_id)))",
+    "with_check": null
+  },
+  {
+    "tablename": "comment_likes",
+    "policyname": "comment likes insert own",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((auth.uid() = user_id) AND (EXISTS ( SELECT 1\n   FROM comments c\n  WHERE (c.id = comment_likes.comment_id))))"
+  },
+  {
+    "tablename": "comment_likes",
+    "policyname": "comment likes delete own",
+    "cmd": "DELETE",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": null
+  },
+  {
+    "tablename": "user_sounds",
+    "policyname": "sounds own read",
+    "cmd": "SELECT",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": null
+  },
+  {
+    "tablename": "user_sounds",
+    "policyname": "sounds own insert",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(auth.uid() = user_id)"
+  },
+  {
+    "tablename": "user_sounds",
+    "policyname": "sounds own delete",
+    "cmd": "DELETE",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": null
+  },
+  {
+    "tablename": "user_sounds",
+    "policyname": "sounds own update",
+    "cmd": "UPDATE",
+    "qual": "(auth.uid() = user_id)",
+    "with_check": "(auth.uid() = user_id)"
+  }
+]

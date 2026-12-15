@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["RDJBD672X4.app.rork.vfshalqd7dzrrfyc7qzi1"],
+        "components": [
+          { "/": "/novameet-site/p/*", "comment": "Publications partagées" },
+          { "/": "/novameet-site/p", "comment": "Même page sans barre finale" }
+        ]
+      }
+    ]
+  }
+}

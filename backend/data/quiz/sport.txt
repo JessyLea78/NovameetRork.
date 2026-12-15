@@ -1,0 +1,50 @@
+# Sport
+1|Combien de joueurs compte une équipe de football sur le terrain ?|11|10|9|12
+1|Dans quel sport utilise-t-on un volant ?|Le badminton|Le tennis|Le squash|Le ping-pong
+1|Tous les combien d'années ont lieu les Jeux olympiques d'été ?|4 ans|2 ans|3 ans|5 ans
+1|Quelle ville a accueilli les Jeux olympiques d'été 2024 ?|Paris|Los Angeles|Tokyo|Londres
+1|Combien de points vaut un panier marqué derrière la ligne à trois points ?|3|2|4|1
+1|De quelle couleur est le maillot du leader du Tour de France ?|Jaune|Vert|Blanc|À pois rouges
+1|Avec quoi frappe-t-on la balle au golf ?|Un club|Une crosse|Une batte|Une raquette
+1|Combien d'anneaux figurent sur le drapeau olympique ?|5|4|6|7
+1|Quel sport se joue sur la glace avec une crosse et un palet ?|Le hockey sur glace|Le curling|Le patinage|Le polo
+1|Dans quel sport marque-t-on des essais ?|Le rugby|Le football|Le handball|Le volley-ball
+1|Quel sport pratique Teddy Riner ?|Le judo|La boxe|La lutte|Le karaté
+1|Combien de joueurs compte une équipe de basket sur le terrain ?|5|6|7|4
+1|Quel sport se joue avec un ballon ovale ?|Le rugby|Le basket|Le volley|Le handball
+1|Quel pays a remporté la Coupe du monde de football 2018 ?|La France|La Croatie|Le Brésil|L'Allemagne
+1|Dans quelle discipline Usain Bolt est-il devenu une légende ?|Le sprint|La natation|Le cyclisme|Le football
+1|Quel tournoi de tennis se joue sur terre battue à Paris ?|Roland-Garros|Wimbledon|L'US Open|L'Open d'Australie
+2|Combien de joueurs compte une équipe de rugby à XV sur le terrain ?|15|13|11|12
+2|Combien de temps dure un match de football hors prolongations ?|90 minutes|80 minutes|100 minutes|60 minutes
+2|Quel capitaine argentin a remporté la Coupe du monde 2022 ?|Lionel Messi|Diego Maradona|Ángel Di María|Sergio Agüero
+2|Sur quelle surface se joue le tournoi de Wimbledon ?|Le gazon|La terre battue|Le dur|La moquette
+2|Combien de trous compte un parcours de golf standard ?|18|9|12|21
+2|Dans quel pays sont nés les Jeux olympiques antiques ?|La Grèce|L'Italie|L'Égypte|La Turquie
+2|Quel nageur américain détient le record de médailles d'or olympiques ?|Michael Phelps|Mark Spitz|Ryan Lochte|Ian Thorpe
+2|Combien de joueurs compte une équipe de volley-ball sur le terrain ?|6|5|7|4
+2|Quelle est la distance officielle d'un marathon ?|42,195 km|40 km|42 km|45,5 km
+2|Au tennis, comment appelle-t-on le score de 40-40 ?|Égalité|Avantage|Jeu blanc|Balle de set
+2|Quel pays a remporté le plus de Coupes du monde de football ?|Le Brésil|L'Allemagne|L'Italie|L'Argentine
+2|Dans quel sport s'illustre Antoine Dupont ?|Le rugby|Le football|Le handball|Le basket
+2|Dans quel stade joue habituellement le Paris Saint-Germain ?|Le Parc des Princes|Le Stade de France|Le Vélodrome|Le Groupama Stadium
+2|Combien de sets faut-il gagner dans un match masculin du Grand Chelem ?|3|2|4|5
+2|Quel sport se joue lors du Super Bowl ?|Le football américain|Le baseball|Le basket|Le hockey sur glace
+2|À quelle hauteur se trouve un panier de basket ?|3,05 m|2,75 m|3,50 m|2,90 m
+3|En quelle année la France a-t-elle remporté sa première Coupe du monde de football ?|1998|1984|2002|1986
+3|Quel cycliste français a gagné cinq Tours de France, dont le premier en 1978 ?|Bernard Hinault|Jacques Anquetil|Eddy Merckx|Miguel Indurain
+3|Combien de médailles d'or olympiques Usain Bolt a-t-il conservées ?|8|9|6|10
+3|Quelle ville a accueilli les premiers Jeux olympiques modernes en 1896 ?|Athènes|Paris|Londres|Rome
+3|Qui a rénové les Jeux olympiques à la fin du XIXe siècle ?|Pierre de Coubertin|Jules Rimet|Henri Desgrange|Jacques Rogge
+3|Combien de joueurs compte une équipe de handball sur le terrain, gardien compris ?|7|6|8|5
+3|Quel joueur a remporté le plus de fois Roland-Garros ?|Rafael Nadal|Roger Federer|Novak Djokovic|Björn Borg
+3|Quel pays a remporté la première Coupe du monde de football en 1930 ?|L'Uruguay|L'Argentine|Le Brésil|L'Italie
+3|Dans quel sport remet-on la coupe Stanley ?|Le hockey sur glace|Le baseball|Le football américain|Le basket
+3|Combien de minutes dure le temps réglementaire d'un match de NBA ?|48|40|60|36
+3|Combien de haies franchit-on dans un 110 m haies ?|10|8|12|11
+3|Quel pays a remporté le plus de Coupes du monde de rugby ?|L'Afrique du Sud|La Nouvelle-Zélande|L'Australie|L'Angleterre
+3|Quel est le surnom de l'équipe de Nouvelle-Zélande de rugby ?|Les All Blacks|Les Wallabies|Les Springboks|Les Pumas
+3|Dans quelle ville se trouve le stade Maracanã ?|Rio de Janeiro|São Paulo|Buenos Aires|Brasilia
+3|Quel boxeur se faisait appeler « The Greatest » ?|Mohamed Ali|Mike Tyson|Joe Frazier|George Foreman
+3|Combien de points rapporte une transformation au rugby à XV ?|2|3|1|5
+3|Quel pilote partage avec Michael Schumacher le record de 7 titres en Formule 1 ?|Lewis Hamilton|Sebastian Vettel|Ayrton Senna|Alain Prost

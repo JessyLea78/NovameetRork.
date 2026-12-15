@@ -1,0 +1,4 @@
+Saved /home/user/.tmp/sounds/invite_chime.mp3 (sound effect, MP3)
+  Asset 063cf589-097c-4a68-a3a4-532d10cd0d79 (invite_chime): https://vfshalqd7dzrrfyc7qzi1.rork.app/~assets/aud/6f06e645-c79f-4a70-910d-595da7b3c1cb.mp3
+Hint: show it to the user if needed.
+exit 0

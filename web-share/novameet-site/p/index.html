@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Publication NovaMeet</title>
+  <meta name="description" content="Ouvrez cette publication dans NovaMeet, le réseau social sans frontières.">
+  <meta property="og:site_name" content="NovaMeet">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Une publication vous attend sur NovaMeet">
+  <meta property="og:description" content="Ouvrez-la dans l'app NovaMeet.">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#070A14">
+  <style>
+    :root { --bg:#070A14; --surface:#101528; --cyan:#00BFFF; --blue:#3A7BFF; --violet:#B026FF; --pink:#FF2EA6; --muted:#9AA8D0; }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; background: radial-gradient(120% 60% at 50% 0%, #1a1f4a 0%, var(--bg) 60%); color:#fff;
+      font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; display:flex; justify-content:center; padding:32px 16px; }
+    main { width:100%; max-width:460px; }
+    .brand { font-weight:800; letter-spacing:.5px; font-size:22px; background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));
+      -webkit-background-clip:text; background-clip:text; color:transparent; margin-bottom:20px; text-align:center; }
+    .card { background:rgba(16,21,40,.85); border:1px solid rgba(255,255,255,.08); border-radius:24px; overflow:hidden;
+      box-shadow:0 0 40px rgba(0,191,255,.12); }
+    .head { display:flex; align-items:center; gap:10px; padding:16px; }
+    .avatar { width:44px; height:44px; border-radius:50%; background:linear-gradient(135deg,var(--blue),var(--violet)); object-fit:cover; }
+    .name { font-weight:600; } .user { color:var(--muted); font-size:14px; }
+    .media { background:#000; display:flex; justify-content:center; }
+    .media img { max-width:100%; max-height:70vh; object-fit:contain; display:block; }
+    .caption { padding:14px 16px 18px; white-space:pre-wrap; word-wrap:break-word; }
+    .state { padding:28px 20px; text-align:center; color:var(--muted); }
+    .state h1 { color:#fff; font-size:20px; margin:0 0 8px; }
+    .btn { display:block; text-align:center; margin-top:18px; padding:15px; border-radius:16px; color:#fff; font-weight:700; text-decoration:none;
+      background:linear-gradient(90deg,var(--cyan),var(--blue),var(--violet)); }
+    .ghost { display:block; text-align:center; margin-top:10px; color:var(--muted); font-size:14px; }
+  </style>
+</head>
+<body>
+<main>
+  <div class="brand">NovaMeet</div>
+  <div id="root" class="card"><div class="state">Chargement…</div></div>
+  <a class="btn" id="open" href="https://jessylea78.github.io/novameet-site/">Découvrir NovaMeet</a>
+  <span class="ghost">Si NovaMeet est installé sur votre iPhone, ce lien s'ouvre directement dans l'app.</span>
+</main>
+<script>
+  // The preview endpoint only ever returns content for PUBLIC posts of public accounts.
+  const ENDPOINT = "https://konpsvqdyqrbmcfefabu.supabase.co/functions/v1/share-preview";
+  const root = document.getElementById("root");
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const state = (title, text) => { root.innerHTML = `<div class="state"><h1>${esc(title)}</h1>${esc(text)}</div>`; };
+  const id = new URLSearchParams(location.search).get("id") || "";
+  if (!/^[0-9a-f-]{36}$/i.test(id)) {
+    state("Lien invalide", "Ce lien de publication n'est pas valide.");
+  } else {
+    fetch(`${ENDPOINT}?id=${encodeURIComponent(id)}`).then((r) => r.json()).then((d) => {
+      if (d.status === "public") {
+        const a = d.author || {};
+        document.title = `${a.name || a.username || "Publication"} sur NovaMeet`;
+        root.innerHTML = `
+          <div class="head">${a.avatar ? `<img class="avatar" src="${esc(a.avatar)}" alt="">` : `<div class="avatar"></div>`}
+            <div><div class="name">${esc(a.name)}${a.verified ? " ✓" : ""}</div><div class="user">@${esc(a.username)}</div></div></div>
+          ${d.image ? `<div class="media"><img src="${esc(d.image)}" alt="Photo de la publication"></div>` : ""}
+          ${d.kind === "video" ? `<div class="state">Vidéo à regarder dans l'app NovaMeet.</div>` : ""}
+          ${d.caption ? `<div class="caption">${esc(d.caption)}</div>` : ""}`;
+      } else if (d.status === "restricted") {
+        state("Publication réservée", "Cette publication n'est visible que par certaines personnes. Ouvrez NovaMeet et connectez-vous pour savoir si vous y avez accès.");
+      } else {
+        state("Publication indisponible", "Elle a peut-être été supprimée, ou son auteur a supprimé son compte.");
+      }
+    }).catch(() => state("Connexion impossible", "Réessayez dans un instant."));
+  }
+</script>
+</body>
+</html>

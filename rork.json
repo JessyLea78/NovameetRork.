@@ -1,0 +1,23 @@
+{
+  "$schema": "https://rork.com/schema/rork.json",
+  "apps": [
+    {
+      "name": "NovaMeet",
+      "path": "ios-novameet",
+      "framework": "swift",
+      "settings": {
+        "swiftSibling": false
+      }
+    },
+    {
+      "name": "Backend",
+      "path": "backend",
+      "framework": "supabase"
+    },
+    {
+      "name": "NovaMeet Web",
+      "path": "web-novameet-web",
+      "framework": "web"
+    }
+  ]
+}

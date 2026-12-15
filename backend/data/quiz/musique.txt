@@ -1,0 +1,50 @@
+# Musique
+1|Quel instrument possède généralement 88 touches ?|Le piano|L'orgue|L'accordéon|Le xylophone
+1|De quel pays vient la K-pop ?|La Corée du Sud|Le Japon|La Chine|La Thaïlande
+1|Combien de cordes a une guitare classique ?|6|4|5|7
+1|Quel chanteur était surnommé le « King » ?|Elvis Presley|Michael Jackson|Frank Sinatra|Johnny Cash
+1|Quel chanteur est surnommé le « roi de la pop » ?|Michael Jackson|Elvis Presley|Prince|Madonna
+1|Avec quoi joue-t-on du violon ?|Un archet|Des baguettes|Un médiator|Une mailloche
+1|Quel instrument se joue avec des baguettes ?|La batterie|La flûte|La harpe|Le violon
+1|Combien de notes différentes compte la gamme do-ré-mi ?|7|5|8|12
+1|Quel groupe britannique comptait John Lennon et Paul McCartney ?|Les Beatles|Les Rolling Stones|Queen|Oasis
+1|Quel instrument en cuivre possède trois pistons ?|La trompette|La clarinette|La flûte traversière|Le hautbois
+1|Quelle note vient juste après « do » ?|Ré|Mi|Si|Fa
+1|Quelle chanteuse a interprété « La Vie en rose » ?|Édith Piaf|Dalida|Céline Dion|Barbara
+1|Quel instrument possède un soufflet ?|L'accordéon|Le piano|La trompette|La guitare
+1|Dans quel pays est né le reggae ?|La Jamaïque|Cuba|Le Brésil|Haïti
+1|Qui était le chanteur du groupe Queen ?|Freddie Mercury|Brian May|Mick Jagger|David Bowie
+1|Quel compositeur devenu sourd a écrit la « Lettre à Élise » ?|Beethoven|Mozart|Bach|Chopin
+2|Quel compositeur autrichien a écrit « La Flûte enchantée » ?|Mozart|Haydn|Schubert|Strauss
+2|Quelle chanteuse québécoise a chanté « My Heart Will Go On » ?|Céline Dion|Lara Fabian|Isabelle Boulay|Diane Dufresne
+2|Quel chanteur a interprété « Allumer le feu » ?|Johnny Hallyday|Michel Sardou|Eddy Mitchell|Jacques Dutronc
+2|Combien de musiciens compte un quatuor ?|4|3|5|8
+2|Quel groupe a chanté « Bohemian Rhapsody » ?|Queen|Pink Floyd|Led Zeppelin|The Who
+2|Quel rappeur américain a sorti « The Marshall Mathers LP » ?|Eminem|Jay-Z|50 Cent|Dr. Dre
+2|Quel duo électronique français portait des casques de robots ?|Daft Punk|Justice|Air|Cassius
+2|Quelle chanteuse a sorti l'album « 21 » en 2011 ?|Adele|Rihanna|Beyoncé|Amy Winehouse
+2|De quel pays vient le groupe ABBA ?|La Suède|La Norvège|Le Danemark|La Finlande
+2|Quel compositeur polonais est célèbre pour ses nocturnes pour piano ?|Frédéric Chopin|Franz Liszt|Robert Schumann|Sergueï Rachmaninov
+2|Combien de lignes compte une portée musicale ?|5|4|6|7
+2|Quel style musical est né à La Nouvelle-Orléans au début du XXe siècle ?|Le jazz|Le rock|Le reggae|La techno
+2|Quel chanteur belge a écrit « Ne me quitte pas » ?|Jacques Brel|Stromae|Salvatore Adamo|Arno
+2|Quel artiste belge a chanté « Alors on danse » ?|Stromae|Angèle|Jacques Brel|Damso
+2|Quel compositeur a écrit « Les Quatre Saisons » ?|Antonio Vivaldi|Jean-Sébastien Bach|Georg Friedrich Haendel|Mozart
+2|De quel instrument joue Yo-Yo Ma ?|Le violoncelle|Le violon|Le piano|La contrebasse
+3|Combien de symphonies Beethoven a-t-il achevées ?|9|5|7|12
+3|Quel compositeur français a écrit le « Boléro » ?|Maurice Ravel|Claude Debussy|Érik Satie|Hector Berlioz
+3|Quel opéra de Georges Bizet met en scène une cigarière de Séville ?|Carmen|La Traviata|Tosca|Aïda
+3|Quel compositeur italien a écrit « La Traviata » ?|Giuseppe Verdi|Giacomo Puccini|Gioachino Rossini|Vincenzo Bellini
+3|Quel guitariste a joué l'hymne américain au festival de Woodstock en 1969 ?|Jimi Hendrix|Eric Clapton|Carlos Santana|Jimmy Page
+3|Quel est le vrai nom de Stromae ?|Paul Van Haver|Paul Van Dyck|Pierre Vanhove|Paul Verhaegen
+3|En quelle année est mort Michael Jackson ?|2009|2007|2011|2005
+3|Combien de touches noires compte un piano standard ?|36|52|40|32
+3|Qui a composé « Le Sacre du printemps » ?|Igor Stravinsky|Sergueï Prokofiev|Piotr Tchaïkovski|Claude Debussy
+3|Quel ballet de Tchaïkovski met en scène Odette et Odile ?|Le Lac des cygnes|Casse-Noisette|La Belle au bois dormant|Giselle
+3|Quel groupe a sorti l'album « The Dark Side of the Moon » ?|Pink Floyd|Genesis|Yes|The Doors
+3|Quel festival mythique s'est tenu en août 1969 dans l'État de New York ?|Woodstock|Coachella|Glastonbury|Monterey Pop
+3|Quel chanteur a interprété « La Bohème » en 1965 ?|Charles Aznavour|Gilbert Bécaud|Georges Brassens|Serge Gainsbourg
+3|Qui a composé « Clair de lune » de la « Suite bergamasque » ?|Claude Debussy|Maurice Ravel|Érik Satie|Gabriel Fauré
+3|Quelle chanteuse a sorti l'album « Lemonade » en 2016 ?|Beyoncé|Rihanna|Lady Gaga|Taylor Swift
+3|Combien de temps dure une ronde dans une mesure à 4/4 ?|4 temps|2 temps|1 temps|8 temps
+3|Qui a composé « La Marseillaise » ?|Rouget de Lisle|Hector Berlioz|Jean-Baptiste Lully|Étienne Méhul
