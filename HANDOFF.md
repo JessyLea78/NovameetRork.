@@ -11,7 +11,7 @@
 ## Collaboration
 - GitHub is the shared source of truth between ChatGPT and Arena.
 - ChatGPT: inspect/audit code, identify risks, review diffs and tests, coordinate changes.
-- Arena: implement only approved, narrowly scoped tasks; run available tests; prepare builds and distribution when the required Apple/Rork credentials and build infrastructure are available.
+- Arena: implement the owner's approved feature corrections and bug fixes, run available tests, and prepare a reviewable update.
 - Each task must state its scope, files changed, tests run, and any remaining risks in its pull request.
 - Do not merge a pull request or submit a new App Store build without the owner's approval.
 
@@ -21,7 +21,9 @@
 - Do not use `com.zola.novameet`; it is not the bundle identifier of the published app.
 - The owner confirms the current Rork/TestFlight working version is **1.0.4, Build 35**. Treat Build 35 as the current TestFlight reference.
 - Apple build metadata supplied by the owner identifies **version 1.0.3, build 21** as Validated (uploaded 15 Dec 2026). This is a separate build record and must not be confused with the current TestFlight Build 35.
-- Build 36 is planned for 8 Jan 2027; do not start a build or consume Rork credits before the owner's approval.
+- **No date for Build 36 or any future build has been approved by the owner. Do not schedule or assume 8 Jan 2027, or any other date.**
+- The current objective is to prepare the next NovaMeet app update by correcting and completing the requested existing features. First identify the outstanding corrections, implement them on a separate feature branch, and report the changes and test results for owner review.
+- Do not consume Rork credits, start a build, upload to TestFlight, or submit to the App Store without the owner's explicit approval.
 - Never assume an older build is attached to a particular App Store version without checking the version's Build field in App Store Connect.
 - Before any TestFlight upload or App Store submission, verify the target app is NovaMeet and the bundle identifier is exactly `app.rork.vfshalqd7dzrrfyc7qzi1`.
 - Confirm the Apple team, signing, provisioning, build number, and distribution destination before release.
@@ -37,4 +39,4 @@
 ## Current status
 - Repository structure documented in README: Swift iOS app in `ios-novameet/`, Supabase backend in `backend/`, web app in `web-novameet-web/`.
 - The current working TestFlight reference is **1.0.4 (Build 35)**, per the owner.
-- This file is a coordination agreement, not authorization to change product behavior, apply production migrations, build, upload, or release.
+- This file is a coordination agreement, not authorization to change product behavior beyond the requested corrections, apply production migrations, build, upload, or release.
