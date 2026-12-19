@@ -6,7 +6,7 @@ import SwiftUI
 /// `badge_of` RPC): OWNER and founder badges are never computed on the device.
 /// `verified` is the profile's `is_verified` flag as read by the caller.
 ///
-/// Certification: `admin_review_certification` (OWNER, aal2) sets `profiles.is_verified`
+/// Certification: `admin_review_certification` (OWNER only since migration 45) sets `profiles.is_verified`
 /// on approval and clears it on revocation; nothing is granted automatically. Intake of
 /// requests stays behind the `certification_intake` flag (off).
 /// Gold crown (+ star for OWNER only) shown just above a profile photo.

@@ -4,7 +4,7 @@ import Supabase
 
 /// Remaining OWNER admin screens: certifications, reports, editorial profiles,
 /// feature flags, sessions, audit log and the publishing calendar.
-/// Every call goes through OWNER + aal2 RPCs (migration 23); refusals show the 2FA banner.
+/// Every call goes through OWNER-only RPCs (migration 45); refusals show an error banner.
 
 /// Generic load / error / empty wrapper shared by the screens below.
 struct AdminLoadedList<Item, Rows: View>: View {

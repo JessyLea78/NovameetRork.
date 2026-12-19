@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// OWNER admin hub. Every screen below calls OWNER + aal2 RPCs
+/// OWNER admin hub. Every screen below calls OWNER-only RPCs (2FA never required, migration 45)
 /// (see AdminAPI.swift / migration 23); refusals show the 2FA banner.
 struct OwnerAdminView: View {
 

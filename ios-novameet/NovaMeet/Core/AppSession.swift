@@ -247,12 +247,11 @@ final class AppSession {
         (try? await Supa.auth.mfa.getAuthenticatorAssuranceLevel().currentLevel) ?? "aal1"
     }
 
-    /// Switches the active identity. Managed profiles need a TOTP-verified session (aal2).
+    /// Switches the active identity. The server is the only judge: `acting_uid()`
+    /// re-checks OWNER, is_editorial and managed_by. 2FA is optional and never a
+    /// condition (migration 45).
     func switchIdentity(to id: UUID) async throws {
         guard let accountId else { throw NovaError("Session expirée. Reconnectez-vous.") }
-        if id != accountId, await assuranceLevel() != "aal2" {
-            throw NovaError("La vérification en deux étapes est requise pour gérer ce profil.")
-        }
         Supa.act(as: id == accountId ? nil : id)
         userId = id
         profile = nil

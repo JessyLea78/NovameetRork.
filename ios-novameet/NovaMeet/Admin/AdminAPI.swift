@@ -1,7 +1,7 @@
 import Foundation
 import Supabase
 
-// MARK: - Models (server RPCs from migration 23, all OWNER + aal2)
+// MARK: - Models (server RPCs from migration 23, OWNER only since migration 45)
 
 nonisolated struct OwnerOverview: Decodable, Sendable {
     var total_users: Int = 0
