@@ -1,16 +1,16 @@
-# Codemagic — plan gratuit (250 minutes Mac mini M2/mois, sans carte bancaire).
-# Ce fichier ne déclenche rien tant qu'un compte Codemagic n'est pas connecté au dépôt.
-# Il ne signe ni ne publie : ni TestFlight, ni App Store.
+# Codemagic — plan gratuit (compte personnel, sans carte bancaire).
+# Deux workflows :
+#   ios-validate    : compilation + tests, SANS signature, SANS envoi. Déclenché sur push.
+#   ios-testflight  : archive signée + IPA + envoi TestFlight UNIQUEMENT. Manuel.
+#                     Aucune soumission à la revue App Store, aucune publication App Store.
 workflows:
+
   ios-validate:
-    name: NovaMeet — compilation, tests et archive non signée
+    name: NovaMeet — compilation et tests (sans signature)
     instance_type: mac_mini_m2
     max_build_duration: 60
     environment:
-      # Version épinglée : le projet utilise les expressions régulières littérales
-      # et les groupes synchronisés Xcode 16.
       xcode: 16.4
-      java: 17
       vars:
         PROJECT: "ios-novameet/NovaMeet.xcodeproj"
         SCHEME: "NovaMeet"
@@ -23,50 +23,66 @@ workflows:
           source: true
       cancel_previous_builds: true
     scripts:
-      - name: Versions disponibles
-        script: |
-          xcodebuild -version
-          xcrun simctl list runtimes | head -5
-      - name: Validation complète (aucune publication)
-        script: |
-          bash ci/mac-validate.sh
+      - name: Contrôles de pré-soumission
+        script: bash ci/preflight.sh
+      - name: Compilation, tests et archive non signée
+        script: bash ci/mac-validate.sh
     artifacts:
       - ci-reports/last-build.log
       - build-simulator.log
       - build-tests.log
       - build-archive.log
-      - build/*.xcarchive
 
-# ---------------------------------------------------------------------------
-# Publication TestFlight (optionnelle, désactivée par défaut).
-# À n'activer qu'en créant une intégration App Store Connect nommée `novameet_asc`
-# dans l'interface Codemagic, puis en décommentant ce workflow. Il n'envoie QUE
-# vers TestFlight : aucune soumission à la revue App Store.
-#
-# ios-testflight:
-#   name: NovaMeet — envoi TestFlight (aucune soumission)
-#   instance_type: mac_mini_m2
-#   max_build_duration: 90
-#   integrations:
-#     app_store_connect: novameet_asc
-#   environment:
-#     xcode: 16.4
-#     ios_signing:
-#       distribution_type: app_store
-#       bundle_identifier: app.rork.vfshalqd7dzrrfyc7qzi1
-#     vars:
-#       PROJECT: "ios-novameet/NovaMeet.xcodeproj"
-#       SCHEME: "NovaMeet"
-#   scripts:
-#     - name: Archive et IPA
-#       script: |
-#         xcodebuild archive -project "$PROJECT" -scheme "$SCHEME" \
-#           -destination 'generic/platform=iOS' -configuration Release \
-#           -archivePath "$CM_BUILD_DIR/build/NovaMeet.xcarchive"
-#   artifacts:
-#     - build/*.xcarchive
-#   publishing:
-#     app_store_connect:
-#       # Dépose la build pour TestFlight ; ne soumet pas à la revue.
-#       submit_to_testflight: true
-
+  ios-testflight:
+    name: NovaMeet — envoi TestFlight (aucune publication App Store)
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    integrations:
+      # Nom de l'intégration « App Store Connect » créée dans Codemagic (étape 2 du mode d'emploi).
+      app_store_connect: novameet_asc
+    environment:
+      xcode: 16.4
+      # Codemagic récupère lui-même le certificat de distribution de l'équipe.
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: app.rork.vfshalqd7dzrrfyc7qzi1
+      vars:
+        PROJECT: "ios-novameet/NovaMeet.xcodeproj"
+        SCHEME: "NovaMeet"
+    scripts:
+      - name: Contrôles de pré-soumission
+        script: bash ci/preflight.sh
+      - name: Tests unitaires
+        script: |
+          set -o pipefail
+          UDID=$(xcrun simctl list devices available | grep -m1 "iPhone" \
+            | grep -oE "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}")
+          xcrun simctl boot "$UDID" 2>/dev/null || true
+          perl -e 'alarm 240; exec @ARGV' xcrun simctl bootstatus "$UDID" -b >/dev/null 2>&1 || true
+          perl -e 'alarm 900; exec @ARGV' xcodebuild test \
+            -project "$PROJECT" -scheme "$SCHEME" -destination "id=$UDID" \
+            -only-testing:NovaMeetTests -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Préparer la signature (distribution interne uniquement)
+        script: |
+          # testFlightInternalTestingOnly : la build part aux testeurs internes
+          # sans passer par la revue bêta d'Apple.
+          xcode-project use-profiles --custom-export-options='{"testFlightInternalTestingOnly": true}'
+      - name: Archive + IPA
+        script: |
+          set -o pipefail
+          xcode-project build-ipa --project "$PROJECT" --scheme "$SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Dépôt de la build sur App Store Connect pour TestFlight.
+        submit_to_testflight: false
+        # Aucune soumission à la revue App Store : volontairement absent de cette configuration.
+        # Pour affecter la build au groupe interne, décommenter après avoir vérifié son nom exact
+        # dans App Store Connect > TestFlight > Testeurs internes :
+        # beta_groups:
+        #   - Interne
