@@ -198,6 +198,23 @@ jobs:
               -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tee -a testflight.log
           fi
 
+      # Distribution aux testeurs INTERNES seulement : ajoute la build déjà déposée à un
+      # groupe interne (isInternalGroup). Aucune revue bêta, aucune soumission App Store.
+      - name: Affecter au groupe de testeurs internes
+        if: env.HAS_SIGNING == 'true' && (github.event_name == 'push' || inputs.submit_testflight)
+        continue-on-error: true
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_PATH: $HOME/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8
+          BUILD_NUMBER: ${{ env.BUILD_NUMBER }}
+        run: |
+          export BUILD_NUMBER
+          pip install --quiet "pyjwt[crypto]" requests
+          BUILD_NUMBER=$(grep -m1 "CURRENT_PROJECT_VERSION" "$PROJECT/project.pbxproj" | tr -d "\t; " | cut -d= -f2)
+          export BUILD_NUMBER
+          python3 ci/assign-testflight.py 2>&1 | tee -a testflight.log
+
       # Boucle fermée : le journal est renvoyé dans la branche, donc lisible par l'agent
       # via git fetch — sans jeton API ni action de l'utilisateur.
       - name: Renvoyer le rapport de compilation dans la branche
