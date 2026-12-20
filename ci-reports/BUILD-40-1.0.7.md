@@ -11,7 +11,7 @@
 | Tests | Test run with 19 tests in 1 suite passed |
 | Archivage | OK |
 | Export IPA | OK |
-| TestFlight | effectué |
+| TestFlight | aucun envoi |
 
 - Signature : 0bis) coffre : certificat A5969YRWA3 réutilisé (aucune création, aucune révocation)
 - Profil : 5) profil du coffre réutilisé : NovaMeet CI IOS_APP_STORE 4ecc7c uuid=b2be6477-4ac1-4f74-b90b-62424876b409

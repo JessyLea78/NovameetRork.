@@ -165,6 +165,17 @@ def journal(run_id: int) -> str:
     return re.sub(r"\x1b\[[0-9;]*m", "", texte)
 
 
+def _envoi_effectue(lignes: list[str]) -> str:
+    """Un envoi TestFlight ne compte que s'il est constaté hors des lignes de script
+    recopiées par GitHub (le workflow contient lui-même les mots « UPLOAD SUCCEEDED »)."""
+    for ligne in lignes:
+        if "UPLOAD SUCCEEDED" in ligne or "No errors uploading" in ligne:
+            if "grep" in ligne or "echo \"" in ligne or "envoi_testflight" in ligne:
+                continue
+            return "effectué"
+    return "aucun envoi"
+
+
 def extraire(log_brut: str) -> dict:
     lignes = [re.sub(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ", "", l) for l in log_brut.splitlines()]
     texte = "\n".join(lignes)
@@ -181,7 +192,7 @@ def extraire(log_brut: str) -> dict:
         "profil": next((l for l in lignes if re.search(r"\b5\) profil", l)), ""),
         "coffre": next((l for l in lignes if "coffre" in l and "enregistré" in l), ""),
         "relais": next((l for l in lignes if "[relais]" in l), ""),
-        "testflight": "effectué" if "UPLOAD SUCCEEDED" in texte or "No errors uploading" in texte else "aucun envoi",
+        "testflight": _envoi_effectue(lignes),
     }
 
 
@@ -234,7 +245,7 @@ def main() -> int:
     global BRANCHE
     version, build = version_courante()
     if not BRANCHE:
-        BRANCHE = (git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip() if (args.keep or args.check)
+        BRANCHE = (git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip() if (args.keep or args.check or args.rapport_de)
                    else f"release/{args.version or version}-build-{args.build or int(build) + 1}")
     log(f"état : {version} (build {build}) — bundle {BUNDLE} — branche {BRANCHE}")
     if args.rapport_de:
