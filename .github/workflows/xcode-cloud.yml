@@ -1,0 +1,49 @@
+# Déclencher un build Xcode Cloud depuis GitHub — runner LINUX, pas macOS.
+#
+# Pourquoi c'est important : Apple compile, signe et dépose sur TestFlight dans SON cloud.
+# Le seul travail de ce workflow est un appel HTTP de 20 secondes. Il consomme donc des
+# minutes Linux (abondantes), jamais les minutes macOS épuisées.
+#
+# Aucun secret nouveau : réutilise ASC_KEY_ID / ASC_ISSUER_ID / ASC_API_KEY_P8 déjà présents.
+# Déclenchement : manuel uniquement (onglet Actions → « Xcode Cloud » → Run workflow).
+# Aucune soumission App Store possible : le script refuse tout endpoint de soumission.
+name: Xcode Cloud — build et TestFlight interne
+
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "Lancer réellement le build (sinon diagnostic seul)"
+        type: boolean
+        default: false
+      branch:
+        description: "Branche à construire"
+        type: string
+        default: coordination/arena-handoff
+
+jobs:
+  pilot:
+    # ubuntu = minutes Linux. Volontairement PAS macos-latest.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dépendances
+        run: pip install --quiet "pyjwt[crypto]" requests
+
+      - name: Diagnostic / déclenchement
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+        run: |
+          if [ "${{ inputs.start }}" = "true" ]; then
+            python3 ci/xcode-cloud.py --start --branch "${{ inputs.branch }}"
+          else
+            python3 ci/xcode-cloud.py
+          fi
