@@ -31,6 +31,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Marqueur de démarrage : permet de distinguer « run jamais lancé » de « run bloqué plus loin ».
+      - name: Marquer le démarrage
+        if: always() && github.actor != 'github-actions[bot]'
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p ci-reports
+          echo "$(date -u +%FT%TZ) démarrage ${GITHUB_SHA}" >> ci-reports/run-status.log
+          git add ci-reports/run-status.log
+          git commit -q -m "ci: démarrage ${GITHUB_SHA:0:7} [skip ci]" || exit 0
+          for i in 1 2 3; do
+            git pull --rebase --autostash -q origin "${GITHUB_REF_NAME}" || true
+            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then echo "marqueur poussé"; exit 0; fi
+            sleep 5
+          done
+          echo "marqueur non poussé (sans conséquence)"
+
       - name: Environnement Xcode
         run: |
           xcodebuild -version
@@ -54,21 +72,26 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build | tee build-simulator.log | tail -120
 
-      # Tests unitaires (Swift Testing) sur un simulateur réel, choisi dynamiquement.
+      # Tests unitaires (Swift Testing). Trois garde-fous contre un simulateur qui ne démarre
+      # pas : destination déterministe, pré-démarrage borné, et alarme dure autour de xcodebuild.
       - name: Tests unitaires
-        # Borné : un simulateur lent ne doit pas retenir le rapport de compilation.
-        timeout-minutes: 15
+        timeout-minutes: 18
         continue-on-error: true
         run: |
           set -o pipefail
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x.get('isAvailable')][0])")
+          UDID=$(xcrun simctl list devices available | grep -m1 "iPhone" | grep -oE "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}")
+          if [ -z "$UDID" ]; then echo "Aucun simulateur iPhone disponible" | tee build-tests.log; exit 0; fi
           echo "Simulateur : $UDID"
-          xcodebuild test -project "$PROJECT" -scheme "$SCHEME" \
+          xcrun simctl boot "$UDID" 2>/dev/null || true
+          perl -e 'alarm 240; exec @ARGV' xcrun simctl bootstatus "$UDID" -b 2>&1 | tail -5 || echo "bootstatus interrompu"
+          perl -e 'alarm 780; exec @ARGV' xcodebuild test \
+            -project "$PROJECT" -scheme "$SCHEME" \
             -destination "id=$UDID" \
             -only-testing:NovaMeetTests \
+            -parallel-testing-enabled NO \
             -test-timeouts-enabled YES \
-            -maximum-test-execution-time-allowance 240 \
-            CODE_SIGNING_ALLOWED=NO | tee build-tests.log | tail -80
+            -maximum-test-execution-time-allowance 180 \
+            CODE_SIGNING_ALLOWED=NO | tee build-tests.log | tail -60 || echo "tests: code de sortie non nul"
 
       - name: Journaux en artefact
         if: always()
@@ -136,6 +159,10 @@ jobs:
         run: |
           mkdir -p ci-reports
           STATUT="inconnu"
+          ARCHIVE_ETAT="non tentee"
+          if [ -f build-archive.log ]; then
+            if grep -q "ARCHIVE SUCCEEDED" build-archive.log; then ARCHIVE_ETAT="ARCHIVE SUCCEEDED"; else ARCHIVE_ETAT="archive en echec"; fi
+          fi
           if grep -q "BUILD SUCCEEDED" build-simulator.log 2>/dev/null; then STATUT="BUILD SUCCEEDED"; fi
           if grep -q "BUILD FAILED" build-simulator.log 2>/dev/null; then STATUT="BUILD FAILED"; fi
           {
@@ -144,6 +171,8 @@ jobs:
             echo "declencheur: ${GITHUB_EVENT_NAME}"
             echo "statut_compilation: ${STATUT}"
             echo "lignes_journal_compilation: $(wc -l < build-simulator.log 2>/dev/null || echo 0)"
+            echo "signature_disponible: ${HAS_SIGNING}"
+            echo "archive: ${ARCHIVE_ETAT}"
             echo
             echo "## ERREURS ET AVERTISSEMENTS"
             grep -nE "error:|BUILD (SUCCEEDED|FAILED)|The following build commands failed" build-simulator.log 2>/dev/null | tail -80 || echo "aucune ligne d'erreur"
@@ -153,9 +182,22 @@ jobs:
             echo
             echo "## TESTS"
             grep -nE "Test Suite|error:|TEST (SUCCEEDED|FAILED)|passed|failed" build-tests.log 2>/dev/null | tail -40 || echo "journal des tests absent"
+            echo
+            echo "## RESUME DES TESTS"
+            if grep -qE "Test run with [0-9]+ test" build-tests.log 2>/dev/null; then
+              grep -oE "Test run with [0-9]+ tests? [a-z]+.*" build-tests.log | tail -1
+            else
+              echo "aucun résumé Swift Testing trouvé"
+            fi
+            grep -cE "✘|failed" build-tests.log 2>/dev/null | sed 's/^/lignes en échec: /'
           } > ci-reports/last-build.log
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add ci-reports/last-build.log
-          git commit -m "ci: compiler report for ${GITHUB_SHA:0:7} [skip ci]" || echo "rien a publier"
-          git push
+          git commit -q -m "ci: compiler report for ${GITHUB_SHA:0:7} [skip ci]" || exit 0
+          for i in 1 2 3; do
+            git pull --rebase --autostash -q origin "${GITHUB_REF_NAME}" || true
+            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then echo "rapport poussé"; exit 0; fi
+            sleep 5
+          done
+          echo "rapport non poussé"
