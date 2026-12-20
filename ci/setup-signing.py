@@ -111,17 +111,22 @@ def main() -> int:
         log(f"   - {cid} {ctype} expire {exp} — {nom}")
 
     cert, last = creer()
-    if cert is None and os.environ.get("REQUIRE_CERT_SLOT") == "1" and existants:
-        # Apple plafonne le nombre de certificats de distribution. On libère l'emplacement
-        # occupé par le certificat le plus ancien (aucun effet sur les builds déjà déposés).
-        exp, ctype, cid, nom = existants[0]
-        log(f"2) emplacement saturé : révocation du certificat le plus ancien {cid} ({nom}, expire {exp})")
-        try:
-            api(s, "DELETE", f"/certificates/{cid}")
-            log(f"2) certificat révoqué : {cid}")
-            cert, last = creer()
-        except RuntimeError as exc:
-            log(f"2) révocation impossible : {str(exc)[:300]}")
+    if cert is None and os.environ.get("REQUIRE_CERT_SLOT") == "1":
+        # Sécurité : on ne révoque QUE le certificat créé par cette CI elle-même
+        # (identifiant conservé dans ci-reports/ci-cert-id.txt). Aucun certificat
+        # préexistant du compte n'est touché.
+        propre = OUT / "ci-cert-id.txt"
+        cible = propre.read_text().strip() if propre.exists() else ""
+        if cible:
+            log(f"2) emplacement saturé : révocation de NOTRE certificat précédent {cible}")
+            try:
+                api(s, "DELETE", f"/certificates/{cible}")
+                log(f"2) certificat révoqué : {cible}")
+                cert, last = creer()
+            except RuntimeError as exc:
+                log(f"2) révocation impossible : {str(exc)[:300]}")
+        else:
+            log("2) emplacement saturé et aucun certificat créé par la CI à libérer")
     if cert is None:
         log("2) IMPOSSIBLE d'obtenir un certificat de distribution")
         log(f"   détail : {last[:400]}")
@@ -229,6 +234,7 @@ def main() -> int:
     pbx.write_text(texte)
     log(f"6bis) configurations de la cible applicative patchées : {modifies}")
 
+    (OUT / "ci-cert-id.txt").write_text(cert["id"] + "\n")
     env = OUT / "signing.env"
     env.write_text(
         f"PROFILE_SPECIFIER={profile['attributes']['uuid']}\n"

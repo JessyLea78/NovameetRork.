@@ -299,7 +299,7 @@ jobs:
           } > ci-reports/last-build.log
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ci-reports/last-build.log
+          git add ci-reports
           git commit -q -m "ci: compiler report for ${GITHUB_SHA:0:7} [skip ci]" || exit 0
           for i in 1 2 3; do
             git pull --rebase --autostash -q origin "${GITHUB_REF_NAME}" || true
