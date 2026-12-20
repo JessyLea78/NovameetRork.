@@ -120,9 +120,27 @@ def main() -> int:
         return 3
     bid = bundles[0]
     log(f"4) bundle {BUNDLE} id={bid['id']} nom={bid['attributes'].get('name')}")
+    REQUISES = {
+        "PUSH_NOTIFICATIONS": "Push Notifications",
+        "GAME_CENTER": "Game Center",
+        "ASSOCIATED_DOMAINS": "Associated Domains",
+        "APPLE_ID_AUTH": "Sign in with Apple",
+    }
     try:
         caps = api(s, "GET", f"/bundleIds/{bid['id']}/bundleIdCapabilities")["data"]
-        log("   capacités activées : " + ", ".join(c["attributes"]["capabilityType"] for c in caps))
+        presents = {c["attributes"]["capabilityType"] for c in caps}
+        log("   capacités activées : " + (", ".join(sorted(presents)) or "aucune"))
+        for ctype in REQUISES:
+            if ctype in presents:
+                continue
+            try:
+                api(s, "POST", "/bundleIdCapabilities", json={"data": {
+                    "type": "bundleIdCapabilities",
+                    "attributes": {"capabilityType": ctype},
+                    "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bid["id"]}}}}})
+                log(f"   capacité ajoutée : {REQUISES[ctype]}")
+            except RuntimeError as exc:
+                log(f"   capacité NON ajoutée ({ctype}) : {str(exc)[:160]}")
     except RuntimeError as exc:
         log(f"   capacités illisibles : {exc}")
 

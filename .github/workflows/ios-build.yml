@@ -135,7 +135,7 @@ jobs:
           ASC_KEY_PATH: $HOME/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          pip install --quiet "pyjwt[crypto]" requests
+          python3 -m pip install --quiet "pyjwt[crypto]" requests
           python3 ci/setup-signing.py 2>&1 | tee signing.log
           if [ -f ci-reports/signing.env ]; then cat ci-reports/signing.env >> "$GITHUB_ENV"; fi
         continue-on-error: true
