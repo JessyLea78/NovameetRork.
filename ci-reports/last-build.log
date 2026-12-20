@@ -1,58 +1,55 @@
-# Rapport CI — 2026-12-20T01:00:16Z
-commit: 87f296bf68e1a6c0966a045236412afba0b71cd7
+# Rapport CI — 2026-12-20T01:02:18Z
+commit: a031e27c4201089d9be04e3d7214a00963088621
 declencheur: push
 statut_compilation: inconnu
-lignes_journal_compilation:     5702
+lignes_journal_compilation:     5670
 
 ## ERREURS ET AVERTISSEMENTS
-5049:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Admin/AdminSystemViews.swift:271:36: error: result builder 'MapContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
-5052:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Admin/AdminSystemViews.swift:271:36: error: result builder 'ChartContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
-5055:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Admin/AdminSystemViews.swift:271:36: error: result builder 'MapContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
-5058:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Admin/AdminSystemViews.swift:271:36: error: result builder 'ChartContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
-5097:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Core/SoundCenter.swift:62:55: error: main actor-isolated static property 'isActive' can not be referenced from a nonisolated context
-5171:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Messages/CameraCaptureView.swift:320:15: error: expression is 'async' but is not marked with 'await'
-5178:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Messages/CameraCaptureView.swift:322:37: error: expression is 'async' but is not marked with 'await'
-5185:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Messages/CameraCaptureView.swift:323:24: error: expression is 'async' but is not marked with 'await'
+5204:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Camera/StoryElements.swift:164:24: error: call to main actor-isolated initializer 'init(content:)' in a synchronous nonisolated context
+5214:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Camera/StoryElements.swift:165:18: error: main actor-isolated property 'scale' can not be mutated from a nonisolated context
+5224:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Camera/StoryElements.swift:166:18: error: main actor-isolated property 'isOpaque' can not be mutated from a nonisolated context
+5234:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Camera/StoryElements.swift:167:25: error: main actor-isolated property 'uiImage' can not be referenced from a nonisolated context
+5287:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Camera/StoryPublisher.swift:27:9: error: expression is 'async' but is not marked with 'await'
 
 ## DERNIERES LIGNES DE LA COMPILATION
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/ChannelsTrendsView.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Theme/NovaLogo.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Admin/AdminUserDetailView.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Core/Roles.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/CheckersGame.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Founders/InvitationSheet.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Founders/FounderSpaceView.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Shared/MediaPlayback.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Camera/StoryPublisher.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/OnlineGames.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/SnakesLaddersGame.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Calls/CallView.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Core/Supa.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Calls/CallModels.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/PermissionsView.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/LudoGame.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Messages/DMMedia.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal x86_64 Compiling\ ConversationsView.swift,\ NovaRewardsView.swift,\ APIStats.swift,\ StoryViewer.swift,\ CreateSheet.swift,\ PushCenter.swift,\ HomeView.swift,\ PermissionGate.swift,\ MemoriesView.swift,\ Navigation.swift,\ GameCenterManager.swift,\ DMMediaViews.swift,\ AdminAPI.swift,\ ReferralView.swift,\ ProfileViews.swift,\ Borders.swift,\ NovaIntroView.swift,\ NotificationsView.swift,\ PetitBacGame.swift,\ PostSharing.swift,\ GameData.swift,\ MiniNovaCoach.swift,\ AdminInvitationsView.swift,\ SettingsView.swift,\ Models.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Messages/ConversationsView.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Founders/NovaRewardsView.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Core/APIStats.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Home/StoryViewer.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Create/CreateSheet.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Calls/PushCenter.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Home/HomeView.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Shared/PermissionGate.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/MemoriesView.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/App/Navigation.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameCenterManager.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Messages/DMMediaViews.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Admin/AdminAPI.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Founders/ReferralView.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/ProfileViews.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Core/Borders.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Intro/NovaIntroView.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Discover/NotificationsView.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/PetitBacGame.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Shared/PostSharing.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameData.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/MiniNova/MiniNovaCoach.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Admin/AdminInvitationsView.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/SettingsView.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Core/Models.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal x86_64 Compiling\ Supa.swift,\ ReferralStories.swift,\ CertificationView.swift,\ PermissionGate.swift,\ APIStats.swift,\ PushCenter.swift,\ GameCovers.swift,\ ProfileViews.swift,\ Navigation.swift,\ ComposerView.swift,\ AdminAPI.swift,\ PostSharing.swift,\ Borders.swift,\ NovaWorldView.swift,\ QuizGame.swift,\ GameKit.swift,\ SettingsView.swift,\ MiniNovaTipsView.swift,\ LiveEngine.swift,\ AdminInvitationsView.swift,\ StoryReplyDraft.swift,\ Models.swift,\ SearchView.swift,\ RPSGame.swift,\ MediaEditorView.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Core/Supa.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Founders/ReferralStories.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/CertificationView.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Shared/PermissionGate.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Core/APIStats.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Calls/PushCenter.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameCovers.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/ProfileViews.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/App/Navigation.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Create/ComposerView.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Admin/AdminAPI.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Shared/PostSharing.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Core/Borders.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Discover/NovaWorldView.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/QuizGame.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameKit.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/SettingsView.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/MiniNova/MiniNovaTipsView.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Live/LiveEngine.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Admin/AdminInvitationsView.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Shared/StoryReplyDraft.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Core/Models.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Discover/SearchView.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/RPSGame.swift /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Camera/MediaEditorView.swift (in target 'NovaMeet' from project 'NovaMeet')
 Command SwiftCompile failed with a nonzero exit code
 
 
