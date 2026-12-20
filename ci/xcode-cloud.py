@@ -107,7 +107,7 @@ def etat_builds(session: requests.Session, app_id: str, corriger: bool = False) 
                   f"{[g['attributes'].get('name') for g in groupes['data']] or 'aucun'}")
         sub = _essai(lambda b=b: get(session, f"/builds/{b['id']}/betaAppReviewSubmission"),
                      etiquette="revue bêta externe ")
-        if sub:
+        if sub and sub.get("data"):
             print(f"      revue bêta externe = {sub['data']['attributes'].get('betaReviewState')}")
         if corriger and a.get("usesNonExemptEncryption") is None:
             r = session.patch(f"{API}/builds/{b['id']}", json={"data": {
