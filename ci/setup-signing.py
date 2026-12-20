@@ -105,10 +105,21 @@ def main() -> int:
                 log(f"2) création refusée en {ctype} : {derniere.splitlines()[-2][:120]}")
         return None, derniere
 
-    existants = inventorier()
+    # inventaire detaille : identifiant, type, expiration, statut, nom
+    inventaire: dict[str, dict] = {}
+    for ctype in ("IOS_DISTRIBUTION", "DISTRIBUTION"):
+        try:
+            for c in api(s, "GET", "/certificates",
+                         params={"filter[certificateType]": ctype, "limit": 50})["data"]:
+                inventaire[c["id"]] = c["attributes"]
+        except RuntimeError as exc:
+            log(f"2) inventaire {ctype} impossible : {str(exc)[:200]}")
+    existants = sorted((a.get("expirationDate", ""), i, a.get("certificateType", ""),
+                        a.get("name", "")) for i, a in inventaire.items())
     log(f"2) certificats de distribution existants : {len(existants)}")
-    for exp, ctype, cid, nom in existants:
-        log(f"   - {cid} {ctype} expire {exp} — {nom}")
+    for exp, cid, ctype, nom in existants:
+        attrs = inventaire.get(cid, {})
+        log(f"   - {cid} type={ctype} statut={attrs.get('status')} expire={exp} — {nom}")
 
     cert, last = creer()
     if cert is None and os.environ.get("REQUIRE_CERT_SLOT") == "1":
@@ -117,17 +128,19 @@ def main() -> int:
         # préexistant du compte n'est touché.
         propre = OUT / "ci-cert-id.txt"
         ids = [l.strip() for l in propre.read_text().splitlines() if l.strip()] if propre.exists() else []
+        ids = [i for i in ids if i in inventaire] or list(inventaire)
+        log(f"2) certificats de la CI encore presents : {ids}")
         for cid in ids:
             libre = False
-            for essai in range(1, 9):
+            for essai in range(1, 4):
                 try:
                     api(s, "DELETE", f"/certificates/{cid}")
                     log(f"2) certificat {cid} révoqué (essai {essai})")
                     libre = True
                     break
                 except RuntimeError as exc:
-                    log(f"2) révocation {cid} refusée (essai {essai}/8) : {str(exc)[-140:]}")
-                    time.sleep(25)
+                    log(f"2) révocation {cid} refusée (essai {essai}/3) : {str(exc)[:600]}")
+                    time.sleep(20)
             if libre:
                 cert, last = creer()
                 if cert:
