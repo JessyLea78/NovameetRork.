@@ -1,0 +1,38 @@
+# Codemagic — plan gratuit (250 minutes Mac mini M2/mois, sans carte bancaire).
+# Ce fichier ne déclenche rien tant qu'un compte Codemagic n'est pas connecté au dépôt.
+# Il ne signe ni ne publie : ni TestFlight, ni App Store.
+workflows:
+  ios-validate:
+    name: NovaMeet — compilation, tests et archive non signée
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      # Version épinglée : le projet utilise les expressions régulières littérales
+      # et les groupes synchronisés Xcode 16.
+      xcode: 16.4
+      java: 17
+      vars:
+        PROJECT: "ios-novameet/NovaMeet.xcodeproj"
+        SCHEME: "NovaMeet"
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: coordination/arena-handoff
+          include: true
+          source: true
+      cancel_previous_builds: true
+    scripts:
+      - name: Versions disponibles
+        script: |
+          xcodebuild -version
+          xcrun simctl list runtimes | head -5
+      - name: Validation complète (aucune publication)
+        script: |
+          bash ci/mac-validate.sh
+    artifacts:
+      - ci-reports/last-build.log
+      - build-simulator.log
+      - build-tests.log
+      - build-archive.log
+      - build/*.xcarchive
