@@ -300,28 +300,59 @@ def main() -> int:
         log(f"4bis) vérification App Store Connect impossible : {str(exc)[:200]}")
 
     # --- 5. profil App Store ------------------------------------------------
-    profile = None
-    for ptype in ("IOS_APP_STORE", "IOS_APP_ADHOC"):
+    def _entitlements_profil(contenu: bytes) -> dict:
+        import plistlib
+        a, b = contenu.find(b"<?xml"), contenu.find(b"</plist>")
+        if a < 0 or b < 0:
+            return {}
         try:
-            profile = api(s, "POST", "/profiles", json={"data": {
-                "type": "profiles",
-                "attributes": {"name": f"NovaMeet CI {ptype} {uuid.uuid4().hex[:6]}", "profileType": ptype},
-                "relationships": {
-                    "bundleId": {"data": {"type": "bundleIds", "id": bid["id"]}},
-                    "certificates": {"data": [{"type": "certificates", "id": cert["id"]}]},
-                }}})["data"]
-            log(f"5) profil créé ({ptype}) id={profile['id']} uuid={profile['attributes'].get('uuid')}")
+            return plistlib.loads(contenu[a:b + len(b"</plist>")]).get("Entitlements", {})
+        except Exception:
+            return {}
+
+    REQUIS_ENTITLEMENTS = ["aps-environment", "com.apple.developer.game-center",
+                           "com.apple.developer.associated-domains",
+                           "com.apple.developer.applesignin"]
+    profile, contenu, dernier = None, b"", None
+    for tentative in range(1, 4):
+        for ptype in ("IOS_APP_STORE", "IOS_APP_ADHOC"):
+            try:
+                profile = api(s, "POST", "/profiles", json={"data": {
+                    "type": "profiles",
+                    "attributes": {"name": f"NovaMeet CI {ptype} {uuid.uuid4().hex[:6]}", "profileType": ptype},
+                    "relationships": {
+                        "bundleId": {"data": {"type": "bundleIds", "id": bid["id"]}},
+                        "certificates": {"data": [{"type": "certificates", "id": cert["id"]}]},
+                    }}})["data"]
+                contenu = base64.b64decode(profile["attributes"]["profileContent"])
+                log(f"5) profil créé ({ptype}) id={profile['id']} uuid={profile['attributes'].get('uuid')}")
+                break
+            except RuntimeError as exc:
+                log(f"5) échec en {ptype} : {str(exc)[:300]}")
+        if not profile:
+            log("5) IMPOSSIBLE de créer un profil de provisionnement")
+            return 4
+        dernier = (profile, contenu)
+        ents = _entitlements_profil(contenu)
+        manquants = [k for k in REQUIS_ENTITLEMENTS if k not in ents]
+        if not manquants:
+            log("5bis) profil verifie : " + ", ".join(sorted(ents))[:220])
             break
+        log(f"5bis) profil incomplet (tentative {tentative}/3), absents : {', '.join(manquants)}")
+        try:
+            api(s, "DELETE", f"/profiles/{profile['id']}")
         except RuntimeError as exc:
-            log(f"5) échec en {ptype} : {str(exc)[:300]}")
-    if not profile:
-        log("5) IMPOSSIBLE de créer un profil de provisionnement")
-        return 4
+            log(f"   suppression impossible : {str(exc)[:160]}")
+        profile, contenu = None, b""
+        time.sleep(25)
+    if not profile and dernier:
+        profile, contenu = dernier
+        log("5bis) profil le plus recent conserve malgre des droits manquants")
 
     prof_dir = Path.home() / "Library/MobileDevice/Provisioning Profiles"
     prof_dir.mkdir(parents=True, exist_ok=True)
     prof_path = prof_dir / f"{profile['attributes']['uuid']}.mobileprovision"
-    prof_path.write_bytes(base64.b64decode(profile["attributes"]["profileContent"]))
+    prof_path.write_bytes(contenu)
     log(f"6) profil installé : {prof_path}")
 
     # --- 6bis. signature manuelle ciblée sur la seule cible applicative --------
