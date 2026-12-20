@@ -241,14 +241,32 @@ def main() -> int:
         for ctype in REQUISES:
             if ctype in presents:
                 continue
-            try:
-                api(s, "POST", "/bundleIdCapabilities", json={"data": {
-                    "type": "bundleIdCapabilities",
-                    "attributes": {"capabilityType": ctype},
-                    "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bid["id"]}}}}})
-                log(f"   capacité ajoutée : {REQUISES[ctype]}")
-            except RuntimeError as exc:
-                log(f"   capacité NON ajoutée ({ctype}) : {str(exc)[:160]}")
+            # Sign in with Apple exige une configuration explicite (App ID principal).
+            variantes = [{"capabilityType": ctype}]
+            if ctype == "APPLE_ID_AUTH":
+                variantes = [
+                    {"capabilityType": ctype, "settings": [
+                        {"key": "APPLE_ID_AUTH_APP_CONSENT",
+                         "options": [{"key": "PRIMARY_APP_ID", "enabled": True}]}]},
+                    {"capabilityType": ctype, "settings": [
+                        {"key": "APPLE_ID_AUTH_APP_CONSENT",
+                         "options": [{"key": "SECONDARY_APP_ID", "enabled": True}]}]},
+                ]
+            ajoutee = False
+            detail = ""
+            for attributs in variantes:
+                try:
+                    api(s, "POST", "/bundleIdCapabilities", json={"data": {
+                        "type": "bundleIdCapabilities",
+                        "attributes": attributs,
+                        "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bid["id"]}}}}})
+                    log(f"   capacité ajoutée : {REQUISES[ctype]}")
+                    ajoutee = True
+                    break
+                except RuntimeError as exc:
+                    detail = str(exc)
+            if not ajoutee:
+                log(f"   capacité NON ajoutée ({ctype}) : {detail[:300]}")
     except RuntimeError as exc:
         log(f"   capacités illisibles : {exc}")
 
