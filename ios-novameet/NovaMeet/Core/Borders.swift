@@ -57,10 +57,17 @@ nonisolated enum Borders {
     private static func foreign(in text: String, device: String) -> String? {
         let r = NLLanguageRecognizer()
         r.processString(text)
-        return r.languageHypotheses(withMaximum: 3)
-            .map { (code: $0.key.rawValue.split(separator: "-").first.map(String.init) ?? $0.key.rawValue, p: $0.value) }
-            .filter { $0.code != device && $0.p > 0.3 }
-            .max { $0.p < $1.p }?.code
+        let hypotheses = r.languageHypotheses(withMaximum: 3)
+        // Boucle explicite : la version chaînée (map/filter/max sur un tuple nommé)
+        // dépassait le budget du vérificateur de types.
+        var best: (code: String, confidence: Double)?
+        for (language, confidence) in hypotheses {
+            let raw = language.rawValue
+            let code = raw.split(separator: "-").first.map(String.init) ?? raw
+            guard code != device, confidence > 0.3 else { continue }
+            if best == nil || confidence > best!.confidence { best = (code, confidence) }
+        }
+        return best?.code
     }
 
     /// True when the text looks written (at least partly) in another language than the phone's.

@@ -1,7 +1,7 @@
 import Foundation
 import Supabase
 
-// MARK: - Models (server RPCs from migration 23, all OWNER + aal2)
+// MARK: - Models (server RPCs from migration 23, OWNER only since migration 45)
 
 nonisolated struct OwnerOverview: Decodable, Sendable {
     var total_users: Int = 0
@@ -198,6 +198,17 @@ enum AdminAPI {
     }
     static func revokeInvitation(_ id: UUID) async throws {
         _ = try await Supa.base.rpc("revoke_founder_invitation", params: ["p_id": id.uuidString]).execute()
+    }
+
+    /// Lot 4 — invite une personne précise trouvée par nom ou identifiant.
+    /// Le mécanisme par jeton (`createInvitation`) n'est pas modifié.
+    /// La RPC correspondante est décrite dans `backend/migrations-audit/47_founder_invitation_target.sql`
+    /// et n'est pas appliquée : sans elle, l'appel échoue proprement et l'écran l'affiche.
+    static func createInvitationForProfile(userId: UUID, note: String? = nil) async throws {
+        struct P: Encodable, Sendable { let p_user_id: String; let p_note: String? }
+        _ = try await Supa.base
+            .rpc("create_founder_invitation_for_user", params: P(p_user_id: userId.uuidString, p_note: note))
+            .execute()
     }
     static func certifications() async throws -> [AdminCertRequest] {
         try await Supa.base.rpc("owner_certification_requests").execute().value

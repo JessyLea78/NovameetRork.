@@ -368,9 +368,7 @@ struct LudoBoard: View {
                 }
                 GameGrain(opacity: 0.05).allowsHitTesting(false)
                 ForEach(seats, id: \.self) { st in
-                    ForEach(0..<4, id: \.self) { i in
-                        tokenView(seat: st, index: i, size: s)
-                    }
+                    tokenRow(seat: st, size: s)
                 }
             }
             .animation(.spring(response: 0.3, dampingFraction: 0.75), value: tokens)
@@ -402,6 +400,15 @@ struct LudoBoard: View {
                 c.y += (CGFloat(k / 2) - 0.5) * s * 0.35
             }
             return c
+        }
+    }
+
+    /// Pions d'un siège. Extrait du `ForEach` imbriqué : en ligne, l'inférence de type
+    /// dépassait ce que le compilateur accepte (« result builder » signalé sur le `ForEach`).
+    @ViewBuilder
+    private func tokenRow(seat st: Int, size s: CGFloat) -> some View {
+        ForEach(0..<4, id: \.self) { i in
+            tokenView(seat: st, index: i, size: s)
         }
     }
 

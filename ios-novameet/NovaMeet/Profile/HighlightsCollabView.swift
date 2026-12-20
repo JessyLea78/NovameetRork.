@@ -112,22 +112,32 @@ struct HighlightsSection: View {
 struct CollabInvitesSection: View {
     @State private var invites: [CollabInvite] = []
     var body: some View {
-        Group {
+        // Pas de `Section` ici : cette vue est insérée comme une simple ligne, et une
+        // `Section` n'a de sens qu'au premier niveau d'une `List`/`Form`.
+        VStack(alignment: .leading, spacing: 8) {
             if !invites.isEmpty {
-                Section("Invitations de collaboration") {
-                    ForEach(invites) { i in
-                        HStack {
-                            Text("Publication collaborative")
-                            Spacer()
-                            Button("Accepter") { answer(i, true) }.buttonStyle(.borderedProminent).tint(Nova.cyan)
-                            Button("Refuser") { answer(i, false) }.buttonStyle(.bordered)
-                        }
-                    }
+                Text("Invitations de collaboration")
+                    .font(.headline)
+                    .foregroundStyle(Nova.secondary)
+                ForEach(invites, id: \.id) { i in
+                    row(i)
                 }
             }
         }
         .task { invites = (try? await API.collabInvites()) ?? [] }
     }
+    /// Ligne extraite : la même expression en ligne poussait l'inférence de type au-delà
+    /// de ce que le compilateur accepte (« result builder » signalé sur la ligne du ForEach).
+    @ViewBuilder
+    private func row(_ i: CollabInvite) -> some View {
+        HStack {
+            Text("Publication collaborative")
+            Spacer()
+            Button("Accepter") { answer(i, true) }.buttonStyle(.borderedProminent).tint(Nova.cyan)
+            Button("Refuser") { answer(i, false) }.buttonStyle(.bordered)
+        }
+    }
+
     private func answer(_ i: CollabInvite, _ accept: Bool) {
         Task { try? await API.answerCollab(post: i.postId, accept: accept); invites.removeAll { $0.postId == i.postId }; Haptics.soft() }
     }

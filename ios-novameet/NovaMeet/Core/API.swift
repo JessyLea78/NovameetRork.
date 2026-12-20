@@ -208,13 +208,16 @@ enum API {
 
     // MARK: Comments
 
+    // `profiles` est joignable depuis `comments` par plusieurs chemins : sans indication de
+    // contrainte, PostgREST renvoie PGRST201 (« ambiguous embedding »). Même correctif que
+    // pour les posts : on nomme la clé étrangère `comments_user_id_fkey`.
     static func comments(_ post: UUID) async throws -> [Comment] {
-        try await db.from("comments").select("id,post_id,user_id,body,created_at,parent_id,like_count,edited_at, author:profiles(\(profileSelect))").eq("post_id", value: post.uuidString)
+        try await db.from("comments").select("id,post_id,user_id,body,created_at,parent_id,like_count,edited_at, author:profiles!comments_user_id_fkey(\(profileSelect))").eq("post_id", value: post.uuidString)
             .order("created_at", ascending: true).limit(200).execute().value
     }
 
     static func comment(_ id: UUID) async throws -> Comment? {
-        let rows: [Comment] = try await db.from("comments").select("id,post_id,user_id,body,created_at,parent_id,like_count,edited_at, author:profiles(\(profileSelect))")
+        let rows: [Comment] = try await db.from("comments").select("id,post_id,user_id,body,created_at,parent_id,like_count,edited_at, author:profiles!comments_user_id_fkey(\(profileSelect))")
             .eq("id", value: id.uuidString).limit(1).execute().value
         return rows.first
     }
@@ -463,6 +466,28 @@ enum API {
             .eq("conversation_id", value: conv.uuidString).eq("user_id", value: uid.uuidString).execute()
     }
 
+    // MARK: Stories — réponses (migration 46)
+
+    private nonisolated struct StoryReplyInsert: Encodable, Sendable {
+        let storyId: UUID
+        let userId: UUID
+        let body: String
+        enum CodingKeys: String, CodingKey {
+            case body
+            case storyId = "story_id"
+            case userId = "user_id"
+        }
+    }
+
+    /// Répond à une story. La règle de saisie est vérifiée avant l'appel pour éviter
+    /// un aller-retour inutile ; le serveur applique la même contrainte (1 à 500 caractères).
+    static func replyToStory(_ story: UUID, draft: StoryReplyDraft) async throws {
+        guard draft.canSend else { throw NovaError(draft.validationMessage ?? "Message invalide.") }
+        try await db.from("story_replies")
+            .insert(StoryReplyInsert(storyId: story, userId: try me(), body: draft.normalized))
+            .execute()
+    }
+
     // MARK: Notifications
 
     static func notifications() async throws -> [AppNotification] {
@@ -487,6 +512,16 @@ enum API {
     static func markNotificationRead(id: UUID) async throws {
         try await db.from("notifications").update(ReadFlag(read: true))
             .eq("id", value: id.uuidString).eq("user_id", value: try me().uuidString).execute()
+    }
+
+    /// Lot 2 : acquitte d'un coup les notifications réellement affichées à l'utilisateur
+    /// (une seule requête). Les notifications masquées par ses préférences ne sont pas
+    /// touchées : il ne perd pas le badge d'un contenu qu'il n'a jamais vu.
+    static func markNotificationsRead(ids: [UUID]) async throws {
+        guard !ids.isEmpty else { return }
+        try await db.from("notifications").update(ReadFlag(read: true))
+            .in("id", values: ids.map(\.uuidString))
+            .eq("user_id", value: try me().uuidString).execute()
     }
 
     /// Tap push sans `notification_id` (payload ancien ou lookup serveur sans résultat) :

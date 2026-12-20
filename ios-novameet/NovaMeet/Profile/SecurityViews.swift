@@ -56,8 +56,8 @@ struct SecurityView: View {
                         statusIcon("lock.open.fill", roles.isOwner ? Nova.danger : Nova.secondary)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Désactivée").foregroundStyle(.white)
-                            Text(roles.isOwner ? "Requise pour le Centre OWNER et les profils officiels" : "Facultative")
-                                .font(.caption).foregroundStyle(roles.isOwner ? Nova.danger : Nova.secondary)
+                            Text("Facultative — n'est jamais exigée")
+                                .font(.caption).foregroundStyle(Nova.secondary)
                         }
                     }
                     Button { start() } label: { Text("Activer la vérification en deux étapes").foregroundStyle(Nova.cyan) }
@@ -67,14 +67,14 @@ struct SecurityView: View {
                             statusIcon("lock.shield.fill", Nova.mint)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(f.friendlyName ?? "Application d'authentification").foregroundStyle(.white)
-                                Text(level == "aal2" ? "Active · session vérifiée" : "Active · code requis pour cette session")
+                                Text(level == "aal2" ? "Active · vérifiée pour cette session" : "Active · facultative")
                                     .font(.caption).foregroundStyle(level == "aal2" ? Nova.mint : Nova.amber)
                             }
                         }
                         .swipeActions { Button("Retirer", role: .destructive) { confirmRemove = f } }
                     }
                     if level != "aal2", let f = verified.first {
-                        Button { verifyFactor = f } label: { Text("Saisir un code pour cette session").foregroundStyle(Nova.cyan) }
+                        Button { verifyFactor = f } label: { Text("Saisir un code pour cette session (facultatif)").foregroundStyle(Nova.cyan) }
                     }
                     if let f = verified.first {
                         Button(role: .destructive) { confirmRemove = f } label: { Text("Désactiver la 2FA").foregroundStyle(Nova.danger) }
@@ -500,9 +500,6 @@ struct IdentitySwitcherSheet: View {
     @State private var items: [AppSession.Identity] = []
     @State private var loading = true
     @State private var error: String?
-    @State private var needCode: Factor?
-    @State private var needEnroll = false
-    @State private var pending: UUID?
     @State private var switching: UUID?
 
     var body: some View {
@@ -531,7 +528,7 @@ struct IdentitySwitcherSheet: View {
                             }
                             Spacer()
                             if let unread = item.unread, unread > 0 {
-                                Text("\(min(unread, 99))").font(.caption2.bold()).foregroundStyle(.white)
+                                Text(BadgeText.compact(unread)).font(.caption2.bold()).foregroundStyle(.white)
                                     .padding(.horizontal, 7).padding(.vertical, 3).background(Nova.pink, in: Capsule())
                             }
                             if switching == item.id { ProgressView().tint(.white) }
@@ -553,12 +550,6 @@ struct IdentitySwitcherSheet: View {
             .novaNavBar()
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Fermer") { dismiss() } } }
             .task { await load() }
-            .sheet(item: $needCode) { f in
-                TOTPCodeSheet(factorId: f.id) { if let p = pending { pick(p) } }
-            }
-            .sheet(isPresented: $needEnroll) {
-                NavigationStack { SecurityView() }
-            }
         }
         .presentationDetents([.medium, .large])
         .presentationBackground(Nova.bg)
@@ -577,15 +568,8 @@ struct IdentitySwitcherSheet: View {
         guard id != session.userId else { dismiss(); return }
         error = nil
         Task {
-            if id != session.accountId, await session.assuranceLevel() != "aal2" {
-                pending = id
-                let factors = (try? await Supa.auth.mfa.listFactors())?.totp ?? []
-                if let f = factors.first { needCode = f } else {
-                    error = "Activez d'abord la vérification en deux étapes (Paramètres › Sécurité)."
-                    needEnroll = true
-                }
-                return
-            }
+            // 2FA is optional and never blocks an identity switch (migration 45).
+            // The server refuses anything not owned by this OWNER via acting_uid().
             switching = id
             do {
                 try await session.switchIdentity(to: id)

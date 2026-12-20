@@ -247,8 +247,8 @@ struct FounderSpaceView: View {
         let factors = (try? await Supa.auth.mfa.listFactors())?.totp ?? []
         let verified = factors.contains { $0.status == .verified }
         let level = await session.assuranceLevel()
-        twoFactor = !verified ? "À activer — requise pour le centre administratif"
-            : (level == "aal2" ? "Active · session vérifiée" : "Active · code à saisir pour cette session")
+        twoFactor = !verified ? "Facultative — jamais exigée"
+            : (level == "aal2" ? "Active · vérifiée pour cette session" : "Active · facultative")
     }
 
     private func founderCard(title: String, rows: [(String, String)], @ViewBuilder extra: () -> some View = { EmptyView() }) -> some View {

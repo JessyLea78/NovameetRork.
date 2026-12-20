@@ -690,7 +690,7 @@ final class CallManager: NSObject {
         let cfg = RTCAudioSessionConfiguration.webRTC()
         cfg.category = AVAudioSession.Category.playAndRecord.rawValue
         cfg.mode = (video ? AVAudioSession.Mode.videoChat : AVAudioSession.Mode.voiceChat).rawValue
-        cfg.categoryOptions = video ? [.allowBluetoothHFP, .defaultToSpeaker] : [.allowBluetoothHFP]
+        cfg.categoryOptions = video ? [.allowBluetooth, .defaultToSpeaker] : [.allowBluetooth]
         return cfg
     }
 

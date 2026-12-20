@@ -1233,7 +1233,7 @@ final class LiveEngine {
         let cfg = RTCAudioSessionConfiguration.webRTC()
         cfg.category = AVAudioSession.Category.playAndRecord.rawValue
         cfg.mode = AVAudioSession.Mode.videoChat.rawValue
-        cfg.categoryOptions = [.allowBluetoothHFP, .defaultToSpeaker]
+        cfg.categoryOptions = [.allowBluetooth, .defaultToSpeaker]
         do { try session.setConfiguration(cfg, active: true) }
         catch { print("[NovaMeet Live] audio config failed: \(error)") }
         session.unlockForConfiguration()

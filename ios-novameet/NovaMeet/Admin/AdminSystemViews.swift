@@ -4,7 +4,7 @@ import Supabase
 
 /// Remaining OWNER admin screens: certifications, reports, editorial profiles,
 /// feature flags, sessions, audit log and the publishing calendar.
-/// Every call goes through OWNER + aal2 RPCs (migration 23); refusals show the 2FA banner.
+/// Every call goes through OWNER-only RPCs (migration 45); refusals show an error banner.
 
 /// Generic load / error / empty wrapper shared by the screens below.
 struct AdminLoadedList<Item, Rows: View>: View {
@@ -266,31 +266,50 @@ struct AdminCalendarView: View {
         AdminLoadedList(title: "Calendrier de publication", emptyIcon: "calendar",
                         emptyTitle: "Rien de programmé", emptyMessage: "Les publications programmées apparaîtront ici.",
                         load: { try await AdminAPI.scheduledPosts(profile: nil) }) { items, _ in
-            ForEach(groups(items), id: \.0) { day, posts in
-                Section(day) {
-                    ForEach(posts) { p in
-                        HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: p.kind == "photo" ? "photo" : (p.kind == "video" ? "play.rectangle" : "text.alignleft"))
-                                .foregroundStyle(Nova.cyan).frame(width: 20)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("@\(p.username ?? "—") · \(p.publish_at.map { $0.formatted(date: .omitted, time: .shortened) } ?? "")")
-                                    .font(.caption.weight(.semibold)).foregroundStyle(Nova.secondary)
-                                Text(p.caption ?? "").font(.subheadline).foregroundStyle(.white).lineLimit(2)
-                            }
-                        }
-                        .adminRow()
+            ForEach(groups(items)) { group in
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(group.id)
+                        .font(.headline)
+                        .foregroundStyle(Nova.secondary)
+                    ForEach(group.posts) { p in
+                        scheduledRow(p)
                     }
                 }
+                .padding(.vertical, 4)
             }
         }
     }
 
-    private func groups(_ items: [ScheduledPostRow]) -> [(String, [ScheduledPostRow])] {
+    /// Ligne extraite du `ForEach` : gardée en ligne, elle dépassait ce que le compilateur
+    /// accepte pour l'inférence de type (diagnostic « result builder » sur la ligne du `ForEach`).
+    @ViewBuilder
+    private func scheduledRow(_ p: ScheduledPostRow) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: p.kind == "photo" ? "photo" : (p.kind == "video" ? "play.rectangle" : "text.alignleft"))
+                .foregroundStyle(Nova.cyan).frame(width: 20)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("@\(p.username ?? "—") · \(p.publish_at.map { $0.formatted(date: .omitted, time: .shortened) } ?? "")")
+                    .font(.caption.weight(.semibold)).foregroundStyle(Nova.secondary)
+                Text(p.caption ?? "").font(.subheadline).foregroundStyle(.white).lineLimit(2)
+            }
+        }
+        .adminRow()
+    }
+
+    /// Un jour et ses publications. Type explicite plutôt qu'un tuple : `ForEach` exige
+    /// un élément Identifiable, et un couple `(String, [Row])` ne permet pas au compilateur
+    /// de choisir l'identifiant (erreur de « result builder » à l'usage).
+    private struct DayGroup: Identifiable {
+        let id: String
+        var posts: [ScheduledPostRow]
+    }
+
+    private func groups(_ items: [ScheduledPostRow]) -> [DayGroup] {
         let sorted = items.sorted { ($0.publish_at ?? .distantFuture) < ($1.publish_at ?? .distantFuture) }
-        var out: [(String, [ScheduledPostRow])] = []
+        var out: [DayGroup] = []
         for p in sorted {
             let key = AdminDates.day(p.publish_at)
-            if out.last?.0 == key { out[out.count - 1].1.append(p) } else { out.append((key, [p])) }
+            if out.last?.id == key { out[out.count - 1].posts.append(p) } else { out.append(DayGroup(id: key, posts: [p])) }
         }
         return out
     }

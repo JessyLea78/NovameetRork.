@@ -25,7 +25,7 @@ final class GameSFX {
     private init() {}
 
     /// Plays an effect when the player allows game sounds.
-    func play(_ effect: Effect) {
+    @MainActor func play(_ effect: Effect) {
         let s = SoundCenter.shared
         guard s.enabled, s.games, UIApplicationStateProbe.isActive else { return }
         fire(effect)
@@ -201,6 +201,7 @@ nonisolated enum GameSynth {
 }
 
 /// Haptic + sound for game actions (used only inside game screens).
+@MainActor
 enum GameFeedback {
     static func tap() { Haptics.tap(); GameSFX.shared.play(.move) }
     static func soft() { Haptics.soft(); GameSFX.shared.play(.tap) }

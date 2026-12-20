@@ -64,7 +64,7 @@ enum MediaService {
     static func remove(_ ref: MediaRef) async {
         guard let path = ref.path else { return }
         _ = try? await Supa.client.storage.from(ref.bucket).remove(paths: [path])
-        MediaURLStore.shared.forget(ref)
+        await MediaURLStore.shared.forget(ref)
     }
 }
 

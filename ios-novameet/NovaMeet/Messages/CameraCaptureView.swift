@@ -317,10 +317,10 @@ final class CameraModel {
     func start(mode: CaptureMode) async {
         // PermissionGate asks the system at first use and reports the real state afterwards.
         _ = await PermissionGate.ensure(mode == .video ? [.camera, .microphone] : [.camera])
-        guard PermissionGate.state(.camera) == .authorized else { status = .denied; return }
+        guard await PermissionGate.state(.camera) == .authorized else { status = .denied; return }
         var audio = false
-        if mode == .video { audio = PermissionGate.state(.microphone) == .authorized; micDenied = !audio }
-        else { audio = PermissionGate.state(.microphone) == .authorized }
+        if mode == .video { audio = await PermissionGate.state(.microphone) == .authorized; micDenied = !audio }
+        else { audio = await PermissionGate.state(.microphone) == .authorized }
         guard !CameraEngine.devices().isEmpty else { status = .unavailable; return }
         canFlip = Set(CameraEngine.devices().map(\.position)).count > 1
         await configure(audio: audio)

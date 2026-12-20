@@ -1,0 +1,58 @@
+#!/bin/bash
+# Contrôles de pré-soumission, exécutables sans Mac (donc ici, et dans n'importe quelle CI).
+# Lecture seule : aucun effet de bord, aucune publication.
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+PBX=ios-novameet/NovaMeet.xcodeproj/project.pbxproj
+PRIVACY=ios-novameet/NovaMeet/PrivacyInfo.xcprivacy
+PASS=0; FAIL=0
+
+check() { # check "libellé" commande args...
+  local label="$1"; shift
+  if "$@" >/dev/null 2>&1; then printf "  PASS  %s\n" "$label"; PASS=$((PASS+1))
+  else printf "  ECHEC %s\n" "$label"; FAIL=$((FAIL+1)); fi
+}
+
+echo "== Version et numéro de build =="
+MV=$(grep -m1 "MARKETING_VERSION" "$PBX" | tr -d '\t; ' | cut -d= -f2)
+CV=$(grep -m1 "CURRENT_PROJECT_VERSION" "$PBX" | tr -d '\t; ' | cut -d= -f2)
+echo "  version déclarée : $MV (build $CV)"
+check "version commerciale = 1.0.6" test "$MV" = "1.0.6"
+check "numéro de build >= 39" test "${CV:-0}" -ge 39
+
+echo "== Conformité App Store =="
+check "chiffrement déclaré non exempt" grep -q "ITSAppUsesNonExemptEncryption = NO" "$PBX"
+for k in NSCameraUsageDescription NSMicrophoneUsageDescription NSPhotoLibraryAddUsageDescription NSLocationWhenInUseUsageDescription; do
+  check "texte d'usage $k" grep -q "INFOPLIST_KEY_$k" "$PBX"
+done
+check "manifeste de confidentialité présent" test -f "$PRIVACY"
+check "suivi publicitaire désactivé" grep -q "<key>NSPrivacyTracking</key>" "$PRIVACY"
+check "API horodatage déclarée (C617.1)" grep -q "NSPrivacyAccessedAPICategoryFileTimestamp" "$PRIVACY"
+
+echo "== Migrations prêtes, non appliquées =="
+for n in 46 47; do
+  check "migration $n présente" bash -c "ls backend/migrations-audit/${n}_*.sql | grep -vq rollback"
+  check "rollback $n présent"   bash -c "ls backend/migrations-audit/${n}_*.rollback.sql"
+done
+
+echo "== Garde-fous du dépôt =="
+BRANCH=$(git rev-parse --abbrev-ref HEAD)
+[ "$BRANCH" = "HEAD" ] && BRANCH="${CM_BRANCH:-${BRANCH_NAME:-HEAD-detache}}"
+echo "  branche : $BRANCH"
+check "jamais main ni master" bash -c '! git rev-parse --abbrev-ref HEAD | grep -qxE "main|master"' 
+check "aucune commande de publication dans le script de validation" bash -c "! grep -qE 'xcrun altool|xcrun notarytool|altool --upload-app' ci/mac-validate.sh"
+check "aucun fatalError dans le code ajouté" bash -c "! grep -rq 'fatalError' ios-novameet/NovaMeet/Shared/ServerFeature.swift ios-novameet/NovaMeet/Admin/AdminInviteSearch.swift"
+check "codemagic : workflow TestFlight présent" bash -c "grep -q 'ios-testflight' codemagic.yaml"
+check "codemagic : intégration ASC référencée" bash -c "grep -q 'novameet_asc' codemagic.yaml"
+check "codemagic : submit_to_app_store explicitement false" bash -c "grep -qE '^\s*submit_to_app_store:\s*false' codemagic.yaml"
+check "codemagic : jamais submit_to_app_store true" bash -c "! grep -qE '^\s*submit_to_app_store:\s*true' codemagic.yaml"
+check "codemagic : distribution interne documentée" bash -c "grep -q 'beta_groups' codemagic.yaml"
+check "codemagic : pas de revue beta externe" bash -c "! grep -qE '^\s*submit_to_testflight:\s*true' codemagic.yaml"
+check "codemagic : pas d expiration du build 38" bash -c "! grep -q 'expire_build_submitted_for_review:' codemagic.yaml"
+check "aucune soumission App Store dans la CI" bash -c "! grep -rqE --exclude=preflight.sh 'submit-app|--submit-app|app-store-version' .github ci"
+check "script d'envoi limité à TestFlight" bash -c "grep -q 'upload-app' ci/upload-testflight.sh && ! grep -q 'submit-app' ci/upload-testflight.sh"
+check "aucune commande de migration Supabase dans la CI" bash -c "! grep -rqE 'db push|migration up|supabase link' .github ci/mac-validate.sh 2>/dev/null"
+
+echo
+echo "Résultat : $PASS PASS, $FAIL ECHEC"
+[ "$FAIL" -eq 0 ]
