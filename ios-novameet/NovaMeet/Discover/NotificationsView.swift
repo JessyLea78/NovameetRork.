@@ -271,6 +271,14 @@ struct NotificationsView: View {
             prefs = try? await p
         } catch { self.error = friendlyMessage(error) }
         loading = false
+        // Lot 2 : ouvrir la liste acquitte le badge. On n'acquitte que les notifications
+        // visibles (préférences respectées) et on ne modifie pas `items` : les lignes
+        // gardent leur surlignage jusqu'au prochain chargement, rien ne « saute » à l'écran.
+        let unreadVisible = visible.filter { !$0.read }.map(\.id)
+        if !unreadVisible.isEmpty {
+            try? await API.markNotificationsRead(ids: unreadVisible)
+            if let uid = session.userId { await badges.refresh(userId: uid) }
+        }
     }
 
     private func markAll() {

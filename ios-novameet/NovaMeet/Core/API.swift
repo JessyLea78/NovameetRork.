@@ -492,6 +492,16 @@ enum API {
             .eq("id", value: id.uuidString).eq("user_id", value: try me().uuidString).execute()
     }
 
+    /// Lot 2 : acquitte d'un coup les notifications réellement affichées à l'utilisateur
+    /// (une seule requête). Les notifications masquées par ses préférences ne sont pas
+    /// touchées : il ne perd pas le badge d'un contenu qu'il n'a jamais vu.
+    static func markNotificationsRead(ids: [UUID]) async throws {
+        guard !ids.isEmpty else { return }
+        try await db.from("notifications").update(ReadFlag(read: true))
+            .in("id", values: ids.map(\.uuidString))
+            .eq("user_id", value: try me().uuidString).execute()
+    }
+
     /// Tap push sans `notification_id` (payload ancien ou lookup serveur sans résultat) :
     /// marque lues les non-lues du compte courant correspondant au type + contenu visés.
     static func markNotificationsRead(kind: String, postId: UUID? = nil, conversationId: UUID? = nil,
