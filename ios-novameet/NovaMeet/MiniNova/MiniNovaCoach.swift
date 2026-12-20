@@ -273,6 +273,7 @@ enum MiniNovaTrigger {
     case newFeature(String)
 }
 
+@MainActor
 enum MiniNova {
     static func trigger(_ trigger: MiniNovaTrigger) {
         let coach = MiniNovaCoach.shared

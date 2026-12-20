@@ -245,7 +245,7 @@ final class RoomInviteCenter {
     var playerCount = 2
     @ObservationIgnored private var dismissTask: Task<Void, Never>?
 
-    func receive(_ roomId: UUID) async {
+    @MainActor func receive(_ roomId: UUID) async {
         guard incoming?.id != roomId, let me = try? API.me(),
               let p = try? await API.roomPayload(roomId), p.room.lobbyOpen,
               p.players.first(where: { $0.userId == me })?.status == "invited" else { return }
