@@ -36,9 +36,6 @@ def _bundle_du_projet() -> str:
 
 
 BUNDLE = _bundle_du_projet()
-if os.environ.get("BUNDLE_ID") and os.environ["BUNDLE_ID"] != BUNDLE:
-    log(f"0) BUNDLE_ID de l'environnement ({os.environ['BUNDLE_ID']}) ignore : le projet compile {BUNDLE}")
-log(f"0) bundle cible : {BUNDLE}")
 TEAM = os.environ.get("APPLE_TEAM_ID", "")
 OUT = Path("ci-reports")
 KEYCHAIN = Path.home() / "ci-signing.keychain-db"
@@ -74,6 +71,9 @@ def api(s: requests.Session, method: str, path: str, **kw):
 
 
 def main() -> int:
+    if os.environ.get("BUNDLE_ID") and os.environ["BUNDLE_ID"] != BUNDLE:
+        log(f"0) BUNDLE_ID de l'environnement ({os.environ['BUNDLE_ID']}) ignore : le projet compile {BUNDLE}")
+    log(f"0) bundle cible : {BUNDLE}")
     OUT.mkdir(exist_ok=True)
     work = Path("/tmp/signing")
     work.mkdir(exist_ok=True)
@@ -140,8 +140,8 @@ def main() -> int:
         # préexistant du compte n'est touché.
         propre = OUT / "ci-cert-id.txt"
         ids = [l.strip() for l in propre.read_text().splitlines() if l.strip()] if propre.exists() else []
-        ids = [i for i in ids if i in inventaire] or list(inventaire)
-        log(f"2) certificats de la CI encore presents : {ids}")
+        ids = [i for i in ids if i in inventaire]   # jamais les certificats du compte
+        log(f"2) certificats revocables (crees par la CI uniquement) : {ids}")
         for cid in ids:
             libre = False
             for essai in range(1, 4):
@@ -163,6 +163,17 @@ def main() -> int:
         log("2) IMPOSSIBLE d'obtenir un certificat de distribution")
         log(f"   détail : {last[:400]}")
         return 2
+
+    # --- 2ter. reutilisation d'une identite deja creee par la CI -------------
+    # Le .p12 est conserve chiffre dans le depot ; la phrase de passe derive de la cle
+    # API App Store Connect, qui n'existe que dans les secrets : le blob est inutilisable
+    # sans elle. Cela evite de recreer un certificat a chaque run (plafond Apple).
+    COFFRE = OUT / "ci-signing.enc"
+    P8 = Path(os.environ.get("ASC_KEY_PATH", ""))
+    phrase = ""
+    if P8.exists():
+        import hashlib
+        phrase = hashlib.sha256(P8.read_bytes() + b"novameet-ci-signing-v1").hexdigest()[:48]
 
     # --- 3. trousseau -------------------------------------------------------
     cert_der = base64.b64decode(cert["attributes"]["certificateContent"])
