@@ -36,3 +36,37 @@ workflows:
       - build-tests.log
       - build-archive.log
       - build/*.xcarchive
+
+# ---------------------------------------------------------------------------
+# Publication TestFlight (optionnelle, désactivée par défaut).
+# À n'activer qu'en créant une intégration App Store Connect nommée `novameet_asc`
+# dans l'interface Codemagic, puis en décommentant ce workflow. Il n'envoie QUE
+# vers TestFlight : aucune soumission à la revue App Store.
+#
+# ios-testflight:
+#   name: NovaMeet — envoi TestFlight (aucune soumission)
+#   instance_type: mac_mini_m2
+#   max_build_duration: 90
+#   integrations:
+#     app_store_connect: novameet_asc
+#   environment:
+#     xcode: 16.4
+#     ios_signing:
+#       distribution_type: app_store
+#       bundle_identifier: app.rork.vfshalqd7dzrrfyc7qzi1
+#     vars:
+#       PROJECT: "ios-novameet/NovaMeet.xcodeproj"
+#       SCHEME: "NovaMeet"
+#   scripts:
+#     - name: Archive et IPA
+#       script: |
+#         xcodebuild archive -project "$PROJECT" -scheme "$SCHEME" \
+#           -destination 'generic/platform=iOS' -configuration Release \
+#           -archivePath "$CM_BUILD_DIR/build/NovaMeet.xcarchive"
+#   artifacts:
+#     - build/*.xcarchive
+#   publishing:
+#     app_store_connect:
+#       # Dépose la build pour TestFlight ; ne soumet pas à la revue.
+#       submit_to_testflight: true
+

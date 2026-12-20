@@ -117,6 +117,10 @@ jobs:
 
       - name: Archiver (Release, signé)
         if: env.HAS_SIGNING == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -o pipefail
           xcodebuild -project "$PROJECT" -scheme "$SCHEME" \
@@ -124,11 +128,18 @@ jobs:
             -configuration Release \
             -archivePath "$RUNNER_TEMP/NovaMeet.xcarchive" \
             -allowProvisioningUpdates \
-            DEVELOPMENT_TEAM="${{ secrets.APPLE_TEAM_ID }}" \
+            -authenticationKeyPath "$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             archive | tee build-archive.log | tail -120
 
       - name: Exporter l'IPA
         if: env.HAS_SIGNING == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
@@ -145,16 +156,30 @@ jobs:
             -archivePath "$RUNNER_TEMP/NovaMeet.xcarchive" \
             -exportPath "$RUNNER_TEMP/export" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
-            -allowProvisioningUpdates
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 
-      - name: Envoyer sur TestFlight
-        if: env.HAS_SIGNING == 'true' && inputs.submit_testflight
+      # Envoi vers TestFlight UNIQUEMENT : aucune soumission à la revue App Store,
+      # aucune création de version App Store. La build 1.0.5 (38) reste intacte.
+      - name: Envoyer sur TestFlight (aucune soumission App Store)
+        if: env.HAS_SIGNING == 'true' && (github.event_name == 'push' || inputs.submit_testflight)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
+          set -o pipefail
           IPA=$(find "$RUNNER_TEMP/export" -name '*.ipa' | head -1)
-          echo "IPA : $IPA"
+          if [ -z "$IPA" ]; then echo "Aucune IPA exportée" | tee testflight.log; exit 1; fi
+          echo "IPA : $IPA ($(du -h "$IPA" | cut -f1))"
+          VERSION=$(grep -m1 "MARKETING_VERSION" "$PROJECT/project.pbxproj" | tr -d "\t; " | cut -d= -f2)
+          BUILD=$(grep -m1 "CURRENT_PROJECT_VERSION" "$PROJECT/project.pbxproj" | tr -d "\t; " | cut -d= -f2)
+          echo "Version envoyée : $VERSION ($BUILD)" | tee testflight.log
+          # --upload-app dépose la build sur App Store Connect pour TestFlight.
+          # Aucune option de soumission à la revue n'est utilisée ici, volontairement.
           xcrun altool --upload-app -f "$IPA" -t ios \
-            --apiKey "${{ secrets.ASC_KEY_ID }}" \
-            --apiIssuer "${{ secrets.ASC_ISSUER_ID }}"
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee -a testflight.log
 
       # Boucle fermée : le journal est renvoyé dans la branche, donc lisible par l'agent
       # via git fetch — sans jeton API ni action de l'utilisateur.
@@ -177,6 +202,8 @@ jobs:
             echo "lignes_journal_compilation: $(wc -l < build-simulator.log 2>/dev/null || echo 0)"
             echo "signature_disponible: ${HAS_SIGNING}"
             echo "archive: ${ARCHIVE_ETAT}"
+            echo "ipa: $(find "$RUNNER_TEMP/export" -name '*.ipa' 2>/dev/null | head -1 || echo aucune)"
+            echo "envoi_testflight: $(grep -qiE 'UPLOAD SUCCEEDED|No errors uploading' testflight.log 2>/dev/null && echo OK || echo 'non effectue ou en echec')"
             echo
             echo "## ERREURS ET AVERTISSEMENTS"
             grep -nE "error:|BUILD (SUCCEEDED|FAILED)|The following build commands failed" build-simulator.log 2>/dev/null | tail -80 || echo "aucune ligne d'erreur"

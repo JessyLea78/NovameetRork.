@@ -39,6 +39,8 @@ echo "== Garde-fous du dépôt =="
 check "branche de travail uniquement" test "$(git rev-parse --abbrev-ref HEAD)" = "coordination/arena-handoff"
 check "aucune commande de publication dans le script de validation" bash -c "! grep -qE 'xcrun altool|xcrun notarytool|altool --upload-app' ci/mac-validate.sh"
 check "aucun fatalError dans le code ajouté" bash -c "! grep -rq 'fatalError' ios-novameet/NovaMeet/Shared/ServerFeature.swift ios-novameet/NovaMeet/Admin/AdminInviteSearch.swift"
+check "aucune soumission App Store dans la CI" bash -c "! grep -rqE --exclude=preflight.sh 'submit-app|--submit-app|app-store-version' .github ci"
+check "script d'envoi limité à TestFlight" bash -c "grep -q 'upload-app' ci/upload-testflight.sh && ! grep -q 'submit-app' ci/upload-testflight.sh"
 check "aucune commande de migration Supabase dans la CI" bash -c "! grep -rqE 'db push|migration up|supabase link' .github ci/mac-validate.sh 2>/dev/null"
 
 echo
