@@ -1,7 +1,7 @@
 # Build 40 — version 1.0.7
 
-- Run : #50667329563 — <https://github.com/JessyLea78/NovameetRork./actions/runs/50667329563>
-- Commit : `d950705` — branche `release/1.0.7-build-41`
+- Run : #50669306882 — <https://github.com/JessyLea78/NovameetRork./actions/runs/50669306882>
+- Commit : `3b96fb9` — branche `release/1.0.7-build-40`
 - Bundle : `com.zola.novameet`
 
 | Contrôle | État |
@@ -13,16 +13,16 @@
 | Export IPA | OK |
 | TestFlight | effectué |
 
-- Signature : 2) certificat créé (IOS_DISTRIBUTION) id=A5969YRWA3
-- Profil : 5) profil créé (IOS_APP_STORE) id=5N4SS9HMTJ uuid=b2be6477-4ac1-4f74-b90b-62424876b409
+- Signature : 0bis) coffre : certificat A5969YRWA3 réutilisé (aucune création, aucune révocation)
+- Profil : 5) profil du coffre réutilisé : NovaMeet CI IOS_APP_STORE 4ecc7c uuid=b2be6477-4ac1-4f74-b90b-62424876b409
 - Coffre : 0bis) coffre de signature enregistré
 - Relais d'export : [relais] mappage de signature ramene a com.zola.novameet dans /Users/runner/work/_temp/ExportOptions.plist
 
 ## Preuve de l'IPA
 
 ```
-fichier      : NovaMeet.ipa — 26233442 octets
-sha256       : d9d4d85ecde0d141ea6d6cc1222b09ff114c325c8e554ec47bbac6d7c6aec47f
+fichier      : NovaMeet.ipa — 26233443 octets
+sha256       : ccdbc1ff5be459c121fa20bff787be59f6141babb310a4f851a24fe69bcbba36
 identifiant  : com.zola.novameet — version 1.0.7 (40)
 -- signature (codesign) --
 Identifier=com.zola.novameet
