@@ -72,7 +72,9 @@ def main() -> int:
     sh(["openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes",
         "-keyout", str(key_pem), "-out", str(csr_pem),
         "-subj", "/CN=NovaMeet CI/O=NovaMeet/C=FR"])
-    csr_der_b64 = base64.b64encode(sh(["openssl", "req", "-in", str(csr_pem), "-outform", "DER"]).stdout.encode()).decode()
+    csr_der = subprocess.run(["openssl", "req", "-in", str(csr_pem), "-outform", "DER"],
+                             capture_output=True, check=True).stdout
+    csr_der_b64 = base64.b64encode(csr_der).decode()
     log("1) clé et CSR générées")
 
     # --- 2. certificat de distribution -------------------------------------
