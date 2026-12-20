@@ -23,7 +23,7 @@ concurrency:
 jobs:
   build:
     # Runner macOS fourni par GitHub : Xcode préinstallé, aucun Mac requis.
-    runs-on: macos-15
+    runs-on: macos-26
     # Empêche la boucle : le rapport renvoyé par le robot ne redéclenche pas la CI.
     if: github.actor != 'github-actions[bot]'
     timeout-minutes: 45
@@ -55,7 +55,15 @@ jobs:
 
       - name: Environnement Xcode
         run: |
+          # App Store Connect exige le SDK iOS 26 (Xcode 26 ou ultérieur).
+          ls -d /Applications/Xcode*.app 2>/dev/null || true
+          NEWEST=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$NEWEST" ] && [ "$NEWEST" != "/Applications/Xcode.app" ]; then
+            echo "sélection de $NEWEST"
+            sudo xcode-select -s "$NEWEST"
+          fi
           xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version || true
           xcrun simctl list runtimes | head -5
 
       - name: Schémas disponibles
