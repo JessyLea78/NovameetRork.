@@ -144,7 +144,7 @@ def toutes_les_apps(session: requests.Session) -> None:
             print("     dernier build : aucun")
 
 
-def main() -> int:def main() -> int:
+def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", action="store_true", help="démarrer un build (sinon diagnostic seul)")
     ap.add_argument("--branch", default="coordination/arena-handoff")
