@@ -78,6 +78,21 @@ def main() -> int:
     log("1) clé et CSR générées")
 
     # --- 2. certificat de distribution -------------------------------------
+    # Inventaire : on supprime uniquement les certificats EXPIRÉS (sans effet sur l'existant).
+    for ctype in ("IOS_DISTRIBUTION", "DISTRIBUTION"):
+        try:
+            existants = api(s, "GET", "/certificates",
+                            params={"filter[certificateType]": ctype, "limit": 50})["data"]
+            log(f"2) {ctype} existants : {len(existants)}")
+            for c in existants:
+                exp = c["attributes"].get("expirationDate", "")
+                log(f"   - {c['id']} expire {exp} status {c['attributes'].get('status')} nom {c['attributes'].get('name')}")
+                if c["attributes"].get("status") == "EXPIRED" or (exp and exp < time.strftime("%Y-%m-%dT%H:%M:%S")):
+                    api(s, "DELETE", f"/certificates/{c['id']}")
+                    log(f"   - certificat expiré supprimé : {c['id']}")
+        except RuntimeError as exc:
+            log(f"2) inventaire {ctype} impossible : {str(exc)[:160]}")
+
     cert = None
     last = ""
     for ctype in ("DISTRIBUTION", "IOS_DISTRIBUTION"):
