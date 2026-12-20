@@ -34,7 +34,7 @@ BUNDLE_PROTEGE = "app.rork.vfshalqd7dzrrfyc7qzi1"
 def session() -> requests.Session:
     kid = os.environ["ASC_KEY_ID"].strip()
     iss = os.environ["ASC_ISSUER_ID"].strip()
-    cle = os.environ.get("ASC_API_KEY_P8", "").strip()
+    cle = (os.environ.get("ASC_API_KEY_P8") or os.environ.get("ASC_KEY_P8") or "").strip()
     chemin = os.environ.get("ASC_KEY_PATH", "").strip()
     if not cle and chemin:
         cle = open(os.path.expanduser(chemin), encoding="utf-8").read()
