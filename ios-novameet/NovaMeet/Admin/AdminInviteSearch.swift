@@ -52,7 +52,7 @@ struct AdminInviteTargetSection: View {
     @ViewBuilder
     private func profileRow(_ profile: Profile) -> some View {
         HStack(spacing: 10) {
-            Avatar(url: profile.avatarUrl, name: profile.displayName ?? profile.username, size: 32)
+            Avatar(url: profile.avatarURL, name: profile.displayName ?? profile.username, size: 32)
             Text(InviteSearchQuery.label(for: profile.displayName, username: profile.username))
                 .font(.subheadline)
                 .lineLimit(1)

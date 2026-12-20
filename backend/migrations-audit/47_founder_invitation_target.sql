@@ -21,6 +21,9 @@ create or replace function public.create_founder_invitation_for_user(
 language plpgsql security definer set search_path to 'public' as $$
 declare
   me uuid := auth.uid();
+  -- Même génération de jeton que `create_founder_invitation` (migration 16) :
+  -- pas de pgcrypto dans ce projet, `gen_random_uuid()` et `sha256(bytea)` sont natifs.
+  raw text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
   new_id uuid;
 begin
   perform assert_owner();
@@ -42,8 +45,8 @@ begin
   insert into founder_invitations (created_by, token_hash, note, invited_user_id, expires_at)
   values (
     me,
-    encode(gen_random_bytes(32), 'hex'),
-    left(coalesce(btrim(p_note), ''), 500),
+    sha256(convert_to(raw, 'UTF8')),
+    left(coalesce(btrim(p_note), ''), 120),
     p_user_id,
     now() + interval '30 days'
   )
