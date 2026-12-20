@@ -286,6 +286,27 @@ revoke all on function public.owner_2fa_recovery_consume(text) from public;
 grant execute on function public.owner_2fa_recovery_consume(text) to authenticated;
 
 -- =====================================================================
+-- 6) Durcissement constaté le 2026-11-28
+--    `founder_overview()` répondait aussi à un appel SANS authentification (HTTP 200
+--    avec la seule clé publique). Le compteur de fondateurs n'est pas une donnée
+--    personnelle, mais aucune fonction interne ne doit être joignable en anonyme.
+--    Le bloc est tolérant : si la signature diffère, la migration continue.
+-- =====================================================================
+do $durcissement$
+begin
+  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+              where n.nspname = 'public' and p.proname = 'founder_overview') then
+    begin
+      execute 'revoke all on function public.founder_overview() from anon';
+      execute 'grant execute on function public.founder_overview() to authenticated';
+    exception when others then
+      raise notice 'durcissement founder_overview ignore : %', sqlerrm;
+    end;
+  end if;
+end
+$durcissement$;
+
+-- =====================================================================
 -- Vérification embarquée : échoue (donc annule tout) si un objet manque
 -- =====================================================================
 do $verif$
