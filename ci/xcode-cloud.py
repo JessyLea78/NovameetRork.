@@ -67,14 +67,68 @@ def get(session: requests.Session, path: str, params: dict | None = None):
     return r.json()
 
 
+def etat_builds(session: requests.Session, app_id: str, corriger: bool = False) -> int:
+    """État réel des dernières livraisons côté Apple (traitement, conformité, groupes)."""
+    champs = ("version,uploadedDate,expirationDate,expired,minOsVersion,"
+              "processingState,usesNonExemptEncryption,iconAssetToken")
+    builds = get(session, "/builds", {
+        "filter[app]": app_id, "sort": "-uploadedDate", "limit": 5,
+        "fields[builds]": champs,
+    })["data"]
+    print(f"2) dernières livraisons pour l'app {app_id} : {len(builds)}")
+    for b in builds:
+        a = b["attributes"]
+        print(f"   build {a.get('version')} — traitement={a.get('processingState')} "
+              f"envoyé={a.get('uploadedDate')} expire={str(a.get('expirationDate'))[:10]} "
+              f"expiré={a.get('expired')}")
+        print(f"      conformité export (usesNonExemptEncryption) = "
+              f"{a.get('usesNonExemptEncryption')!r}")
+        detail = get(session, f"/builds/{b['id']}/buildBetaDetail")
+        d = detail["data"]["attributes"]
+        print(f"      TestFlight interne = {d.get('internalBuildState')} | "
+              f"externe = {d.get('externalBuildState')}")
+        groupes = get(session, f"/builds/{b['id']}/betaGroups")["data"]
+        print(f"      groupes de testeurs affectés = "
+              f"{[g['attributes'].get('name') for g in groupes] or 'aucun'}")
+        try:
+            sub = get(session, f"/builds/{b['id']}/betaAppReviewSubmission")
+            print(f"      revue bêta externe = {sub['data']['attributes'].get('betaReviewState')}")
+        except Exception:
+            print("      revue bêta externe = non soumise")
+        if corriger and a.get("usesNonExemptEncryption") is None:
+            r = session.patch(f"{API}/builds/{b['id']}", json={"data": {
+                "type": "builds", "id": b["id"],
+                "attributes": {"usesNonExemptEncryption": False}}}, timeout=30)
+            print(f"      conformité : réponse envoyée (HTTP {r.status_code}) — "
+                  f"chiffrement non exempté = non (HTTPS standard)")
+    groupes_app = get(session, "/betaGroups", {"filter[app]": app_id, "limit": 20})["data"]
+    print(f"   groupes bêta existants pour l'app : "
+          f"{[g['attributes'].get('name') for g in groupes_app] or 'aucun'}")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", action="store_true", help="démarrer un build (sinon diagnostic seul)")
     ap.add_argument("--branch", default="coordination/arena-handoff")
+    ap.add_argument("--builds", action="store_true",
+                    help="état TestFlight des dernières livraisons (lecture seule)")
+    ap.add_argument("--fix-compliance", action="store_true",
+                    help="répond à la question de conformité à l'export si elle manque")
     args = ap.parse_args()
 
     session = requests.Session()
     session.headers["Authorization"] = f"Bearer {token()}"
+
+    if args.builds:
+        print("1) Application App Store Connect")
+        apps = get(session, "/apps", {"filter[bundleId]": BUNDLE_ID,
+                                      "fields[apps]": "name,bundleId,sku"})["data"]
+        if not apps:
+            sys.exit(f"aucune application pour {BUNDLE_ID}")
+        app = apps[0]
+        print(f"   {app['attributes'].get('name')} — id {app['id']} — sku {app['attributes'].get('sku')}")
+        return etat_builds(session, app["id"], corriger=args.fix_compliance)
 
     print("1) Application App Store Connect")
     apps = get(session, "/apps", {"filter[bundleId]": BUNDLE_ID, "fields[apps]": "name,bundleId"})["data"]
