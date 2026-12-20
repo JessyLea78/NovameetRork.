@@ -17,8 +17,8 @@ echo "== Version et numéro de build =="
 MV=$(grep -m1 "MARKETING_VERSION" "$PBX" | tr -d '\t; ' | cut -d= -f2)
 CV=$(grep -m1 "CURRENT_PROJECT_VERSION" "$PBX" | tr -d '\t; ' | cut -d= -f2)
 echo "  version déclarée : $MV (build $CV)"
-check "version commerciale = 1.0.6" test "$MV" = "1.0.6"
-check "numéro de build >= 39" test "${CV:-0}" -ge 39
+check "version commerciale = 1.0.7" test "$MV" = "1.0.7"
+check "numéro de build >= 40" test "${CV:-0}" -ge 40
 
 echo "== Conformité App Store =="
 check "chiffrement déclaré non exempt" grep -q "ITSAppUsesNonExemptEncryption = NO" "$PBX"
@@ -34,6 +34,18 @@ for n in 46 47; do
   check "migration $n présente" bash -c "ls backend/migrations-audit/${n}_*.sql | grep -vq rollback"
   check "rollback $n présent"   bash -c "ls backend/migrations-audit/${n}_*.rollback.sql"
 done
+
+echo "== Backend Supabase (identifiants publics du projet NovaMeet) =="
+check "configuration publique presente et coherente" python3 ci/setup-config.py --check
+check "projet attendu konpsvqdyqrbmcfefabu, jamais NovaPlaza" python3 ci/verify-backend.py
+CONFIG_URL=$(python3 -c "import json;print(json.load(open('ci/config.json')).get('url',''))" 2>/dev/null)
+echo "  projet visé : ${CONFIG_URL:-absent}"
+# Config.swift doit porter exactement la meme URL que ci/config.json
+if [ -n "$CONFIG_URL" ] && grep -q "EXPO_PUBLIC_SUPABASE_URL = \"$CONFIG_URL\"" ios-novameet/NovaMeet/Config.swift; then
+  printf "  PASS  Config.swift aligne sur le projet vise\n"; PASS=$((PASS+1))
+else
+  printf "  ECHEC Config.swift vide ou desaligne (l'app demarrerait en .misconfigured)\n"; FAIL=$((FAIL+1))
+fi
 
 echo "== Garde-fous du dépôt =="
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
