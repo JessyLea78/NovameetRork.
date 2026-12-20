@@ -1,0 +1,8 @@
+{
+  "_comment": "Valeurs PUBLIQUES du backend NovaMeet. L'URL et la cle publishable/anon sont destinees a etre embarquees dans l'app (elles ne donnent aucun droit d'administration). Ne jamais mettre ici la cle service_role ni sb_secret_. Le projet NovaPlaza (pxushajyalqtjoanxsbo) est interdit.",
+  "project_ref": "konpsvqdyqrbmcfefabu",
+  "url": "https://konpsvqdyqrbmcfefabu.supabase.co",
+  "anon_key": "",
+  "toolkit_url": "https://toolkit.rork.com",
+  "toolkit_secret_key": ""
+}
