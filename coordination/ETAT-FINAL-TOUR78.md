@@ -111,3 +111,20 @@ Le workflow contient maintenant, poussé sur la branche :
 
 Dernier commit : voir `git log -1` sur la branche. Le prochain push après réinitialisation du
 quota relancera tout automatiquement.
+
+## 7. Contrôles supplémentaires exécutés ce tour
+
+- **Syntaxe de l'arbre Swift complet** : `swiftc -parse` sur les 127 fichiers
+  (`NovaMeet` + `NovaMeetTests`) → **0 erreur**.
+  (`-enable-bare-slash-regex` nécessaire : Xcode 16.4 active les expressions régulières
+  littérales par défaut, le toolchain 6.0.3 local non.)
+- **Banc SQL 46 rejoué** : 13/13 PASS.
+- **Banc SQL 47** : 20/20 PASS.
+- **Correction de la 47** (sha256 natif, note 120) et **correction Swift** (`Avatar(url:)`)
+  incluses avant ces exécutions.
+
+## 8. Ce qui manque, précisément
+
+Un seul élément : **des minutes GitHub Actions (runner macOS)**.
+Sans elles : les 16 tests dans Xcode, l'archive et l'IPA ne peuvent pas être produits ici.
+Aucun secret Apple n'est identifié comme manquant — la question n'a simplement pas pu être posée.
