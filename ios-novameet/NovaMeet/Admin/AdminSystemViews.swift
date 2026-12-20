@@ -269,20 +269,27 @@ struct AdminCalendarView: View {
             ForEach(groups(items)) { group in
                 Section(group.id) {
                     ForEach(group.posts) { p in
-                        HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: p.kind == "photo" ? "photo" : (p.kind == "video" ? "play.rectangle" : "text.alignleft"))
-                                .foregroundStyle(Nova.cyan).frame(width: 20)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("@\(p.username ?? "—") · \(p.publish_at.map { $0.formatted(date: .omitted, time: .shortened) } ?? "")")
-                                    .font(.caption.weight(.semibold)).foregroundStyle(Nova.secondary)
-                                Text(p.caption ?? "").font(.subheadline).foregroundStyle(.white).lineLimit(2)
-                            }
-                        }
-                        .adminRow()
+                        scheduledRow(p)
                     }
                 }
             }
         }
+    }
+
+    /// Ligne extraite du `ForEach` : gardée en ligne, elle dépassait ce que le compilateur
+    /// accepte pour l'inférence de type (diagnostic « result builder » sur la ligne du `ForEach`).
+    @ViewBuilder
+    private func scheduledRow(_ p: ScheduledPostRow) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: p.kind == "photo" ? "photo" : (p.kind == "video" ? "play.rectangle" : "text.alignleft"))
+                .foregroundStyle(Nova.cyan).frame(width: 20)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("@\(p.username ?? "—") · \(p.publish_at.map { $0.formatted(date: .omitted, time: .shortened) } ?? "")")
+                    .font(.caption.weight(.semibold)).foregroundStyle(Nova.secondary)
+                Text(p.caption ?? "").font(.subheadline).foregroundStyle(.white).lineLimit(2)
+            }
+        }
+        .adminRow()
     }
 
     /// Un jour et ses publications. Type explicite plutôt qu'un tuple : `ForEach` exige

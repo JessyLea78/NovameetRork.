@@ -201,6 +201,7 @@ nonisolated enum GameSynth {
 }
 
 /// Haptic + sound for game actions (used only inside game screens).
+@MainActor
 enum GameFeedback {
     static func tap() { Haptics.tap(); GameSFX.shared.play(.move) }
     static func soft() { Haptics.soft(); GameSFX.shared.play(.tap) }
