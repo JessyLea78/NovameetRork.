@@ -143,8 +143,24 @@ def main() -> int:
     sh(["security", "create-keychain", "-p", KEYCHAIN_PASS, str(KEYCHAIN)])
     sh(["security", "set-keychain-settings", "-lut", "21600", str(KEYCHAIN)])
     sh(["security", "unlock-keychain", "-p", KEYCHAIN_PASS, str(KEYCHAIN)])
-    sh(["security", "import", str(work / "ci.p12"), "-k", str(KEYCHAIN),
-        "-P", KEYCHAIN_PASS, "-T", "/usr/bin/codesign", "-T", "/usr/bin/security"])
+    def importer(p12: Path) -> bool:
+        for essai in (1, 2, 3):
+            r = sh(["security", "import", str(p12), "-k", str(KEYCHAIN), "-P", KEYCHAIN_PASS,
+                    "-T", "/usr/bin/codesign", "-T", "/usr/bin/security"], check=False)
+            if r.returncode == 0:
+                return True
+            log(f"3) import du p12, essai {essai} en échec : ({(r.stderr or r.stdout or '').strip()})")
+            time.sleep(3)
+        return False
+
+    p12 = work / "ci.p12"
+    if not importer(p12):
+        log("3) nouvel essai avec un conteneur PKCS#12 au format hérité")
+        sh(["openssl", "pkcs12", "-export", "-legacy", "-inkey", str(key_pem), "-in", str(cert_pem),
+            "-out", str(p12), "-passout", f"pass:{KEYCHAIN_PASS}", "-name", "NovaMeet CI"], check=False)
+        if not importer(p12):
+            log("3) IMPOSSIBLE d'installer le certificat dans le trousseau")
+            return 3
     sh(["security", "set-key-partition-list", "-S", "apple-tool:,apple:,codesign:",
         "-s", "-k", KEYCHAIN_PASS, str(KEYCHAIN)])
     sh(["security", "list-keychains", "-d", "user", "-s", str(KEYCHAIN),
