@@ -140,7 +140,7 @@ final class GameInviteCenter {
     var host: Profile?
     @ObservationIgnored private var dismissTask: Task<Void, Never>?
 
-    func receive(_ match: GameMatch) async {
+    @MainActor func receive(_ match: GameMatch) async {
         guard match.status == "invited", match.guestId == (try? API.me()),
               match.createdAt > Date().addingTimeInterval(-600), incoming?.id != match.id else { return }
         host = try? await API.profile(match.hostId)
