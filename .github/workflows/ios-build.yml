@@ -1,4 +1,4 @@
-name: iOS — compilation, archive et TestFlight
+name: iOS — compilation, tests, archive et TestFlight
 
 # Déclenchement manuel uniquement : rien ne part sans une action explicite.
 on:
@@ -11,7 +11,7 @@ on:
 
 jobs:
   build:
-    # Runner macOS fourni par GitHub : Xcode est déjà installé, aucun Mac requis.
+    # Runner macOS fourni par GitHub : Xcode préinstallé, aucun Mac requis.
     runs-on: macos-15
     timeout-minutes: 45
     env:
@@ -22,31 +22,50 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Afficher l'environnement Xcode
+      - name: Environnement Xcode
         run: |
           xcodebuild -version
           xcrun simctl list runtimes | head -5
 
-      - name: Lister les schémas du projet
+      - name: Schémas disponibles
         run: xcodebuild -project "$PROJECT" -list
 
-      # Compilation sans signature : c'est cette étape qui révèle les erreurs Swift réelles.
-      - name: Compiler pour le simulateur (sans signature)
+      - name: Résoudre les dépendances Swift Package
+        run: |
+          set -o pipefail
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -resolvePackageDependencies | tail -40
+
+      # Compilation sans signature : c'est ici qu'apparaissent les vraies erreurs Swift.
+      - name: Compiler (simulateur, sans signature)
         run: |
           set -o pipefail
           xcodebuild -project "$PROJECT" -scheme "$SCHEME" \
             -destination 'generic/platform=iOS Simulator' \
             -configuration Debug \
             CODE_SIGNING_ALLOWED=NO \
-            build | tee build-simulator.log | tail -100
+            build | tee build-simulator.log | tail -120
 
-      - name: Publier le journal de compilation
+      # Tests unitaires (Swift Testing) sur un simulateur réel, choisi dynamiquement.
+      - name: Tests unitaires
+        run: |
+          set -o pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x.get('isAvailable')][0])")
+          echo "Simulateur : $UDID"
+          xcodebuild test -project "$PROJECT" -scheme "$SCHEME" \
+            -destination "id=$UDID" \
+            -only-testing:NovaMeetTests \
+            CODE_SIGNING_ALLOWED=NO | tee build-tests.log | tail -80
+
+      - name: Journaux en artefact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-simulator-log
-          path: build-simulator.log
+          name: ios-logs
+          path: |
+            build-simulator.log
+            build-tests.log
           if-no-files-found: warn
+          retention-days: 7
 
       - name: Écrire la clé API App Store Connect
         if: env.HAS_SIGNING == 'true'
@@ -55,7 +74,7 @@ jobs:
           echo "${{ secrets.ASC_API_KEY_P8 }}" > ~/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8
           chmod 600 ~/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8
 
-      - name: Archiver l'application
+      - name: Archiver (Release, signé)
         if: env.HAS_SIGNING == 'true'
         run: |
           set -o pipefail
@@ -65,7 +84,7 @@ jobs:
             -archivePath "$RUNNER_TEMP/NovaMeet.xcarchive" \
             -allowProvisioningUpdates \
             DEVELOPMENT_TEAM="${{ secrets.APPLE_TEAM_ID }}" \
-            archive | tee build-archive.log | tail -100
+            archive | tee build-archive.log | tail -120
 
       - name: Exporter l'IPA
         if: env.HAS_SIGNING == 'true'
