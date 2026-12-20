@@ -234,6 +234,21 @@ def main() -> int:
         "ASSOCIATED_DOMAINS": "Associated Domains",
         "APPLE_ID_AUTH": "Sign in with Apple",
     }
+    # Référence : l'App ID d'origine de l'app, dont les capacités sont déjà configurées.
+    MODELE = os.environ.get("BUNDLE_MODELE", "app.rork.vfshalqd7dzrrfyc7qzi1")
+    reglages_modele: dict[str, list] = {}
+    if BUNDLE != MODELE:
+        try:
+            anciens = api(s, "GET", "/bundleIds", params={"filter[identifier]": MODELE})["data"]
+            if anciens:
+                for c in api(s, "GET", f"/bundleIds/{anciens[0]['id']}/bundleIdCapabilities")["data"]:
+                    reglages_modele[c["attributes"]["capabilityType"]] = c["attributes"].get("settings") or []
+                log("   modèle de capacités : " + ", ".join(sorted(reglages_modele)))
+            else:
+                log(f"   App ID modèle {MODELE} introuvable")
+        except RuntimeError as exc:
+            log(f"   capacités du modèle illisibles : {str(exc)[:160]}")
+
     try:
         caps = api(s, "GET", f"/bundleIds/{bid['id']}/bundleIdCapabilities")["data"]
         presents = {c["attributes"]["capabilityType"] for c in caps}
@@ -241,8 +256,10 @@ def main() -> int:
         for ctype in REQUISES:
             if ctype in presents:
                 continue
-            # Sign in with Apple exige une configuration explicite (App ID principal).
+            # Sign in with Apple exige une configuration explicite : on reprend celle du modèle.
             variantes = [{"capabilityType": ctype}]
+            if reglages_modele.get(ctype):
+                variantes.insert(0, {"capabilityType": ctype, "settings": reglages_modele[ctype]})
             if ctype == "APPLE_ID_AUTH":
                 variantes = [
                     {"capabilityType": ctype, "settings": [
@@ -265,8 +282,9 @@ def main() -> int:
                     break
                 except RuntimeError as exc:
                     detail = str(exc)
+                    log(f"   essai {ctype} refusé : {detail[:220]}")
             if not ajoutee:
-                log(f"   capacité NON ajoutée ({ctype}) : {detail[:300]}")
+                log(f"   capacité NON ajoutée ({ctype})")
     except RuntimeError as exc:
         log(f"   capacités illisibles : {exc}")
 
