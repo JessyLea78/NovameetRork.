@@ -78,36 +78,53 @@ def main() -> int:
     log("1) clé et CSR générées")
 
     # --- 2. certificat de distribution -------------------------------------
-    # Inventaire : on supprime uniquement les certificats EXPIRÉS (sans effet sur l'existant).
-    for ctype in ("IOS_DISTRIBUTION", "DISTRIBUTION"):
-        try:
-            existants = api(s, "GET", "/certificates",
-                            params={"filter[certificateType]": ctype, "limit": 50})["data"]
-            log(f"2) {ctype} existants : {len(existants)}")
-            for c in existants:
-                exp = c["attributes"].get("expirationDate", "")
-                log(f"   - {c['id']} expire {exp} status {c['attributes'].get('status')} nom {c['attributes'].get('name')}")
-                if c["attributes"].get("status") == "EXPIRED" or (exp and exp < time.strftime("%Y-%m-%dT%H:%M:%S")):
-                    api(s, "DELETE", f"/certificates/{c['id']}")
-                    log(f"   - certificat expiré supprimé : {c['id']}")
-        except RuntimeError as exc:
-            log(f"2) inventaire {ctype} impossible : {str(exc)[:160]}")
+    def inventorier() -> list[tuple[str, str, str, str]]:
+        """[(expiration, type, id, nom)] pour tous les certificats de distribution."""
+        out = []
+        for ctype in ("IOS_DISTRIBUTION", "DISTRIBUTION"):
+            try:
+                for c in api(s, "GET", "/certificates",
+                             params={"filter[certificateType]": ctype, "limit": 50})["data"]:
+                    out.append((c["attributes"].get("expirationDate", ""), ctype, c["id"],
+                                c["attributes"].get("name", "")))
+            except RuntimeError as exc:
+                log(f"2) inventaire {ctype} impossible : {str(exc)[:160]}")
+        return sorted(out)
 
-    cert = None
-    last = ""
-    for ctype in ("DISTRIBUTION", "IOS_DISTRIBUTION"):
+    def creer() -> tuple[dict | None, str]:
+        derniere = ""
+        for ctype in ("DISTRIBUTION", "IOS_DISTRIBUTION"):
+            try:
+                data = api(s, "POST", "/certificates", json={"data": {
+                    "type": "certificates",
+                    "attributes": {"csrContent": csr_der_b64, "certificateType": ctype}}})["data"]
+                log(f"2) certificat créé ({ctype}) id={data['id']}")
+                return data, ""
+            except RuntimeError as exc:
+                derniere = str(exc)
+                log(f"2) création refusée en {ctype} : {derniere.splitlines()[-2][:120]}")
+        return None, derniere
+
+    existants = inventorier()
+    log(f"2) certificats de distribution existants : {len(existants)}")
+    for exp, ctype, cid, nom in existants:
+        log(f"   - {cid} {ctype} expire {exp} — {nom}")
+
+    cert, last = creer()
+    if cert is None and os.environ.get("REQUIRE_CERT_SLOT") == "1" and existants:
+        # Apple plafonne le nombre de certificats de distribution. On libère l'emplacement
+        # occupé par le certificat le plus ancien (aucun effet sur les builds déjà déposés).
+        exp, ctype, cid, nom = existants[0]
+        log(f"2) emplacement saturé : révocation du certificat le plus ancien {cid} ({nom}, expire {exp})")
         try:
-            cert = api(s, "POST", "/certificates", json={"data": {
-                "type": "certificates",
-                "attributes": {"csrContent": csr_der_b64, "certificateType": ctype}}})["data"]
-            log(f"2) certificat de distribution créé ({ctype}) id={cert['id']}")
-            break
+            api(s, "DELETE", f"/certificates/{cid}")
+            log(f"2) certificat révoqué : {cid}")
+            cert, last = creer()
         except RuntimeError as exc:
-            last = str(exc)
-            log(f"2) échec en {ctype} : {last[:200]}")
-    if not cert:
-        log("2) IMPOSSIBLE de créer un certificat de distribution")
-        log(f"   détail : {last}")
+            log(f"2) révocation impossible : {str(exc)[:300]}")
+    if cert is None:
+        log("2) IMPOSSIBLE d'obtenir un certificat de distribution")
+        log(f"   détail : {last[:400]}")
         return 2
 
     # --- 3. trousseau -------------------------------------------------------
