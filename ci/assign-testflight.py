@@ -20,7 +20,7 @@ import jwt
 import requests
 
 API = "https://api.appstoreconnect.apple.com/v1"
-BUNDLE = os.environ.get("BUNDLE_ID", "com.zola.novameet")
+BUNDLE = os.environ.get("BUNDLE_ID", "app.rork.vfshalqd7dzrrfyc7qzi1")
 BUILD_NUMBER = os.environ.get("BUILD_NUMBER", "").strip()
 GROUP_NAME = os.environ.get("INTERNAL_GROUP_NAME", "").strip()
 WAIT_MIN = int(os.environ.get("PROCESSING_WAIT_MINUTES", "40"))

@@ -36,10 +36,11 @@ for n in 46 47; do
 done
 
 echo "== Identifiant de l'application =="
-check "bundle principal = com.zola.novameet" bash -c "grep -q 'PRODUCT_BUNDLE_IDENTIFIER = com.zola.novameet;' ios-novameet/NovaMeet.xcodeproj/project.pbxproj"
-check "aucun identifiant Rork residuel dans le projet Xcode" bash -c "! grep -q 'app.rork' ios-novameet/NovaMeet.xcodeproj/project.pbxproj"
-if grep -rq 'app.rork.vfshalqd7dzrrfyc7qzi1' .github 2>/dev/null; then
-  echo "  ATTENTION  .github/workflows contient encore l'ancien identifiant (fichier non modifiable sans la portee 'workflow')"
+check "bundle principal = NovaMeet Rork (app.rork.vfshalqd7dzrrfyc7qzi1)" bash -c "grep -q 'PRODUCT_BUNDLE_IDENTIFIER = app.rork.vfshalqd7dzrrfyc7qzi1;' ios-novameet/NovaMeet.xcodeproj/project.pbxproj"
+check "aucun ciblage de la fiche parasite com.zola.novameet" bash -c "! grep -q 'com.zola.novameet' ios-novameet/NovaMeet.xcodeproj/project.pbxproj ci/setup-signing.py ci/release.py ci/xcode-cloud.py"
+check "verrou : cible officielle declaree dans ci/config.json" python3 -c "import json;d=json.load(open('ci/config.json'));assert d['application_officielle']['bundle']=='app.rork.vfshalqd7dzrrfyc7qzi1'"
+if grep -rq 'com.zola.novameet' .github 2>/dev/null; then
+  echo "  ATTENTION  .github/workflows contient encore l'identifiant parasite (fichier non modifiable sans la portee 'workflow')"
 fi
 
 echo "== Backend Supabase (identifiants publics du projet NovaMeet) =="

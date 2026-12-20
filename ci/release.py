@@ -31,7 +31,7 @@ RAPPORTS = RACINE / "ci-reports"
 BRANCHE = os.environ.get("RELEASE_BRANCH", "")
 DEPOT = os.environ.get("RELEASE_REPO", "JessyLea78/NovameetRork.")
 WORKFLOW = "ios-build.yml"
-BUNDLE = "com.zola.novameet"
+BUNDLE = "app.rork.vfshalqd7dzrrfyc7qzi1"
 
 
 # --------------------------------------------------------------------------- outils
@@ -127,9 +127,10 @@ def pousser(message: str) -> str:
     return git("rev-parse", "--short", "HEAD").stdout.strip()
 
 
-def declencher() -> int:
+def declencher(envoyer: bool = False) -> int:
     gh("POST", f"/repos/{DEPOT}/actions/workflows/{WORKFLOW}/dispatches",
-       {"ref": BRANCHE, "inputs": {"submit_testflight": False}})
+       {"ref": BRANCHE, "inputs": {"submit_testflight": bool(envoyer)}})
+    log(f"workflow déclenché sur {BRANCHE} — envoi TestFlight : {'oui' if envoyer else 'non'}")
     return 0
 
 
@@ -240,6 +241,8 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="afficher l'état, ne rien lancer")
     ap.add_argument("--minutes", type=int, default=60, help="attente maximale du workflow")
     ap.add_argument("--rapport-de", type=int, help="réécrire le compte rendu d'un run déjà terminé")
+    ap.add_argument("--testflight", action="store_true",
+                    help="autoriser l'envoi TestFlight de l'IPA produit (sinon aucun envoi)")
     args = ap.parse_args()
 
     global BRANCHE
@@ -279,7 +282,7 @@ def main() -> int:
     preflight()
     sha = pousser(f"build {nouveau_build} : version {nouveau_version}")
     log(f"poussé : {sha} — déclenchement du workflow")
-    declencher()
+    declencher(args.testflight)
     run = attendre(sha, args.minutes)
     log(f"run #{run['id']} : {run['conclusion']} — <{run['html_url']}>")
     info = extraire(journal(run["id"]))

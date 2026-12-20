@@ -32,7 +32,7 @@ except ImportError:
     sys.exit("Dépendances manquantes : pip install 'pyjwt[crypto]' requests")
 
 API = "https://api.appstoreconnect.apple.com/v1"
-BUNDLE_ID = "com.zola.novameet"
+BUNDLE_ID = "app.rork.vfshalqd7dzrrfyc7qzi1"
 
 
 def token() -> str:

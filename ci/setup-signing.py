@@ -159,17 +159,21 @@ def main() -> int:
     cert = None
     p12 = work / "ci.p12"
     profil_coffre: dict = {}
-    if coffre.get("bundle") == BUNDLE:
+    if coffre:
+        # Le certificat de distribution ne dépend pas du bundle : il est réutilisé même
+        # si la cible a changé. Seul le profil de provisionnement est propre au bundle.
         cid = (coffre.get("certificate") or {}).get("id", "")
         if cid and _certificat_reutilisable(s, cid):
             p12.write_bytes(base64.b64decode(coffre["p12"]["data"]))
             cert = {"id": cid, "attributes": {"name": (coffre.get("certificate") or {}).get("name", "")}}
-            profil_coffre = coffre.get("profile") or {}
+            if coffre.get("bundle") == BUNDLE:
+                profil_coffre = coffre.get("profile") or {}
+            else:
+                log(f"0bis) bundle {BUNDLE} différent du coffre ({coffre.get('bundle')}) : "
+                    "certificat réutilisé, profil refait pour cette cible")
             log(f"0bis) coffre : certificat {cid} réutilisé (aucune création, aucune révocation)")
         elif cid:
             log("0bis) certificat du coffre inutilisable : nouvelle identité nécessaire")
-    elif coffre:
-        log(f"0bis) coffre ignoré (bundle {coffre.get('bundle')} != {BUNDLE})")
 
     if cert is None:
         # --- 1. clé + CSR ---------------------------------------------------
