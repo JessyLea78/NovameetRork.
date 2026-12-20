@@ -256,21 +256,20 @@ def main() -> int:
         for ctype in REQUISES:
             if ctype in presents:
                 continue
-            # Sign in with Apple exige une configuration explicite : on reprend celle du modèle.
+            # Sign in with Apple n'a pas de configuration par defaut : il faut
+            # APPLE_ID_AUTH_APP_CONSENT = PRIMARY_APP_CONSENT (App ID principal).
             variantes = [{"capabilityType": ctype}]
-            if reglages_modele.get(ctype):
-                variantes.insert(0, {"capabilityType": ctype, "settings": reglages_modele[ctype]})
             if ctype == "APPLE_ID_AUTH":
+                consent = {"key": "APPLE_ID_AUTH_APP_CONSENT",
+                           "options": [{"key": "PRIMARY_APP_CONSENT", "enabled": True}]}
                 variantes = [
+                    {"capabilityType": ctype, "settings": [consent]},
                     {"capabilityType": ctype, "settings": [
                         {"key": "APPLE_ID_AUTH_APP_CONSENT",
-                         "options": [{"key": "PRIMARY_APP_ID", "enabled": True}]}]},
-                    {"capabilityType": ctype, "settings": [
-                        {"key": "APPLE_ID_AUTH_APP_CONSENT",
-                         "options": [{"key": "SECONDARY_APP_ID", "enabled": True}]}]},
+                         "options": [{"key": "PRIMARY_APP_CONSENT"}]}]},
+                    {"capabilityType": ctype},
                 ]
             ajoutee = False
-            detail = ""
             for attributs in variantes:
                 try:
                     api(s, "POST", "/bundleIdCapabilities", json={"data": {
@@ -281,8 +280,7 @@ def main() -> int:
                     ajoutee = True
                     break
                 except RuntimeError as exc:
-                    detail = str(exc)
-                    log(f"   essai {ctype} refusé : {detail[:220]}")
+                    log("   essai refusé : " + " ".join(str(exc).split())[:400])
             if not ajoutee:
                 log(f"   capacité NON ajoutée ({ctype})")
     except RuntimeError as exc:
