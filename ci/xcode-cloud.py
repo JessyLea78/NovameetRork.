@@ -138,6 +138,13 @@ def main() -> int:
     app = apps[0]
     print(f"   ✓ {app['attributes']['name']}  id={app['id']}")
 
+    # État réel des livraisons TestFlight : c'est ce qui explique qu'un build envoyé
+    # avec succès puisse ne pas apparaître dans App Store Connect → TestFlight.
+    try:
+        etat_builds(session, app["id"], corriger=args.fix_compliance)
+    except Exception as exc:  # un diagnostic ne doit jamais interrompre le reste
+        print(f"   état des livraisons indisponible : {exc}")
+
     print("2) Produits Xcode Cloud")
     products = get(session, "/ciProducts", {"limit": 50})["data"]
     if not products:
