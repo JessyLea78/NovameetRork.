@@ -1,0 +1,11 @@
+{
+  "": {
+    "swift-dependencies": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogicTests.build/master.swiftdeps"
+  },
+  "/home/user/novameet-rork/tools/swift-logic-tests/Tests/NovaLogicTests/LogicTests.swift": {
+    "dependencies": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogicTests.build/LogicTests.d",
+    "object": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogicTests.build/LogicTests.swift.o",
+    "swiftmodule": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogicTests.build/LogicTests~partial.swiftmodule",
+    "swift-dependencies": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogicTests.build/LogicTests.swiftdeps"
+  }
+}

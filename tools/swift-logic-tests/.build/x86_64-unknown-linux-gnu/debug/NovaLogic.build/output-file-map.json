@@ -1,0 +1,29 @@
+{
+  "": {
+    "swift-dependencies": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogic.build/master.swiftdeps"
+  },
+  "/home/user/novameet-rork/tools/swift-logic-tests/Sources/NovaLogic/BadgeText.swift": {
+    "dependencies": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogic.build/BadgeText.d",
+    "object": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogic.build/BadgeText.swift.o",
+    "swiftmodule": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogic.build/BadgeText~partial.swiftmodule",
+    "swift-dependencies": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogic.build/BadgeText.swiftdeps"
+  },
+  "/home/user/novameet-rork/tools/swift-logic-tests/Sources/NovaLogic/InviteSearchQuery.swift": {
+    "dependencies": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogic.build/InviteSearchQuery.d",
+    "object": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogic.build/InviteSearchQuery.swift.o",
+    "swiftmodule": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogic.build/InviteSearchQuery~partial.swiftmodule",
+    "swift-dependencies": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogic.build/InviteSearchQuery.swiftdeps"
+  },
+  "/home/user/novameet-rork/tools/swift-logic-tests/Sources/NovaLogic/StoryReplyDraft.swift": {
+    "dependencies": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogic.build/StoryReplyDraft.d",
+    "object": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogic.build/StoryReplyDraft.swift.o",
+    "swiftmodule": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogic.build/StoryReplyDraft~partial.swiftmodule",
+    "swift-dependencies": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogic.build/StoryReplyDraft.swiftdeps"
+  },
+  "/home/user/novameet-rork/tools/swift-logic-tests/Sources/NovaLogic/VideoThumbnailKey.swift": {
+    "dependencies": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogic.build/VideoThumbnailKey.d",
+    "object": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogic.build/VideoThumbnailKey.swift.o",
+    "swiftmodule": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogic.build/VideoThumbnailKey~partial.swiftmodule",
+    "swift-dependencies": "/home/user/novameet-rork/tools/swift-logic-tests/.build/x86_64-unknown-linux-gnu/debug/NovaLogic.build/VideoThumbnailKey.swiftdeps"
+  }
+}
