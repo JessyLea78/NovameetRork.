@@ -60,9 +60,9 @@ def token() -> str:
 def get(session: requests.Session, path: str, params: dict | None = None):
     r = session.get(f"{API}{path}", params=params or {}, timeout=30)
     if r.status_code == 401:
-        sys.exit("401 NOT_AUTHORIZED : clé invalide ou expirée.")
+        raise RuntimeError("401 NOT_AUTHORIZED : clé invalide ou expirée")
     if r.status_code == 403:
-        sys.exit("403 FORBIDDEN : le rôle de la clé ne permet pas cette lecture.")
+        raise RuntimeError("403 FORBIDDEN : le rôle de la clé ne permet pas cette lecture")
     r.raise_for_status()
     return r.json()
 
