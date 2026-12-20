@@ -186,15 +186,8 @@ jobs:
             # xcodebuild exporte ET téléverse directement vers App Store Connect.
             # « destination = upload » n'est PAS une soumission App Store : c'est un dépôt TestFlight.
             echo "altool absent : repli sur destination=upload" | tee -a testflight.log
-            python3 - "$RUNNER_TEMP/ExportOptions.plist" "$RUNNER_TEMP/ExportOptions-upload.plist" <<'PYFALLBACK'
-import sys, plistlib
-src, dst = sys.argv[1], sys.argv[2]
-with open(src, "rb") as fh:
-    opts = plistlib.load(fh)
-opts["destination"] = "upload"
-with open(dst, "wb") as fh:
-    plistlib.dump(opts, fh)
-PYFALLBACK
+            python3 -c 'import sys,plistlib; o=plistlib.load(open(sys.argv[1],"rb")); o["destination"]="upload"; plistlib.dump(o, open(sys.argv[2],"wb"))' \
+              "$RUNNER_TEMP/ExportOptions.plist" "$RUNNER_TEMP/ExportOptions-upload.plist"
             xcodebuild -exportArchive \
               -archivePath "$RUNNER_TEMP/NovaMeet.xcarchive" \
               -exportPath "$RUNNER_TEMP/export-upload" \
