@@ -149,14 +149,19 @@ def attendre(sha: str, minutes: int = 60) -> dict:
 
 
 def journal(run_id: int) -> str:
+    """Journal complet du run. Téléchargé par curl : l'API redirige vers un stockage
+    signé, et le client HTTP de la bibliothèque standard renvoie alors 401."""
+    import subprocess as sp
     jobs = gh("GET", f"/repos/{DEPOT}/actions/runs/{run_id}/jobs")["jobs"]
     texte = ""
     for job in jobs:
-        try:
-            brut = gh("GET", f"/repos/{DEPOT}/actions/jobs/{job['id']}/logs", brut=True)
-            texte += brut.decode(errors="replace") if isinstance(brut, bytes) else str(brut)
-        except RuntimeError as exc:
-            log(f"journal du travail {job['id']} indisponible : {str(exc)[:120]}")
+        url = f"https://api.github.com/repos/{DEPOT}/actions/jobs/{job['id']}/logs"
+        r = sp.run(["curl", "-sL", "--max-time", "90", "-H", f"Authorization: Bearer {jeton()}", url],
+                   capture_output=True)
+        if r.returncode == 0 and r.stdout:
+            texte += r.stdout.decode(errors="replace")
+        else:
+            log(f"journal du travail {job['id']} indisponible")
     return re.sub(r"\x1b\[[0-9;]*m", "", texte)
 
 
@@ -223,6 +228,7 @@ def main() -> int:
     ap.add_argument("--keep", action="store_true", help="rééditer la version courante sans la changer")
     ap.add_argument("--check", action="store_true", help="afficher l'état, ne rien lancer")
     ap.add_argument("--minutes", type=int, default=60, help="attente maximale du workflow")
+    ap.add_argument("--rapport-de", type=int, help="réécrire le compte rendu d'un run déjà terminé")
     args = ap.parse_args()
 
     global BRANCHE
@@ -231,6 +237,14 @@ def main() -> int:
         BRANCHE = (git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip() if (args.keep or args.check)
                    else f"release/{args.version or version}-build-{args.build or int(build) + 1}")
     log(f"état : {version} (build {build}) — bundle {BUNDLE} — branche {BRANCHE}")
+    if args.rapport_de:
+        run = gh("GET", f"/repos/{DEPOT}/actions/runs/{args.rapport_de}")
+        info = extraire(journal(args.rapport_de))
+        chemin = rapport(version, build, run, info)
+        log(f"compte rendu : {chemin}")
+        print(info["preuve_ipa"])
+        return 0 if run.get("conclusion") == "success" else 1
+
     if args.check:
         preflight()
         log("prêt : relancer avec --version X.Y.Z --build N (ou --keep --build N)")
