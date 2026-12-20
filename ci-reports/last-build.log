@@ -1,15 +1,15 @@
-# Rapport CI — 2026-12-20T20:21:54Z
-commit: 068bb2eb525ece6bb06f360645dcca800b6e48cc
+# Rapport CI — 2026-12-20T20:50:58Z
+commit: ba04dbb9cbdd7e90d96775ae82affd496a2e0f96
 declencheur: workflow_dispatch
 statut_compilation: BUILD SUCCEEDED
-lignes_journal_compilation:     7636
+lignes_journal_compilation:     7634
 signature_disponible: true
 archive: ARCHIVE SUCCEEDED
 ipa: /Users/runner/work/_temp/export/NovaMeet.ipa
-envoi_testflight: non effectue ou en echec
+envoi_testflight: OK
 
 ## ERREURS ET AVERTISSEMENTS
-7635:** BUILD SUCCEEDED **
+7633:** BUILD SUCCEEDED **
 
 ## DERNIERES LIGNES DE LA COMPILATION
 Ld /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/x86_64/Binary/NovaMeet normal x86_64 (in target 'NovaMeet' from project 'NovaMeet')
@@ -22,21 +22,21 @@ CreateUniversalBinary /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet
 
 ExtractAppIntentsMetadata (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
-    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.ZX9ycY/Metal.xctoolchain --module-name NovaMeet --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 18.0 --bundle-identifier com.zola.novameet --output /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app --target-triple arm64-apple-ios18.0-simulator --target-triple x86_64-apple-ios18.0-simulator --binary-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/NovaMeet --dependency-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/arm64/NovaMeet_dependency_info.dat --dependency-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/x86_64/NovaMeet_dependency_info.dat --stringsdata-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --stringsdata-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/x86_64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/arm64/NovaMeet.SwiftFileList --source-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/x86_64/NovaMeet.SwiftFileList --metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/NovaMeet.DependencyMetadataFileList --static-metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/NovaMeet.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/arm64/NovaMeet.SwiftConstValuesFileList --swift-const-vals-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/x86_64/NovaMeet.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
-2026-12-20 20:07:47.678 appintentsmetadataprocessor[8552:28525] Starting appintentsmetadataprocessor export
-2026-12-20 20:07:47.683 appintentsmetadataprocessor[8552:28525] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.orobcz/Metal.xctoolchain --module-name NovaMeet --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 18.0 --bundle-identifier com.zola.novameet --output /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app --target-triple arm64-apple-ios18.0-simulator --target-triple x86_64-apple-ios18.0-simulator --binary-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/NovaMeet --dependency-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/arm64/NovaMeet_dependency_info.dat --dependency-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/x86_64/NovaMeet_dependency_info.dat --stringsdata-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --stringsdata-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/x86_64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/arm64/NovaMeet.SwiftFileList --source-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/x86_64/NovaMeet.SwiftFileList --metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/NovaMeet.DependencyMetadataFileList --static-metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/NovaMeet.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/arm64/NovaMeet.SwiftConstValuesFileList --swift-const-vals-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/x86_64/NovaMeet.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-20 20:32:14.548 appintentsmetadataprocessor[9352:30810] Starting appintentsmetadataprocessor export
+2026-12-20 20:32:14.553 appintentsmetadataprocessor[9352:30810] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
 
 CopySwiftLibs /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
-    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/NovaMeet.debug.dylib --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/Frameworks --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/PlugIns --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/SystemExtensions --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/Extensions --platform iphonesimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.ZX9ycY/Metal.xctoolchain --toolchain /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os --back-deploy-swift-span
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/NovaMeet.debug.dylib --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/Frameworks --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/PlugIns --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/SystemExtensions --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/Extensions --platform iphonesimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.orobcz/Metal.xctoolchain --toolchain /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os --back-deploy-swift-span
 Ignoring --strip-bitcode because --sign was not passed
 
 AppIntentsSSUTraining (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/Info.plist --temp-dir-path /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/ssu --bundle-id com.zola.novameet --product-path /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app --extracted-metadata-path /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/Metadata.appintents --metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/NovaMeet.DependencyMetadataFileList --source-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/Info.plist --archive-ssu-assets
-2026-12-20 20:07:47.782 appintentsnltrainingprocessor[8553:28526] Parsing options for appintentsnltrainingprocessor
-2026-12-20 20:07:47.783 appintentsnltrainingprocessor[8553:28526] Starting AppIntents SSU YAML Generation
-2026-12-20 20:07:47.790 appintentsnltrainingprocessor[8553:28526] No AppShortcuts found - Skipping.
+2026-12-20 20:32:14.586 appintentsnltrainingprocessor[9356:30818] Parsing options for appintentsnltrainingprocessor
+2026-12-20 20:32:14.586 appintentsnltrainingprocessor[9356:30818] Starting AppIntents SSU YAML Generation
+2026-12-20 20:32:14.589 appintentsnltrainingprocessor[9356:30818] No AppShortcuts found - Skipping.
 
 RegisterExecutionPolicyException /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
@@ -54,40 +54,40 @@ Touch /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxic
 
 
 ## TESTS
-1167:Ignoring --strip-bitcode because --sign was not passed
-1190:Ignoring --strip-bitcode because --sign was not passed
-1211:IOSurfaceClientSetSurfaceNotify failed e00002c7
-1212:2026-12-20 20:12:33.228972+0000 NovaMeet[14701:47263] fopen failed for data file: errno = 2 (No such file or directory)
-1214:2026-12-20 20:12:33.957455+0000 NovaMeet[14701:47263] fopen failed for data file: errno = 2 (No such file or directory)
-1228:Test Suite 'All tests' started at 2026-12-20 20:12:38.249.
-1229:Test Suite 'All tests' passed at 2026-12-20 20:12:38.253.
-1236:✔ Test example() passed after 0.008 seconds.
-1238:✔ Test reponseVideRefusee() passed after 0.002 seconds.
-1240:✔ Test reponseNormaleAcceptee() passed after 0.001 seconds.
-1242:✔ Test reponseLimite500() passed after 0.001 seconds.
-1244:✔ Test lesEspacesDeBordNeComptentPasDansLaLimite() passed after 0.001 seconds.
-1246:✔ Test badgeSousLePlafond() passed after 0.001 seconds.
-1248:✔ Test badgeAuDelaDuPlafond() passed after 0.001 seconds.
-1250:✔ Test badgeValeurIncoherente() passed after 0.001 seconds.
-1252:✔ Test badgeAffichage() passed after 0.001 seconds.
-1254:✔ Test miniatureMemeUrlMemeNom() passed after 0.416 seconds.
-1256:✔ Test miniatureUrlsDifferentesNomsDifferents() passed after 0.012 seconds.
-1258:✔ Test miniatureTailleDansLeNom() passed after 0.012 seconds.
-1260:✔ Test miniatureRafraichissement() passed after 0.001 seconds.
-1262:✔ Test inviteSearchIgnoresSurroundingSpacesAndAtSign() passed after 0.001 seconds.
-1264:✔ Test inviteSearchNeedsTwoCharacters() passed after 0.001 seconds.
-1266:✔ Test inviteSearchLabelNeverShowsAnEmptyName() passed after 0.001 seconds.
-1268:✔ Test objetServeurManquantReconnu() passed after 0.001 seconds.
-1270:✔ Test vraieErreurNonConfondue() passed after 0.001 seconds.
-1272:✔ Test messagesDeDegradationDefinis() passed after 0.001 seconds.
-1273:✔ Suite NovaMeetTests passed after 2.834 seconds.
-1276:✔ Test identifiantsPublicsEmbarques() passed after 0.001 seconds.
-1278:✔ Test applicationConfiguree() passed after 0.001 seconds.
-1280:✔ Test serveurRéellementJoignable() passed after 0.325 seconds.
-1282:✔ Test demarrageAboutitSansBandeau() passed after 0.102 seconds.
-1283:✔ Suite ConfigurationServeurTests passed after 0.429 seconds.
-1284:✔ Test run with 23 tests in 2 suites passed after 3.266 seconds.
-1289:** TEST SUCCEEDED **
+1146:Ignoring --strip-bitcode because --sign was not passed
+1169:Ignoring --strip-bitcode because --sign was not passed
+1196:IOSurfaceClientSetSurfaceNotify failed e00002c7
+1197:2026-12-20 20:38:16.673135+0000 NovaMeet[17458:54400] fopen failed for data file: errno = 2 (No such file or directory)
+1199:2026-12-20 20:38:17.464678+0000 NovaMeet[17458:54400] fopen failed for data file: errno = 2 (No such file or directory)
+1213:Test Suite 'All tests' started at 2026-12-20 20:38:23.146.
+1214:Test Suite 'All tests' passed at 2026-12-20 20:38:23.154.
+1221:✔ Test example() passed after 0.003 seconds.
+1223:✔ Test reponseVideRefusee() passed after 0.001 seconds.
+1225:✔ Test reponseNormaleAcceptee() passed after 0.001 seconds.
+1227:✔ Test reponseLimite500() passed after 0.001 seconds.
+1229:✔ Test lesEspacesDeBordNeComptentPasDansLaLimite() passed after 0.001 seconds.
+1231:✔ Test badgeSousLePlafond() passed after 0.001 seconds.
+1233:✔ Test badgeAuDelaDuPlafond() passed after 0.001 seconds.
+1235:✔ Test badgeValeurIncoherente() passed after 0.001 seconds.
+1237:✔ Test badgeAffichage() passed after 0.001 seconds.
+1239:✔ Test miniatureMemeUrlMemeNom() passed after 0.003 seconds.
+1241:✔ Test miniatureUrlsDifferentesNomsDifferents() passed after 0.001 seconds.
+1243:✔ Test miniatureTailleDansLeNom() passed after 0.001 seconds.
+1245:✔ Test miniatureRafraichissement() passed after 0.001 seconds.
+1247:✔ Test inviteSearchIgnoresSurroundingSpacesAndAtSign() passed after 0.001 seconds.
+1249:✔ Test inviteSearchNeedsTwoCharacters() passed after 0.001 seconds.
+1251:✔ Test inviteSearchLabelNeverShowsAnEmptyName() passed after 0.001 seconds.
+1253:✔ Test objetServeurManquantReconnu() passed after 0.001 seconds.
+1255:✔ Test vraieErreurNonConfondue() passed after 0.001 seconds.
+1257:✔ Test messagesDeDegradationDefinis() passed after 0.001 seconds.
+1258:✔ Suite NovaMeetTests passed after 2.417 seconds.
+1261:✔ Test identifiantsPublicsEmbarques() passed after 0.001 seconds.
+1263:✔ Test applicationConfiguree() passed after 0.001 seconds.
+1265:✔ Test serveurRéellementJoignable() passed after 0.489 seconds.
+1267:✔ Test demarrageAboutitSansBandeau() passed after 0.105 seconds.
+1268:✔ Suite ConfigurationServeurTests passed after 0.596 seconds.
+1269:✔ Test run with 23 tests in 2 suites passed after 3.014 seconds.
+1274:** TEST SUCCEEDED **
 
 ## PREPARATION SIGNATURE
 python3 : /opt/homebrew/bin/python3 Python 3.15.3
@@ -122,8 +122,8 @@ TEAM=RDJBD672X4
 ## ARCHIVE ET SIGNATURE
 2:    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild -project ios-novameet/NovaMeet.xcodeproj -scheme NovaMeet -destination generic/platform=iOS -configuration Release -archivePath /Users/runner/work/_temp/NovaMeet.xcarchive -allowProvisioningUpdates -authenticationKeyPath /Users/runner/private_keys/AuthKey_YGNB52CMP9.p8 -authenticationKeyID YGNB52CMP9 -authenticationKeyIssuerID a480b4bc-1717-4bb3-a6e6-052a60c83455 "OTHER_CODE_SIGN_FLAGS=--keychain /Users/runner/ci-signing.keychain-db" archive
 144:GatherProvisioningInputs
-1901:ProcessProductPackaging /Users/runner/Library/MobileDevice/Provisioning\ Profiles/b2be6477-4ac1-4f74-b90b-62424876b409.mobileprovision /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/embedded.mobileprovision (in target 'NovaMeet' from project 'NovaMeet')
-1903:    builtin-productPackagingUtility /Users/runner/Library/MobileDevice/Provisioning\ Profiles/b2be6477-4ac1-4f74-b90b-62424876b409.mobileprovision -o /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/embedded.mobileprovision
+1924:ProcessProductPackaging /Users/runner/Library/MobileDevice/Provisioning\ Profiles/b2be6477-4ac1-4f74-b90b-62424876b409.mobileprovision /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/embedded.mobileprovision (in target 'NovaMeet' from project 'NovaMeet')
+1926:    builtin-productPackagingUtility /Users/runner/Library/MobileDevice/Provisioning\ Profiles/b2be6477-4ac1-4f74-b90b-62424876b409.mobileprovision -o /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/embedded.mobileprovision
 2058:    Provisioning Profile: "NovaMeet CI IOS_APP_STORE 4ecc7c"
 2473:    Provisioning Profile: "NovaMeet CI IOS_APP_STORE 4ecc7c"
 2490:** ARCHIVE SUCCEEDED **
@@ -136,22 +136,22 @@ GenerateDSYMFile /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defp
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/NovaMeet -o /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/BuildProductsPath/Release-iphoneos/NovaMeet.app.dSYM
 
-CopySwiftLibs /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app (in target 'NovaMeet' from project 'NovaMeet')
-    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
-    builtin-swiftStdLibTool --copy --verbose --sign F23B25666653D1CF548334CB6F1C753C717641A1 --Xcodesign --keychain --Xcodesign /Users/runner/ci-signing.keychain-db --scan-executable /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/NovaMeet --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/Frameworks --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/PlugIns --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/SystemExtensions --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/Extensions --platform iphoneos --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.ZX9ycY/Metal.xctoolchain --toolchain /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/Frameworks --unsigned-destination /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/BuildProductsPath/SwiftSupport --strip-bitcode --strip-bitcode-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/IntermediateBuildFilesPath/NovaMeet.build/Release-iphoneos/NovaMeet.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os --back-deploy-swift-span
-
 ExtractAppIntentsMetadata (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
-    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.ZX9ycY/Metal.xctoolchain --module-name NovaMeet --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 18.0 --bundle-identifier com.zola.novameet --output /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app --target-triple arm64-apple-ios18.0 --binary-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/NovaMeet --dependency-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/IntermediateBuildFilesPath/NovaMeet.build/Release-iphoneos/NovaMeet.build/Objects-normal/arm64/NovaMeet_dependency_info.dat --stringsdata-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/IntermediateBuildFilesPath/NovaMeet.build/Release-iphoneos/NovaMeet.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/IntermediateBuildFilesPath/NovaMeet.build/Release-iphoneos/NovaMeet.build/Objects-normal/arm64/NovaMeet.SwiftFileList --metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/IntermediateBuildFilesPath/NovaMeet.build/Release-iphoneos/NovaMeet.build/NovaMeet.DependencyMetadataFileList --static-metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/IntermediateBuildFilesPath/NovaMeet.build/Release-iphoneos/NovaMeet.build/NovaMeet.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/IntermediateBuildFilesPath/NovaMeet.build/Release-iphoneos/NovaMeet.build/Objects-normal/arm64/NovaMeet.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
-2026-12-20 20:21:15.342 appintentsmetadataprocessor[41848:111511] Starting appintentsmetadataprocessor export
-2026-12-20 20:21:15.352 appintentsmetadataprocessor[41848:111511] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.orobcz/Metal.xctoolchain --module-name NovaMeet --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 18.0 --bundle-identifier com.zola.novameet --output /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app --target-triple arm64-apple-ios18.0 --binary-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/NovaMeet --dependency-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/IntermediateBuildFilesPath/NovaMeet.build/Release-iphoneos/NovaMeet.build/Objects-normal/arm64/NovaMeet_dependency_info.dat --stringsdata-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/IntermediateBuildFilesPath/NovaMeet.build/Release-iphoneos/NovaMeet.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/IntermediateBuildFilesPath/NovaMeet.build/Release-iphoneos/NovaMeet.build/Objects-normal/arm64/NovaMeet.SwiftFileList --metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/IntermediateBuildFilesPath/NovaMeet.build/Release-iphoneos/NovaMeet.build/NovaMeet.DependencyMetadataFileList --static-metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/IntermediateBuildFilesPath/NovaMeet.build/Release-iphoneos/NovaMeet.build/NovaMeet.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/IntermediateBuildFilesPath/NovaMeet.build/Release-iphoneos/NovaMeet.build/Objects-normal/arm64/NovaMeet.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-20 20:48:45.268 appintentsmetadataprocessor[46554:123646] Starting appintentsmetadataprocessor export
+2026-12-20 20:48:45.285 appintentsmetadataprocessor[46554:123646] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+
+CopySwiftLibs /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app (in target 'NovaMeet' from project 'NovaMeet')
+    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
+    builtin-swiftStdLibTool --copy --verbose --sign F23B25666653D1CF548334CB6F1C753C717641A1 --Xcodesign --keychain --Xcodesign /Users/runner/ci-signing.keychain-db --scan-executable /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/NovaMeet --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/Frameworks --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/PlugIns --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/SystemExtensions --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/Extensions --platform iphoneos --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.orobcz/Metal.xctoolchain --toolchain /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/Frameworks --unsigned-destination /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/BuildProductsPath/SwiftSupport --strip-bitcode --strip-bitcode-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/IntermediateBuildFilesPath/NovaMeet.build/Release-iphoneos/NovaMeet.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os --back-deploy-swift-span
 
 AppIntentsSSUTraining (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/Info.plist --temp-dir-path /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/IntermediateBuildFilesPath/NovaMeet.build/Release-iphoneos/NovaMeet.build/ssu --bundle-id com.zola.novameet --product-path /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app --extracted-metadata-path /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/Metadata.appintents --deployment-postprocessing --metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/IntermediateBuildFilesPath/NovaMeet.build/Release-iphoneos/NovaMeet.build/NovaMeet.DependencyMetadataFileList --source-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/Info.plist --archive-ssu-assets
-2026-12-20 20:21:15.420 appintentsnltrainingprocessor[41906:111626] Parsing options for appintentsnltrainingprocessor
-2026-12-20 20:21:15.421 appintentsnltrainingprocessor[41906:111626] Starting AppIntents SSU YAML Generation
-2026-12-20 20:21:15.425 appintentsnltrainingprocessor[41906:111626] No AppShortcuts found - Skipping.
+2026-12-20 20:48:45.409 appintentsnltrainingprocessor[46555:123650] Parsing options for appintentsnltrainingprocessor
+2026-12-20 20:48:45.410 appintentsnltrainingprocessor[46555:123650] Starting AppIntents SSU YAML Generation
+2026-12-20 20:48:45.416 appintentsnltrainingprocessor[46555:123650] No AppShortcuts found - Skipping.
 
 Strip /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/ArchiveIntermediates/NovaMeet/InstallationBuildProductsLocation/Applications/NovaMeet.app/NovaMeet (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
@@ -191,13 +191,13 @@ Touch /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxic
 
 ## EXPORT IPA
 [relais] mappage de signature ramene a com.zola.novameet dans /Users/runner/work/_temp/ExportOptions.plist
-2026-12-20 20:21:22.221 xcodebuild[41957:111799] [MT] IDEDistribution: -[IDEDistributionLogging _createLoggingBundleAtPath:]: Created bundle at path "/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/NovaMeet_2026-12-20_20-21-22.217.xcdistributionlogs".
+2026-12-20 20:49:00.595 xcodebuild[46965:124623] [MT] IDEDistribution: -[IDEDistributionLogging _createLoggingBundleAtPath:]: Created bundle at path "/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/NovaMeet_2026-12-20_20-49-00.591.xcdistributionlogs".
 Exported NovaMeet to: /Users/runner/work/_temp/export
 ** EXPORT SUCCEEDED **
 
 == PREUVE IPA ==
-fichier      : NovaMeet.ipa — 26233443 octets
-sha256       : 8780b78a71689c9155dca1f9cd6d74fefa7805c0fdebbf758c8709097f8e34ac
+fichier      : NovaMeet.ipa — 26233447 octets
+sha256       : 14a5c1dc70ed1431eb8d2628fa7874617bbd7616529c84e89b052fe5699bc3f3
 identifiant  : com.zola.novameet — version 1.0.7 (41)
 -- signature (codesign) --
 Identifier=com.zola.novameet
@@ -224,8 +224,7 @@ TeamIdentifier=RDJBD672X4
 }
 -- configuration serveur embarquée dans le binaire --
 url supabase : https://konpsvqdyqrbmcfefabu.supabase.co
-cle publique : presente (46 caracteres)sb_publishable_vWQwn8GVzORZYn2N8bZMVg_wRjupoUd
-[preuve] remarque : la valeur de secours 'not-configured' est presente (code de Supa.swift)
+cle publique : presente (46 caracteres, prefixe sb_publishable_vWQwn8GVzORZYn2N8bZMVg_wRjupoUd)
 -- profil de provisionnement embarqué --
 nom          : NovaMeet CI IOS_APP_STORE 4ecc7c
 uuid         : b2be6477-4ac1-4f74-b90b-62424876b409
@@ -235,7 +234,20 @@ aps          : production
 == /PREUVE IPA ==
 
 ## ENVOI TESTFLIGHT
-journal d'envoi absent
+Version envoyée : 1.0.7 (41)
+Running altool at path '/Applications/Xcode_26.6.app/Contents/SharedFrameworks/ContentDelivery.framework/Resources/altool'...
+
+2026-12-20 20:50:57.672  INFO: [ContentDelivery.Uploader.B7B02C3C0] 
+==========================================
+UPLOAD SUCCEEDED with no errors, 1 warning
+Delivery UUID: dbf80912-3ba8-4f3d-b3bd-b439db885161
+Transferred 26233447 bytes in 0.730 seconds (35.9MB/s, 287.391Mbps)
+==========================================
+2026-12-20 20:50:57.677  WARN: [altool.B7B02C3C0] SDK version issue. This app was built with the iOS 26.5 SDK. Starting April 2027, iOS and iPadOS apps must be built with the iOS 27 SDK or later, included in Xcode 27 or later, in order to be uploaded to App Store Connect or submitted for distribution. (90725)
+   server_warning : 
+      code : 90725
+      description : SDK version issue. This app was built with the iOS 26.5 SDK. Starting April 2027, iOS and iPadOS apps must be built with the iOS 27 SDK or later, included in Xcode 27 or later, in order to be uploaded to App Store Connect or submitted for distribution.
+No errors, 1 warnings, uploading archive at '/Users/runner/work/_temp/export/NovaMeet.ipa'.
 
 ## PREFLIGHT
   PASS  configuration publique presente et coherente
@@ -265,5 +277,5 @@ journal d'envoi absent
 Résultat : 36 PASS, 0 ECHEC
 
 ## RESUME DES TESTS
-Test run with 23 tests in 2 suites passed after 3.266 seconds.
+Test run with 23 tests in 2 suites passed after 3.014 seconds.
 lignes en échec: 3
