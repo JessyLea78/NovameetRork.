@@ -70,6 +70,80 @@ def api(s: requests.Session, method: str, path: str, **kw):
     return r.json() if r.content else {}
 
 
+COFFRE = OUT / "signing-vault.enc"
+
+
+def _phrase_coffre() -> str:
+    """Clé du coffre : dérivée de la clé API App Store Connect (secret du dépôt).
+
+    Sans le secret, le fichier chiffré est inutilisable ; il peut donc être conservé
+    dans le dépôt pour éviter de recréer un certificat à chaque compilation.
+    """
+    import hashlib
+    kid = os.environ.get("ASC_KEY_ID", "").strip()
+    p8 = Path(os.environ.get("ASC_KEY_PATH", str(Path.home() / f"private_keys/AuthKey_{kid}.p8")))
+    if not p8.exists():
+        return ""
+    return hashlib.sha256(b"novameet-ci-vault-v1" + p8.read_bytes()).hexdigest()
+
+
+def _cle_temporaire(phrase: str) -> Path:
+    cle = Path("/tmp/signing/vault.key")
+    cle.parent.mkdir(parents=True, exist_ok=True)
+    cle.write_text(phrase)
+    cle.chmod(0o600)
+    return cle
+
+
+def coffre_lire(phrase: str) -> dict:
+    if not phrase or not COFFRE.exists():
+        return {}
+    cle = _cle_temporaire(phrase)
+    r = subprocess.run(["openssl", "enc", "-d", "-aes-256-cbc", "-md", "sha256",
+                        "-pass", f"file:{cle}", "-in", str(COFFRE)],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        log("0bis) coffre présent mais indéchiffrable : ignoré")
+        return {}
+    try:
+        return json.loads(r.stdout)
+    except json.JSONDecodeError:
+        log("0bis) coffre illisible : ignoré")
+        return {}
+
+
+def coffre_ecrire(phrase: str, contenu: dict) -> None:
+    if not phrase:
+        log("0bis) pas de clé API : coffre non écrit")
+        return
+    COFFRE.parent.mkdir(parents=True, exist_ok=True)
+    cle = _cle_temporaire(phrase)
+    r = subprocess.run(["openssl", "enc", "-aes-256-cbc", "-salt", "-md", "sha256",
+                        "-pass", f"file:{cle}", "-in", "-", "-out", str(COFFRE)],
+                       input=json.dumps(contenu, separators=(",", ":")),
+                       capture_output=True, text=True)
+    log("0bis) coffre de signature enregistré" if r.returncode == 0
+        else f"0bis) écriture du coffre impossible : {r.stderr.strip()[:160]}")
+
+
+def _certificat_reutilisable(s, cid: str) -> bool:
+    try:
+        c = api(s, "GET", f"/certificates/{cid}")["data"]
+    except RuntimeError:
+        return False
+    attrs = c.get("attributes", {})
+    expiration = attrs.get("expirationDate", "")
+    statut = attrs.get("status") or "ACTIVE"
+    if statut != "ACTIVE":
+        log(f"0bis) certificat {cid} statut {statut} : non réutilisable")
+        return False
+    if expiration[:10] <= (__import__("datetime").datetime.utcnow()
+                           + __import__("datetime").timedelta(days=7)).isoformat()[:10]:
+        log(f"0bis) certificat {cid} expire le {expiration[:10]} : non réutilisable")
+        return False
+    return True
+
+
 def main() -> int:
     if os.environ.get("BUNDLE_ID") and os.environ["BUNDLE_ID"] != BUNDLE:
         log(f"0) BUNDLE_ID de l'environnement ({os.environ['BUNDLE_ID']}) ignore : le projet compile {BUNDLE}")
@@ -79,116 +153,118 @@ def main() -> int:
     work.mkdir(exist_ok=True)
     s = session()
 
-    # --- 1. clé + CSR -------------------------------------------------------
-    key_pem, csr_pem = work / "ci.key", work / "ci.csr"
-    sh(["openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes",
-        "-keyout", str(key_pem), "-out", str(csr_pem),
-        "-subj", "/CN=NovaMeet CI/O=NovaMeet/C=FR"])
-    csr_der = subprocess.run(["openssl", "req", "-in", str(csr_pem), "-outform", "DER"],
-                             capture_output=True, check=True).stdout
-    csr_der_b64 = base64.b64encode(csr_der).decode()
-    log("1) clé et CSR générées")
+    # --- 0bis. coffre : réutiliser l'identité déjà créée par la CI -----------
+    phrase = _phrase_coffre()
+    coffre = coffre_lire(phrase)
+    cert = None
+    p12 = work / "ci.p12"
+    profil_coffre: dict = {}
+    if coffre.get("bundle") == BUNDLE:
+        cid = (coffre.get("certificate") or {}).get("id", "")
+        if cid and _certificat_reutilisable(s, cid):
+            p12.write_bytes(base64.b64decode(coffre["p12"]["data"]))
+            cert = {"id": cid, "attributes": {"name": (coffre.get("certificate") or {}).get("name", "")}}
+            profil_coffre = coffre.get("profile") or {}
+            log(f"0bis) coffre : certificat {cid} réutilisé (aucune création, aucune révocation)")
+        elif cid:
+            log("0bis) certificat du coffre inutilisable : nouvelle identité nécessaire")
+    elif coffre:
+        log(f"0bis) coffre ignoré (bundle {coffre.get('bundle')} != {BUNDLE})")
 
-    # --- 2. certificat de distribution -------------------------------------
-    def inventorier() -> list[tuple[str, str, str, str]]:
-        """[(expiration, type, id, nom)] pour tous les certificats de distribution."""
-        out = []
+    if cert is None:
+        # --- 1. clé + CSR ---------------------------------------------------
+        key_pem, csr_pem = work / "ci.key", work / "ci.csr"
+        sh(["openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes",
+            "-keyout", str(key_pem), "-out", str(csr_pem),
+            "-subj", "/CN=NovaMeet CI/O=NovaMeet/C=FR"])
+        csr_der = subprocess.run(["openssl", "req", "-in", str(csr_pem), "-outform", "DER"],
+                                 capture_output=True, check=True).stdout
+        csr_der_b64 = base64.b64encode(csr_der).decode()
+        log("1) clé et CSR générées")
+
+        # --- 2. certificat de distribution ---------------------------------
+        def creer() -> tuple[dict | None, str]:
+            derniere = ""
+            for ctype in ("DISTRIBUTION", "IOS_DISTRIBUTION"):
+                try:
+                    data = api(s, "POST", "/certificates", json={"data": {
+                        "type": "certificates",
+                        "attributes": {"csrContent": csr_der_b64, "certificateType": ctype}}})["data"]
+                    log(f"2) certificat créé ({ctype}) id={data['id']}")
+                    return data, ""
+                except RuntimeError as exc:
+                    derniere = str(exc)
+                    log(f"2) création refusée en {ctype} : {derniere.splitlines()[-2][:120]}")
+            return None, derniere
+
+        inventaire: dict[str, dict] = {}
         for ctype in ("IOS_DISTRIBUTION", "DISTRIBUTION"):
             try:
                 for c in api(s, "GET", "/certificates",
                              params={"filter[certificateType]": ctype, "limit": 50})["data"]:
-                    out.append((c["attributes"].get("expirationDate", ""), ctype, c["id"],
-                                c["attributes"].get("name", "")))
+                    inventaire[c["id"]] = c["attributes"]
             except RuntimeError as exc:
-                log(f"2) inventaire {ctype} impossible : {str(exc)[:160]}")
-        return sorted(out)
+                log(f"2) inventaire {ctype} impossible : {str(exc)[:200]}")
+        log(f"2) certificats de distribution existants : {len(inventaire)}")
+        for cid, attrs in sorted(inventaire.items(), key=lambda kv: kv[1].get("expirationDate", "")):
+            log(f"   - {cid} type={attrs.get('certificateType')} statut={attrs.get('status')} "
+                f"expire={attrs.get('expirationDate')} — {attrs.get('name')}")
 
-    def creer() -> tuple[dict | None, str]:
-        derniere = ""
-        for ctype in ("DISTRIBUTION", "IOS_DISTRIBUTION"):
-            try:
-                data = api(s, "POST", "/certificates", json={"data": {
-                    "type": "certificates",
-                    "attributes": {"csrContent": csr_der_b64, "certificateType": ctype}}})["data"]
-                log(f"2) certificat créé ({ctype}) id={data['id']}")
-                return data, ""
-            except RuntimeError as exc:
-                derniere = str(exc)
-                log(f"2) création refusée en {ctype} : {derniere.splitlines()[-2][:120]}")
-        return None, derniere
-
-    # inventaire detaille : identifiant, type, expiration, statut, nom
-    inventaire: dict[str, dict] = {}
-    for ctype in ("IOS_DISTRIBUTION", "DISTRIBUTION"):
-        try:
-            for c in api(s, "GET", "/certificates",
-                         params={"filter[certificateType]": ctype, "limit": 50})["data"]:
-                inventaire[c["id"]] = c["attributes"]
-        except RuntimeError as exc:
-            log(f"2) inventaire {ctype} impossible : {str(exc)[:200]}")
-    existants = sorted((a.get("expirationDate", ""), i, a.get("certificateType", ""),
-                        a.get("name", "")) for i, a in inventaire.items())
-    log(f"2) certificats de distribution existants : {len(existants)}")
-    for exp, cid, ctype, nom in existants:
-        attrs = inventaire.get(cid, {})
-        log(f"   - {cid} type={ctype} statut={attrs.get('status')} expire={exp} — {nom}")
-
-    cert, last = creer()
-    if cert is None and os.environ.get("REQUIRE_CERT_SLOT") == "1":
-        # Sécurité : on ne révoque QUE le certificat créé par cette CI elle-même
-        # (identifiant conservé dans ci-reports/ci-cert-id.txt). Aucun certificat
-        # préexistant du compte n'est touché.
-        propre = OUT / "ci-cert-id.txt"
-        ids = [l.strip() for l in propre.read_text().splitlines() if l.strip()] if propre.exists() else []
-        ids = [i for i in ids if i in inventaire]   # jamais les certificats du compte
-        log(f"2) certificats revocables (crees par la CI uniquement) : {ids}")
-        for cid in ids:
-            libre = False
-            for essai in range(1, 4):
-                try:
-                    api(s, "DELETE", f"/certificates/{cid}")
-                    log(f"2) certificat {cid} révoqué (essai {essai})")
-                    libre = True
-                    break
-                except RuntimeError as exc:
-                    log(f"2) révocation {cid} refusée (essai {essai}/3) : {str(exc)[:600]}")
-                    time.sleep(20)
-            if libre:
-                cert, last = creer()
-                if cert:
-                    break
+        cert, last = creer()
         if cert is None:
-            log("2) aucun certificat de la CI n'a pu être libéré")
-    if cert is None:
-        log("2) IMPOSSIBLE d'obtenir un certificat de distribution")
-        log(f"   détail : {last[:400]}")
-        return 2
+            # Sécurité : on ne révoque QUE le certificat créé par cette CI elle-même
+            # (identifiant conservé dans ci-reports/ci-cert-id.txt). Aucun certificat
+            # préexistant du compte n'est touché.
+            propre = OUT / "ci-cert-id.txt"
+            ids = [l.strip() for l in propre.read_text().splitlines() if l.strip()] if propre.exists() else []
+            ids = [i for i in ids if i in inventaire]
+            log(f"2) certificats revocables (crees par la CI uniquement) : {ids}")
+            for cid in ids:
+                libre = False
+                for essai in range(1, 4):
+                    try:
+                        api(s, "DELETE", f"/certificates/{cid}")
+                        log(f"2) certificat {cid} révoqué (essai {essai})")
+                        libre = True
+                        break
+                    except RuntimeError as exc:
+                        log(f"2) révocation {cid} refusée (essai {essai}/3) : {str(exc)[:600]}")
+                        time.sleep(20)
+                if libre:
+                    cert, last = creer()
+                    if cert:
+                        break
+            if cert is None:
+                log("2) aucun certificat de la CI n'a pu être libéré")
+        if cert is None:
+            log("2) IMPOSSIBLE d'obtenir un certificat de distribution")
+            log(f"   détail : {last[:400]}")
+            return 2
 
-    # --- 2ter. reutilisation d'une identite deja creee par la CI -------------
-    # Le .p12 est conserve chiffre dans le depot ; la phrase de passe derive de la cle
-    # API App Store Connect, qui n'existe que dans les secrets : le blob est inutilisable
-    # sans elle. Cela evite de recreer un certificat a chaque run (plafond Apple).
-    COFFRE = OUT / "ci-signing.enc"
-    P8 = Path(os.environ.get("ASC_KEY_PATH", ""))
-    phrase = ""
-    if P8.exists():
-        import hashlib
-        phrase = hashlib.sha256(P8.read_bytes() + b"novameet-ci-signing-v1").hexdigest()[:48]
+        # --- 2bis. conteneur PKCS#12 ---------------------------------------
+        # macOS refuse parfois le format moderne : on tente le format hérité d'abord,
+        # qui est celui qui a fonctionné, puis l'autre.
+        cert_der = base64.b64decode(cert["attributes"]["certificateContent"])
+        cert_pem = work / "ci.crt"
+        cert_pem.write_bytes(subprocess.run(["openssl", "x509", "-inform", "DER", "-outform", "PEM"],
+                                            input=cert_der, capture_output=True, check=True).stdout)
+        for format_ in (["-legacy"], []):
+            cmd = ["openssl", "pkcs12", "-export", *format_, "-inkey", str(key_pem),
+                   "-in", str(cert_pem), "-out", str(p12), "-passout", f"pass:{KEYCHAIN_PASS}",
+                   "-name", "NovaMeet CI"]
+            if sh(cmd, check=False).returncode == 0 and p12.exists():
+                break
+        log(f"2bis) conteneur PKCS#12 préparé ({p12.stat().st_size} octets)")
 
     # --- 3. trousseau -------------------------------------------------------
-    cert_der = base64.b64decode(cert["attributes"]["certificateContent"])
-    cert_pem = work / "ci.crt"
-    cert_pem.write_bytes(subprocess.run(["openssl", "x509", "-inform", "DER", "-outform", "PEM"],
-                                        input=cert_der, capture_output=True, check=True).stdout)
-    sh(["openssl", "pkcs12", "-export", "-inkey", str(key_pem), "-in", str(cert_pem),
-        "-out", str(work / "ci.p12"), "-passout", f"pass:{KEYCHAIN_PASS}", "-name", "NovaMeet CI"])
     sh(["security", "delete-keychain", str(KEYCHAIN)], check=False)
     sh(["security", "create-keychain", "-p", KEYCHAIN_PASS, str(KEYCHAIN)])
     sh(["security", "set-keychain-settings", "-lut", "21600", str(KEYCHAIN)])
     sh(["security", "unlock-keychain", "-p", KEYCHAIN_PASS, str(KEYCHAIN)])
-    def importer(p12: Path) -> bool:
+
+    def importer(conteneur: Path) -> bool:
         for essai in (1, 2, 3):
-            r = sh(["security", "import", str(p12), "-k", str(KEYCHAIN), "-P", KEYCHAIN_PASS,
+            r = sh(["security", "import", str(conteneur), "-k", str(KEYCHAIN), "-P", KEYCHAIN_PASS,
                     "-T", "/usr/bin/codesign", "-T", "/usr/bin/security"], check=False)
             if r.returncode == 0:
                 return True
@@ -196,14 +272,11 @@ def main() -> int:
             time.sleep(3)
         return False
 
-    p12 = work / "ci.p12"
     if not importer(p12):
-        log("3) nouvel essai avec un conteneur PKCS#12 au format hérité")
-        sh(["openssl", "pkcs12", "-export", "-legacy", "-inkey", str(key_pem), "-in", str(cert_pem),
-            "-out", str(p12), "-passout", f"pass:{KEYCHAIN_PASS}", "-name", "NovaMeet CI"], check=False)
-        if not importer(p12):
-            log("3) IMPOSSIBLE d'installer le certificat dans le trousseau")
-            return 3
+        log("3) import impossible : le coffre est écarté, nouvelle identité requise au prochain passage")
+        if COFFRE.exists():
+            COFFRE.unlink()
+        return 3
     sh(["security", "set-key-partition-list", "-S", "apple-tool:,apple:,codesign:",
         "-s", "-k", KEYCHAIN_PASS, str(KEYCHAIN)])
     sh(["security", "list-keychains", "-d", "user", "-s", str(KEYCHAIN),
@@ -314,7 +387,26 @@ def main() -> int:
                            "com.apple.developer.associated-domains",
                            "com.apple.developer.applesignin"]
     profile, contenu, dernier = None, b"", None
-    for tentative in range(1, 4):
+
+    # Réutilisation du profil du coffre : mêmes droits, même bundle, encore valide.
+    if profil_coffre.get("uuid"):
+        essai_profil = None
+        try:
+            essai_profil = api(s, "GET", f"/profiles/{profil_coffre.get('id')}")["data"]
+        except RuntimeError:
+            essai_profil = None
+        if essai_profil:
+            brut = base64.b64decode(essai_profil["attributes"]["profileContent"])
+            ents = _entitlements_profil(brut)
+            app_id = str(ents.get("application-identifier", ""))
+            if app_id.endswith("." + BUNDLE) and not [k for k in REQUIS_ENTITLEMENTS if k not in ents]:
+                profile, contenu = essai_profil, brut
+                log(f"5) profil du coffre réutilisé : {profile['attributes'].get('name')} "
+                    f"uuid={profile['attributes'].get('uuid')}")
+        if profile is None:
+            log("5) profil du coffre inutilisable : nouveau profil")
+
+    for tentative in range(1, 4) if profile is None else range(0):
         for ptype in ("IOS_APP_STORE", "IOS_APP_ADHOC"):
             try:
                 profile = api(s, "POST", "/profiles", json={"data": {
@@ -348,6 +440,25 @@ def main() -> int:
     if not profile and dernier:
         profile, contenu = dernier
         log("5bis) profil le plus recent conserve malgre des droits manquants")
+
+    # --- 5ter. coffre de signature ----------------------------------------
+    try:
+        coffre_ecrire(phrase, {
+            "version": 1,
+            "team": TEAM,
+            "bundle": BUNDLE,
+            "certificate": {"id": cert["id"], "name": cert.get("attributes", {}).get("name", "")},
+            "p12": {"data": base64.b64encode(p12.read_bytes()).decode()},
+            "profile": {
+                "id": profile["id"],
+                "uuid": profile["attributes"].get("uuid"),
+                "name": profile["attributes"].get("name"),
+                "expires": profile["attributes"].get("expirationDate", ""),
+                "content": profile["attributes"].get("profileContent", ""),
+            },
+        })
+    except Exception as exc:  # le coffre ne doit jamais faire échouer la signature
+        log(f"5ter) coffre non écrit : {str(exc)[:160]}")
 
     prof_dir = Path.home() / "Library/MobileDevice/Provisioning Profiles"
     prof_dir.mkdir(parents=True, exist_ok=True)
