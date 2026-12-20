@@ -18,6 +18,8 @@ struct StoryViewer: View {
     @State private var sentEmoji: String?
     @State private var dragY: CGFloat = 0
     @State private var confirmDelete = false
+    @State private var replyText = ""
+    @State private var sendingReply = false
 
     @State private var duration: Double = 5
     @State private var videoPlayer: AVPlayer?
@@ -65,7 +67,10 @@ struct StoryViewer: View {
                 bars
                 topRow
                 Spacer()
-                if !isMine { reactions }
+                if !isMine {
+                    replyBar
+                    reactions
+                }
             }
             .padding(.horizontal, 12)
 
@@ -98,6 +103,60 @@ struct StoryViewer: View {
         .onDisappear { MediaAudio.stopPlayer(videoPlayer); videoPlayer = nil; musicPlayer.stop() }
         .confirmationDialog("Supprimer cette story ?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Supprimer", role: .destructive) { deleteStory() }
+        }
+    }
+
+    /// Réponse texte à une story, alignée sur la règle de `StoryReplyDraft`
+    /// (1 à 500 caractères) qui reflète la contrainte de la table `story_replies`.
+    private var replyBar: some View {
+        HStack(spacing: 8) {
+            TextField("Répondre à cette story…", text: $replyText)
+                .textFieldStyle(.plain)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background(Color.white.opacity(0.16), in: Capsule())
+                .submitLabel(.send)
+                .onSubmit { sendReply() }
+                .disabled(sendingReply)
+            Button {
+                sendReply()
+            } label: {
+                if sendingReply {
+                    ProgressView().tint(.white).frame(width: 34, height: 34)
+                } else {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.system(size: 30))
+                        .foregroundStyle(replyDraft.canSend ? Nova.cyan : Color.white.opacity(0.35))
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(!replyDraft.canSend || sendingReply)
+            .accessibilityLabel("Envoyer la réponse")
+        }
+        .padding(.bottom, 2)
+    }
+
+    private var replyDraft: StoryReplyDraft { StoryReplyDraft(replyText) }
+
+    private func sendReply() {
+        guard let story, !isMine else { return }
+        let draft = replyDraft
+        if let message = draft.validationMessage {
+            toast.show(message, error: true)
+            return
+        }
+        sendingReply = true
+        Task {
+            do {
+                try await API.replyToStory(story.id, draft: draft)
+                replyText = ""
+                Haptics.success()
+                toast.show("Réponse envoyée.")
+            } catch {
+                toast.error(error)
+            }
+            sendingReply = false
         }
     }
 

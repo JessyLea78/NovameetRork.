@@ -21,6 +21,7 @@ struct AdminInvitationsView: View {
 
     var body: some View {
         List {
+            AdminInviteTargetSection()
             if let error {
                 Section { AdminErrorSection(error: error) { Task { await load() } } }
                     .adminRow()

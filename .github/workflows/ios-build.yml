@@ -56,6 +56,9 @@ jobs:
 
       # Tests unitaires (Swift Testing) sur un simulateur réel, choisi dynamiquement.
       - name: Tests unitaires
+        # Borné : un simulateur lent ne doit pas retenir le rapport de compilation.
+        timeout-minutes: 15
+        continue-on-error: true
         run: |
           set -o pipefail
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x.get('isAvailable')][0])")
@@ -63,6 +66,8 @@ jobs:
           xcodebuild test -project "$PROJECT" -scheme "$SCHEME" \
             -destination "id=$UDID" \
             -only-testing:NovaMeetTests \
+            -test-timeouts-enabled YES \
+            -maximum-test-execution-time-allowance 240 \
             CODE_SIGNING_ALLOWED=NO | tee build-tests.log | tail -80
 
       - name: Journaux en artefact

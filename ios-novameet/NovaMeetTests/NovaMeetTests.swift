@@ -98,4 +98,26 @@ struct NovaMeetTests {
         #expect(VideoThumbnailKey.needsRefresh(fileExists: true, fileSize: 1024, generatedAt: vieux, now: now))
     }
 
+    // MARK: - Lot 4 : recherche d'un profil à inviter
+
+    @Test func inviteSearchIgnoresSurroundingSpacesAndAtSign() {
+        let query = InviteSearchQuery("  @jessy  ")
+        #expect(query.normalized == "jessy")
+        #expect(query.canSearch)
+        #expect(query.validationMessage == nil)
+    }
+
+    @Test func inviteSearchNeedsTwoCharacters() {
+        #expect(InviteSearchQuery("").canSearch == false)
+        #expect(InviteSearchQuery(" @ ").canSearch == false)
+        #expect(InviteSearchQuery("a").canSearch == false)
+        #expect(InviteSearchQuery("Jo").canSearch == true)
+        #expect(InviteSearchQuery("").validationMessage != nil)
+    }
+
+    @Test func inviteSearchLabelNeverShowsAnEmptyName() {
+        #expect(InviteSearchQuery.label(for: nil, username: "nova") == "@nova")
+        #expect(InviteSearchQuery.label(for: "   ", username: "nova") == "@nova")
+        #expect(InviteSearchQuery.label(for: "Nova Meet", username: "nova") == "Nova Meet · @nova")
+    }
 }
