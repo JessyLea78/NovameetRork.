@@ -1,21 +1,51 @@
-# Rapport CI — 2026-12-20T01:06:07Z
-commit: d0ad1b60815bf8d6f8ceb0e85d466a7b57116d3c
+# Rapport CI — 2026-12-20T01:07:43Z
+commit: 6d89032cef91b6f7e0f42fd2f53d1cf148898dc0
 declencheur: push
 statut_compilation: inconnu
-lignes_journal_compilation:     5646
+lignes_journal_compilation:     6209
 
 ## ERREURS ET AVERTISSEMENTS
-5375:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/HighlightsCollabView.swift:118:38: error: result builder 'ChartContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
-5378:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/HighlightsCollabView.swift:118:38: error: result builder 'MapContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
-5381:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/HighlightsCollabView.swift:118:38: error: result builder 'ChartContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
-5384:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/HighlightsCollabView.swift:118:38: error: result builder 'MapContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
+5262:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Admin/AdminSystemViews.swift:271:42: error: result builder 'ChartContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
+5265:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Admin/AdminSystemViews.swift:271:42: error: result builder 'MapContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
+5268:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Admin/AdminSystemViews.swift:271:42: error: result builder 'ChartContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
+5271:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Admin/AdminSystemViews.swift:271:42: error: result builder 'MapContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
+5770:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:205:55: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
+5780:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:206:57: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
+5790:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:207:63: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
+5800:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:208:59: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
+5810:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:209:56: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
+5820:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:210:63: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
+5830:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:211:42: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
+5840:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:212:61: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
+5850:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:213:41: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
+5860:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:214:41: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
+5870:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:215:40: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
+5880:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:216:43: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
+5890:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:217:45: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
+5900:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:218:56: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
 
 ## DERNIERES LIGNES DE LA COMPILATION
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Core/Roles.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Core/SoundCenter.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/CheckersGame.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Messages/ChatView.swift (in target 'NovaMeet' from project 'NovaMeet')
+    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
+    
+
+SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Videos/VideosView.swift (in target 'NovaMeet' from project 'NovaMeet')
+    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
+    
+
+SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Core/API.swift (in target 'NovaMeet' from project 'NovaMeet')
+    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
+    
+
+SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Shared/PostCard.swift (in target 'NovaMeet' from project 'NovaMeet')
+    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
+    
+
+SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Calls/CameraCapturer.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
@@ -23,27 +53,11 @@ SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-nov
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/LanguagePickerView.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Founders/FounderWelcome.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Calls/CallView.swift (in target 'NovaMeet' from project 'NovaMeet')
-    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
-    
-
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Founders/FounderSpaceView.swift (in target 'NovaMeet' from project 'NovaMeet')
-    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
-    
-
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Messages/ConversationsView.swift (in target 'NovaMeet' from project 'NovaMeet')
-    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
-    
-
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Shared/CommentsSheet.swift (in target 'NovaMeet' from project 'NovaMeet')
-    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
-    
-
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Core/Supa.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/LegalView.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
