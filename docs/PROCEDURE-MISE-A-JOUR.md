@@ -1,3 +1,9 @@
+
+> **Cible unique : NovaMeet Rork** — application App Store Connect `6832345986`,
+> bundle `app.rork.vfshalqd7dzrrfyc7qzi1`. C'est la seule application conservée.
+> Toute compilation et toute livraison visent ce bundle (contrôlé par le préflight,
+> 37 contrôles). La fiche `com.zola.novameet` (`6798668163`) est une fiche parasite
+> dont le retrait est préparé par `ci/retirer-application.py` (simulation par défaut).
 # Procédure de mise à jour NovaMeet — référence : Build 40 (1.0.7)
 
 Cette procédure est la **chaîne officielle** de NovaMeet. Elle ne doit plus être
@@ -67,9 +73,9 @@ Aucune soumission Apple, aucun envoi TestFlight : l'entrée `submit_testflight` 
 - La ligne 209 est neutralisée par `ci/xcodebuild-shim.sh`, un relais transparent
   placé en tête du `PATH` par le script de signature : il réécrit le mappage juste
   avant l'export et le journalise (« [relais] mappage de signature ramene a
-  com.zola.novameet »).
+  app.rork.vfshalqd7dzrrfyc7qzi1 »).
 - Correction propre, quand la portée `workflow` sera accordée au jeton :
-  remplacer `app.rork.vfshalqd7dzrrfyc7qzi1` par `com.zola.novameet` aux deux
+  remplacer `app.rork.vfshalqd7dzrrfyc7qzi1` par `app.rork.vfshalqd7dzrrfyc7qzi1` aux deux
   endroits. Le relais peut rester (il devient sans effet) ou être retiré.
 
 ## Garanties de sécurité
