@@ -58,7 +58,7 @@ final class SoundCenter {
     }
 
     /// Plays a short sound once (throttled so a burst of events never stacks sounds).
-    func play(_ sound: Sound) {
+    @MainActor func play(_ sound: Sound) {
         guard allowed(sound), UIApplicationStateProbe.isActive else { return }
         if let last = lastPlayed[sound], Date().timeIntervalSince(last) < 1.2 { return }
         lastPlayed[sound] = Date()

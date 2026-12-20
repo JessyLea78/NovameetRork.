@@ -266,9 +266,9 @@ struct AdminCalendarView: View {
         AdminLoadedList(title: "Calendrier de publication", emptyIcon: "calendar",
                         emptyTitle: "Rien de programmé", emptyMessage: "Les publications programmées apparaîtront ici.",
                         load: { try await AdminAPI.scheduledPosts(profile: nil) }) { items, _ in
-            ForEach(groups(items), id: \.0) { day, posts in
-                Section(day) {
-                    ForEach(posts) { p in
+            ForEach(groups(items)) { group in
+                Section(group.id) {
+                    ForEach(group.posts) { p in
                         HStack(alignment: .top, spacing: 10) {
                             Image(systemName: p.kind == "photo" ? "photo" : (p.kind == "video" ? "play.rectangle" : "text.alignleft"))
                                 .foregroundStyle(Nova.cyan).frame(width: 20)
@@ -285,12 +285,20 @@ struct AdminCalendarView: View {
         }
     }
 
-    private func groups(_ items: [ScheduledPostRow]) -> [(String, [ScheduledPostRow])] {
+    /// Un jour et ses publications. Type explicite plutôt qu'un tuple : `ForEach` exige
+    /// un élément Identifiable, et un couple `(String, [Row])` ne permet pas au compilateur
+    /// de choisir l'identifiant (erreur de « result builder » à l'usage).
+    private struct DayGroup: Identifiable {
+        let id: String
+        var posts: [ScheduledPostRow]
+    }
+
+    private func groups(_ items: [ScheduledPostRow]) -> [DayGroup] {
         let sorted = items.sorted { ($0.publish_at ?? .distantFuture) < ($1.publish_at ?? .distantFuture) }
-        var out: [(String, [ScheduledPostRow])] = []
+        var out: [DayGroup] = []
         for p in sorted {
             let key = AdminDates.day(p.publish_at)
-            if out.last?.0 == key { out[out.count - 1].1.append(p) } else { out.append((key, [p])) }
+            if out.last?.id == key { out[out.count - 1].posts.append(p) } else { out.append(DayGroup(id: key, posts: [p])) }
         }
         return out
     }
