@@ -127,6 +127,19 @@ jobs:
           ls -1 ~/Library/MobileDevice/Provisioning\ Profiles 2>/dev/null || echo aucun
         continue-on-error: true
 
+      - name: Préparer la signature (certificat + profil de distribution)
+        if: env.HAS_SIGNING == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_PATH: $HOME/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          pip install --quiet "pyjwt[crypto]" requests
+          python3 ci/setup-signing.py 2>&1 | tee signing.log
+          if [ -f ci-reports/signing.env ]; then cat ci-reports/signing.env >> "$GITHUB_ENV"; fi
+        continue-on-error: true
+
       - name: Archiver (Release, signé)
         if: env.HAS_SIGNING == 'true'
         env:
@@ -144,8 +157,10 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_SPECIFIER" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $HOME/ci-signing.keychain-db" \
             archive | tee build-archive.log | tail -120
 
       - name: Exporter l'IPA
@@ -249,6 +264,10 @@ jobs:
             echo
             echo "## TESTS"
             grep -nE "Test Suite|error:|TEST (SUCCEEDED|FAILED)|passed|failed" build-tests.log 2>/dev/null | tail -40 || echo "journal des tests absent"
+            echo
+            echo "## PREPARATION SIGNATURE"
+            tail -40 signing.log 2>/dev/null || echo "journal de preparation absent"
+            cat ci-reports/signing.env 2>/dev/null || echo "signing.env absent"
             echo
             echo "## ARCHIVE ET SIGNATURE"
             if [ -f build-archive.log ]; then

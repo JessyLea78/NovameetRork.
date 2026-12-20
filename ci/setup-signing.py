@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Prépare une signature de DISTRIBUTION réutilisable sur un runner macOS, sans certificat préexistant.
+
+Étapes :
+  1. génère une clé privée + une CSR sur la machine ;
+  2. demande à Apple un certificat de distribution (API App Store Connect) ;
+  3. importe certificat + clé dans un trousseau temporaire ;
+  4. crée un profil de provisionnement « App Store » pour le bundle ;
+  5. installe le profil et écrit `ci-reports/signing.env` (PROFILE_SPECIFIER, TEAM).
+
+Aucune soumission App Store. Aucune modification du compte en dehors du certificat et du profil
+nécessaires à la signature.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import os
+import subprocess
+import sys
+import time
+import uuid
+from pathlib import Path
+
+import jwt
+import requests
+
+API = "https://api.appstoreconnect.apple.com/v1"
+BUNDLE = os.environ.get("BUNDLE_ID", "app.rork.vfshalqd7dzrrfyc7qzi1")
+TEAM = os.environ.get("APPLE_TEAM_ID", "")
+OUT = Path("ci-reports")
+KEYCHAIN = Path.home() / "ci-signing.keychain-db"
+KEYCHAIN_PASS = "ci-signing"
+
+
+def log(msg: str) -> None:
+    print(msg, flush=True)
+
+
+def sh(cmd: list[str], check: bool = True, capture: bool = True) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, check=check, capture_output=capture, text=True)
+
+
+def session() -> requests.Session:
+    kid = os.environ["ASC_KEY_ID"].strip()
+    iss = os.environ["ASC_ISSUER_ID"].strip()
+    p8 = Path(os.environ.get("ASC_KEY_PATH", str(Path.home() / f"private_keys/AuthKey_{kid}.p8")))
+    token = jwt.encode(
+        {"iss": iss, "aud": "appstoreconnect-v1", "exp": int(time.time()) + 600},
+        p8.read_text(encoding="utf-8"), algorithm="ES256", headers={"kid": kid},
+    )
+    s = requests.Session()
+    s.headers["Authorization"] = f"Bearer {token}"
+    return s
+
+
+def api(s: requests.Session, method: str, path: str, **kw):
+    r = s.request(method, f"{API}{path}", timeout=60, **kw)
+    if r.status_code >= 400:
+        raise RuntimeError(f"{method} {path} -> {r.status_code} : {r.text[:500]}")
+    return r.json() if r.content else {}
+
+
+def main() -> int:
+    OUT.mkdir(exist_ok=True)
+    work = Path("/tmp/signing")
+    work.mkdir(exist_ok=True)
+    s = session()
+
+    # --- 1. clé + CSR -------------------------------------------------------
+    key_pem, csr_pem = work / "ci.key", work / "ci.csr"
+    sh(["openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes",
+        "-keyout", str(key_pem), "-out", str(csr_pem),
+        "-subj", "/CN=NovaMeet CI/O=NovaMeet/C=FR"])
+    csr_der_b64 = base64.b64encode(sh(["openssl", "req", "-in", str(csr_pem), "-outform", "DER"]).stdout.encode()).decode()
+    log("1) clé et CSR générées")
+
+    # --- 2. certificat de distribution -------------------------------------
+    cert = None
+    last = ""
+    for ctype in ("DISTRIBUTION", "IOS_DISTRIBUTION"):
+        try:
+            cert = api(s, "POST", "/certificates", json={"data": {
+                "type": "certificates",
+                "attributes": {"csrContent": csr_der_b64, "certificateType": ctype}}})["data"]
+            log(f"2) certificat de distribution créé ({ctype}) id={cert['id']}")
+            break
+        except RuntimeError as exc:
+            last = str(exc)
+            log(f"2) échec en {ctype} : {last[:200]}")
+    if not cert:
+        log("2) IMPOSSIBLE de créer un certificat de distribution")
+        log(f"   détail : {last}")
+        return 2
+
+    # --- 3. trousseau -------------------------------------------------------
+    cert_der = base64.b64decode(cert["attributes"]["certificateContent"])
+    cert_pem = work / "ci.crt"
+    cert_pem.write_bytes(subprocess.run(["openssl", "x509", "-inform", "DER", "-outform", "PEM"],
+                                        input=cert_der, capture_output=True, check=True).stdout)
+    sh(["openssl", "pkcs12", "-export", "-inkey", str(key_pem), "-in", str(cert_pem),
+        "-out", str(work / "ci.p12"), "-passout", f"pass:{KEYCHAIN_PASS}", "-name", "NovaMeet CI"])
+    sh(["security", "delete-keychain", str(KEYCHAIN)], check=False)
+    sh(["security", "create-keychain", "-p", KEYCHAIN_PASS, str(KEYCHAIN)])
+    sh(["security", "set-keychain-settings", "-lut", "21600", str(KEYCHAIN)])
+    sh(["security", "unlock-keychain", "-p", KEYCHAIN_PASS, str(KEYCHAIN)])
+    sh(["security", "import", str(work / "ci.p12"), "-k", str(KEYCHAIN),
+        "-P", KEYCHAIN_PASS, "-T", "/usr/bin/codesign", "-T", "/usr/bin/security"])
+    sh(["security", "set-key-partition-list", "-S", "apple-tool:,apple:,codesign:",
+        "-s", "-k", KEYCHAIN_PASS, str(KEYCHAIN)])
+    sh(["security", "list-keychains", "-d", "user", "-s", str(KEYCHAIN),
+        str(Path.home() / "Library/Keychains/login.keychain-db")])
+    ident = sh(["security", "find-identity", "-v", "-p", "codesigning"], check=False).stdout
+    log("3) identités visibles : " + " | ".join(l.strip() for l in ident.splitlines() if l.strip()))
+
+    # --- 4. bundle id + capacités ------------------------------------------
+    bundles = api(s, "GET", "/bundleIds", params={"filter[identifier]": BUNDLE})["data"]
+    if not bundles:
+        log(f"4) bundle {BUNDLE} introuvable pour cette clé")
+        return 3
+    bid = bundles[0]
+    log(f"4) bundle {BUNDLE} id={bid['id']} nom={bid['attributes'].get('name')}")
+    try:
+        caps = api(s, "GET", f"/bundleIds/{bid['id']}/bundleIdCapabilities")["data"]
+        log("   capacités activées : " + ", ".join(c["attributes"]["capabilityType"] for c in caps))
+    except RuntimeError as exc:
+        log(f"   capacités illisibles : {exc}")
+
+    # --- 5. profil App Store ------------------------------------------------
+    profile = None
+    for ptype in ("IOS_APP_STORE", "IOS_APP_ADHOC"):
+        try:
+            profile = api(s, "POST", "/profiles", json={"data": {
+                "type": "profiles",
+                "attributes": {"name": f"NovaMeet CI {ptype} {uuid.uuid4().hex[:6]}", "profileType": ptype},
+                "relationships": {
+                    "bundleId": {"data": {"type": "bundleIds", "id": bid["id"]}},
+                    "certificates": {"data": [{"type": "certificates", "id": cert["id"]}]},
+                }}})["data"]
+            log(f"5) profil créé ({ptype}) id={profile['id']} uuid={profile['attributes'].get('uuid')}")
+            break
+        except RuntimeError as exc:
+            log(f"5) échec en {ptype} : {str(exc)[:300]}")
+    if not profile:
+        log("5) IMPOSSIBLE de créer un profil de provisionnement")
+        return 4
+
+    prof_dir = Path.home() / "Library/MobileDevice/Provisioning Profiles"
+    prof_dir.mkdir(parents=True, exist_ok=True)
+    prof_path = prof_dir / f"{profile['attributes']['uuid']}.mobileprovision"
+    prof_path.write_bytes(base64.b64decode(profile["attributes"]["profileContent"]))
+    log(f"6) profil installé : {prof_path}")
+
+    env = OUT / "signing.env"
+    env.write_text(
+        f"PROFILE_SPECIFIER={profile['attributes']['uuid']}\n"
+        f"PROFILE_NAME={profile['attributes']['name']}\n"
+        f"CERT_ID={cert['id']}\n"
+        f"TEAM={TEAM}\n"
+    )
+    log("7) ci-reports/signing.env écrit")
+    log(json.dumps({"certificate": cert["id"], "profile": profile["id"],
+                    "uuid": profile["attributes"]["uuid"]}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
