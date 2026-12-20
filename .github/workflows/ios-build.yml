@@ -115,6 +115,18 @@ jobs:
           echo "${{ secrets.ASC_API_KEY_P8 }}" > ~/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8
           chmod 600 ~/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8
 
+      - name: Diagnostic signature
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          echo "--- identités de signature disponibles ---"
+          security find-identity -v -p codesigning || true
+          echo "--- réglages de signature du projet ---"
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -showBuildSettings 2>/dev/null \
+            | grep -iE "CODE_SIGN|DEVELOPMENT_TEAM|PROVISIONING|PRODUCT_BUNDLE_ID" | sort -u || true
+          echo "--- profils installés ---"
+          ls -1 ~/Library/MobileDevice/Provisioning\ Profiles 2>/dev/null || echo aucun
+        continue-on-error: true
+
       - name: Archiver (Release, signé)
         if: env.HAS_SIGNING == 'true'
         env:
@@ -235,6 +247,18 @@ jobs:
             echo
             echo "## TESTS"
             grep -nE "Test Suite|error:|TEST (SUCCEEDED|FAILED)|passed|failed" build-tests.log 2>/dev/null | tail -40 || echo "journal des tests absent"
+            echo
+            echo "## ARCHIVE ET SIGNATURE"
+            if [ -f build-archive.log ]; then
+              grep -nE "error:|warning: .*(sign|provision)|ARCHIVE (SUCCEEDED|FAILED)|No signing|Provisioning|Communication with Apple|certificate" build-archive.log | tail -60 || echo "aucune erreur d'archive"
+              echo "--- 60 dernières lignes ---"
+              tail -60 build-archive.log
+            else
+              echo "journal d'archive absent"
+            fi
+            echo
+            echo "## ENVOI TESTFLIGHT"
+            tail -40 testflight.log 2>/dev/null || echo "journal d'envoi absent"
             echo
             echo "## PREFLIGHT"
             bash ci/preflight.sh 2>&1 | tail -25 || true
