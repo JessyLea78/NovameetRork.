@@ -36,7 +36,7 @@ for n in 46 47; do
 done
 
 echo "== Backend Supabase (identifiants publics du projet NovaMeet) =="
-check "configuration publique presente et coherente" python3 ci/setup-config.py --check
+check "configuration publique presente et coherente" python3 ci/setup-config.py
 check "projet attendu konpsvqdyqrbmcfefabu, jamais NovaPlaza" python3 ci/verify-backend.py
 CONFIG_URL=$(python3 -c "import json;print(json.load(open('ci/config.json')).get('url',''))" 2>/dev/null)
 echo "  projet visé : ${CONFIG_URL:-absent}"

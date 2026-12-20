@@ -107,7 +107,40 @@ enum Config {{
     CONFIG_SWIFT.write_text(contenu)
 
 
+def ecrire_config_json(url: str, cle: str, toolkit_url: str, toolkit_key: str) -> None:
+    """Met a jour ci/config.json sans toucher aux autres champs ni au reste du depot."""
+    actuel = json.loads(CONFIG_JSON.read_text()) if CONFIG_JSON.exists() else {}
+    actuel.update({"project_ref": url.removeprefix("https://").removesuffix(".supabase.co"),
+                   "url": url, "anon_key": cle,
+                   "toolkit_url": toolkit_url, "toolkit_secret_key": toolkit_key})
+    CONFIG_JSON.write_text(json.dumps(actuel, indent=2, ensure_ascii=False) + "\n")
+
+
+def mode_set(argv: list[str]) -> int:
+    def arg(nom: str) -> str:
+        return argv[argv.index(nom) + 1].strip() if nom in argv else ""
+
+    url = arg("--url").rstrip("/")
+    cle = arg("--key")
+    if not url or not cle:
+        journal("usage : setup-config.py --set --url https://<ref>.supabase.co --key sb_publishable_...")
+        return 2
+    erreurs = valider(url, cle)
+    if erreurs:
+        for e in erreurs:
+            journal(f"  REFUS  {e}")
+        return 1
+    journal(f"projet : {url}")
+    journal(f"cle    : {cle[:18]}… ({len(cle)} caracteres, role {role_de_la_cle(cle)})")
+    ecrire_config_json(url, cle, "https://toolkit.rork.com", "")
+    ecrire_config(url, cle, "https://toolkit.rork.com", "")
+    journal("  OK     ci/config.json et ios-novameet/NovaMeet/Config.swift ecrits")
+    return 0
+
+
 def main() -> int:
+    if "--set" in sys.argv:
+        return mode_set(sys.argv)
     url, cle, toolkit_url, toolkit_key = lire_valeurs()
     journal(f"projet vise : {url or '(vide)'}")
     journal(f"cle publique : {'presente (' + cle[:18] + '…)' if cle else 'ABSENTE'}")

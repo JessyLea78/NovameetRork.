@@ -3,3 +3,4 @@ node_modules
 .expo
 .rork
 ci-reports/signing.env
+ci/__pycache__/
