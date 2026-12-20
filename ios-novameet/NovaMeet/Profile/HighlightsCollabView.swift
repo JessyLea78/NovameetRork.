@@ -116,18 +116,25 @@ struct CollabInvitesSection: View {
             if !invites.isEmpty {
                 Section("Invitations de collaboration") {
                     ForEach(invites) { i in
-                        HStack {
-                            Text("Publication collaborative")
-                            Spacer()
-                            Button("Accepter") { answer(i, true) }.buttonStyle(.borderedProminent).tint(Nova.cyan)
-                            Button("Refuser") { answer(i, false) }.buttonStyle(.bordered)
-                        }
+                        row(i)
                     }
                 }
             }
         }
         .task { invites = (try? await API.collabInvites()) ?? [] }
     }
+    /// Ligne extraite : la même expression en ligne poussait l'inférence de type au-delà
+    /// de ce que le compilateur accepte (« result builder » signalé sur la ligne du ForEach).
+    @ViewBuilder
+    private func row(_ i: CollabInvite) -> some View {
+        HStack {
+            Text("Publication collaborative")
+            Spacer()
+            Button("Accepter") { answer(i, true) }.buttonStyle(.borderedProminent).tint(Nova.cyan)
+            Button("Refuser") { answer(i, false) }.buttonStyle(.bordered)
+        }
+    }
+
     private func answer(_ i: CollabInvite, _ accept: Bool) {
         Task { try? await API.answerCollab(post: i.postId, accept: accept); invites.removeAll { $0.postId == i.postId }; Haptics.soft() }
     }
