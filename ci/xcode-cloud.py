@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import subprocess
 import sys
 import time
 
@@ -183,7 +184,14 @@ def main() -> int:
     except Exception as exc:  # un diagnostic ne doit jamais interrompre le reste
         print(f"   état des livraisons indisponible : {exc}")
 
-    print("2) Produits Xcode Cloud")
+    # Préparation du retrait de la fiche parasite (simulation : rien n'est supprimé).
+    print("3) Préparation du retrait de la fiche parasite")
+    try:
+        subprocess.run([sys.executable, "ci/retirer-application.py"], check=False)
+    except Exception as exc:
+        print(f"   simulation indisponible : {str(exc)[:120]}")
+
+    print("4) Produits Xcode Cloud")
     products = get(session, "/ciProducts", {"limit": 50})["data"]
     if not products:
         print("   ✗ AUCUN produit Xcode Cloud.")
