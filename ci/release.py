@@ -268,6 +268,13 @@ def main() -> int:
             raise SystemExit("--version est requis (ou --keep)")
         nouveau_version, nouveau_build = args.version, args.build or str(int(build) + 1)
 
+    if not args.keep:
+        existe = git("rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCHE}", check=False).returncode == 0
+        if not existe:
+            git("checkout", "-q", "-b", BRANCHE)
+            log(f"branche de version créée : {BRANCHE}")
+        else:
+            git("checkout", "-q", BRANCHE)
     ecrire_version(nouveau_version, nouveau_build)
     preflight()
     sha = pousser(f"build {nouveau_build} : version {nouveau_version}")

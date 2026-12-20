@@ -142,3 +142,49 @@ struct NovaMeetTests {
         #expect(ServerFeature.replyUnavailableMessage != ServerFeature.inviteUnavailableMessage)
     }
 }
+
+// MARK: - Configuration serveur embarquée et démarrage réel
+
+/// Ces tests portent sur la configuration réellement compilée dans l'application :
+/// c'est elle qui décidait de l'écran « NovaMeet n'arrive pas à joindre son serveur ».
+@Suite(.serialized)
+struct ConfigurationServeurTests {
+
+    @Test func identifiantsPublicsEmbarques() {
+        #expect(!Config.EXPO_PUBLIC_SUPABASE_URL.isEmpty, "URL Supabase absente du binaire compilé")
+        #expect(!Config.EXPO_PUBLIC_SUPABASE_ANON_KEY.isEmpty, "clé publique absente du binaire compilé")
+        #expect(Config.EXPO_PUBLIC_SUPABASE_URL == "https://konpsvqdyqrbmcfefabu.supabase.co")
+        #expect(Config.EXPO_PUBLIC_SUPABASE_ANON_KEY.hasPrefix("sb_publishable_"))
+        // Aucune clé secrète ne doit jamais être embarquée.
+        #expect(!Config.EXPO_PUBLIC_SUPABASE_ANON_KEY.hasPrefix("sb_secret_"))
+        #expect(!Config.EXPO_PUBLIC_SUPABASE_ANON_KEY.hasPrefix("service_role"))
+    }
+
+    @Test func applicationConfiguree() {
+        // Exactement le test qui décide entre l'écran normal et le bandeau d'erreur.
+        #expect(Supa.isConfigured)
+    }
+
+    @Test func serveurRéellementJoignable() async throws {
+        var requete = URLRequest(url: URL(string: Config.EXPO_PUBLIC_SUPABASE_URL + "/auth/v1/health")!)
+        requete.timeoutInterval = 30
+        requete.setValue(Config.EXPO_PUBLIC_SUPABASE_ANON_KEY, forHTTPHeaderField: "apikey")
+        let (donnees, reponse) = try await URLSession.shared.data(for: requete)
+        let code = (reponse as? HTTPURLResponse)?.statusCode ?? 0
+        #expect(code == 200, "le serveur Supabase n'a pas répondu 200 (code \(code))")
+        #expect(String(decoding: donnees, as: UTF8.self).contains("GoTrue"))
+    }
+
+    @MainActor
+    @Test func demarrageAboutitSansBandeau() async {
+        let session = AppSession()
+        #expect(session.phase != .misconfigured, "l'app s'ouvrirait sur le bandeau de configuration")
+        // L'écran de démarrage ne doit jamais rester figé : on attend l'état réel.
+        var attente = 0
+        while session.phase == .loading && attente < 200 {
+            try? await Task.sleep(for: .milliseconds(100))
+            attente += 1
+        }
+        #expect(session.phase != .loading, "l'app resterait bloquée sur le logo")
+    }
+}

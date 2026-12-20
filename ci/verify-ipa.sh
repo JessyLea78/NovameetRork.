@@ -27,6 +27,19 @@ codesign -dv --verbose=2 "$app" 2>&1 | grep -E "^(Identifier|Format|Authority|Te
 echo "-- droits signes dans le binaire --"
 codesign -d --entitlements :- "$app" > "$travail/droits.plist" 2>/dev/null
 plutil -p "$travail/droits.plist" 2>/dev/null | head -20 || echo "droits illisibles"
+echo "-- configuration serveur embarquée dans le binaire --"
+binaire="$app/$(plutil -extract CFBundleExecutable raw -o - "$app/Info.plist" 2>/dev/null)"
+ref=$(strings "$binaire" 2>/dev/null | grep -m1 -o "https://[a-z0-9]*\.supabase\.co")
+cle=$(strings "$binaire" 2>/dev/null | grep -m1 -o "sb_publishable_[A-Za-z0-9_]*")
+echo "url supabase : ${ref:-ABSENTE}"
+echo "cle publique : ${cle:+presente (${#cle} caracteres)}${cle:-ABSENTE}"
+if [ -z "$ref" ] || [ -z "$cle" ]; then
+  echo "[preuve] ECHEC : la configuration serveur est absente du binaire compile"
+  exit 1
+fi
+if strings "$binaire" 2>/dev/null | grep -q "not-configured"; then
+  echo "[preuve] remarque : la valeur de secours 'not-configured' est presente (code de Supa.swift)"
+fi
 echo "-- profil de provisionnement embarqué --"
 if security cms -D -i "$app/embedded.mobileprovision" > "$travail/profil.plist" 2>/dev/null; then
   echo "nom          : $(plutil -extract Name raw -o - "$travail/profil.plist")"
