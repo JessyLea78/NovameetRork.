@@ -203,6 +203,32 @@ def main() -> int:
     prof_path.write_bytes(base64.b64decode(profile["attributes"]["profileContent"]))
     log(f"6) profil installé : {prof_path}")
 
+    # --- 6bis. signature manuelle ciblée sur la seule cible applicative --------
+    # Passer PROVISIONING_PROFILE_SPECIFIER en ligne de commande l'appliquerait aussi aux
+    # paquets Swift (swift-crypto…), qui ne supportent pas de profil. On l'écrit donc dans
+    # la configuration de la cible NovaMeet uniquement, dans la copie de travail du runner.
+    pbx = Path(os.environ.get("PROJECT_FILE", "ios-novameet/NovaMeet.xcodeproj/project.pbxproj"))
+    texte = pbx.read_text()
+    import re as _re
+    blocks = list(_re.finditer(r"\t\t[0-9A-F]{24} /\* [^*]+ \*/ = \{\n\t\t\tisa = XCBuildConfiguration;.*?\n\t\t\};\n",
+                               texte, _re.S))
+    modifies = 0
+    for m in reversed(blocks):
+        bloc = m.group(0)
+        if "PRODUCT_BUNDLE_IDENTIFIER = " + BUNDLE + ";" not in bloc:
+            continue
+        nouveau = bloc.replace('DEVELOPMENT_TEAM = "";', f'DEVELOPMENT_TEAM = "{TEAM}";')
+        nouveau = nouveau.replace("CODE_SIGN_STYLE = Automatic;", "CODE_SIGN_STYLE = Manual;")
+        nouveau = nouveau.replace(
+            f"PRODUCT_BUNDLE_IDENTIFIER = {BUNDLE};",
+            f"PRODUCT_BUNDLE_IDENTIFIER = {BUNDLE};\n"
+            f"\t\t\t\tCODE_SIGN_IDENTITY = \"Apple Distribution\";\n"
+            f"\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = \"{profile['attributes']['uuid']}\";")
+        texte = texte[:m.start()] + nouveau + texte[m.end():]
+        modifies += 1
+    pbx.write_text(texte)
+    log(f"6bis) configurations de la cible applicative patchées : {modifies}")
+
     env = OUT / "signing.env"
     env.write_text(
         f"PROFILE_SPECIFIER={profile['attributes']['uuid']}\n"
