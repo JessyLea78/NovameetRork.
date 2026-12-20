@@ -128,3 +128,17 @@ quota relancera tout automatiquement.
 Un seul élément : **des minutes GitHub Actions (runner macOS)**.
 Sans elles : les 16 tests dans Xcode, l'archive et l'IPA ne peuvent pas être produits ici.
 Aucun secret Apple n'est identifié comme manquant — la question n'a simplement pas pu être posée.
+
+## 9. Sonde du quota (test réel, pas une supposition)
+
+Après le push `39bd8a9`, GitHub a bien créé un run — et il a échoué :
+
+```
+Workflow: iOS — compilation, tests, archive et TestFlight
+Duration: 3.0 seconds
+Finished: 2026-12-20 02:57:09 UTC
+Jobs: build failed (2 annotations)
+```
+
+Aucune étape n'est exécutée : le quota est donc **toujours** épuisé à cet instant.
+Tant que ce message dure 2 à 3 secondes, il est inutile de relancer : le résultat serait identique.
