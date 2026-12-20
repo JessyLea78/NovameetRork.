@@ -116,17 +116,24 @@ def main() -> int:
         # (identifiant conservé dans ci-reports/ci-cert-id.txt). Aucun certificat
         # préexistant du compte n'est touché.
         propre = OUT / "ci-cert-id.txt"
-        cible = propre.read_text().strip() if propre.exists() else ""
-        if cible:
-            log(f"2) emplacement saturé : révocation de NOTRE certificat précédent {cible}")
-            try:
-                api(s, "DELETE", f"/certificates/{cible}")
-                log(f"2) certificat révoqué : {cible}")
+        ids = [l.strip() for l in propre.read_text().splitlines() if l.strip()] if propre.exists() else []
+        for cid in ids:
+            libre = False
+            for essai in range(1, 9):
+                try:
+                    api(s, "DELETE", f"/certificates/{cid}")
+                    log(f"2) certificat {cid} révoqué (essai {essai})")
+                    libre = True
+                    break
+                except RuntimeError as exc:
+                    log(f"2) révocation {cid} refusée (essai {essai}/8) : {str(exc)[-140:]}")
+                    time.sleep(25)
+            if libre:
                 cert, last = creer()
-            except RuntimeError as exc:
-                log(f"2) révocation impossible : {str(exc)[:300]}")
-        else:
-            log("2) emplacement saturé et aucun certificat créé par la CI à libérer")
+                if cert:
+                    break
+        if cert is None:
+            log("2) aucun certificat de la CI n'a pu être libéré")
     if cert is None:
         log("2) IMPOSSIBLE d'obtenir un certificat de distribution")
         log(f"   détail : {last[:400]}")
@@ -250,7 +257,9 @@ def main() -> int:
     pbx.write_text(texte)
     log(f"6bis) configurations de la cible applicative patchées : {modifies}")
 
-    (OUT / "ci-cert-id.txt").write_text(cert["id"] + "\n")
+    propre = OUT / "ci-cert-id.txt"
+    anciens = propre.read_text().splitlines() if propre.exists() else []
+    propre.write_text("\n".join([i for i in anciens if i.strip()] + [cert["id"]]) + "\n")
     env = OUT / "signing.env"
     env.write_text(
         f"PROFILE_SPECIFIER={profile['attributes']['uuid']}\n"

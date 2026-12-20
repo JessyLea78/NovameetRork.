@@ -3,4 +3,3 @@ node_modules
 .expo
 .rork
 ci-reports/signing.env
-ci-reports/ci-cert-id.txt
