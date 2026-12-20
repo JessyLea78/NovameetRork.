@@ -17,7 +17,7 @@ echo "== Version et numéro de build =="
 MV=$(grep -m1 "MARKETING_VERSION" "$PBX" | tr -d '\t; ' | cut -d= -f2)
 CV=$(grep -m1 "CURRENT_PROJECT_VERSION" "$PBX" | tr -d '\t; ' | cut -d= -f2)
 echo "  version déclarée : $MV (build $CV)"
-check "version commerciale = 1.0.7" test "$MV" = "1.0.7"
+check "version commerciale 1.0.8" test "$MV" = "1.0.8"
 check "numéro de build >= 40" test "${CV:-0}" -ge 40
 
 echo "== Conformité App Store =="
