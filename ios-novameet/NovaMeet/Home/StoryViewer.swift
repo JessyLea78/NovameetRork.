@@ -20,6 +20,9 @@ struct StoryViewer: View {
     @State private var confirmDelete = false
     @State private var replyText = ""
     @State private var sendingReply = false
+    /// Passe à true si le serveur ne connaît pas encore `story_replies` (migration 46
+    /// non appliquée) : la barre disparaît au lieu d'échouer à chaque envoi.
+    @State private var replyUnavailable = false
 
     @State private var duration: Double = 5
     @State private var videoPlayer: AVPlayer?
@@ -68,7 +71,7 @@ struct StoryViewer: View {
                 topRow
                 Spacer()
                 if !isMine {
-                    replyBar
+                    if !replyUnavailable { replyBar }
                     reactions
                 }
             }
@@ -154,7 +157,14 @@ struct StoryViewer: View {
                 Haptics.success()
                 toast.show("Réponse envoyée.")
             } catch {
-                toast.error(error)
+                let message = error.localizedDescription
+                if ServerFeature.isMissingServerObject(message) {
+                    replyUnavailable = true
+                    replyText = ""
+                    toast.show(ServerFeature.replyUnavailableMessage)
+                } else {
+                    toast.error(error)
+                }
             }
             sendingReply = false
         }

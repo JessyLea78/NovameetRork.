@@ -120,4 +120,25 @@ struct NovaMeetTests {
         #expect(InviteSearchQuery.label(for: "   ", username: "nova") == "@nova")
         #expect(InviteSearchQuery.label(for: "Nova Meet", username: "nova") == "Nova Meet · @nova")
     }
+
+    // MARK: - Robustesse : migrations pas encore déployées
+
+    @Test func objetServeurManquantReconnu() {
+        #expect(ServerFeature.isMissingServerObject("relation \"public.story_replies\" does not exist"))
+        #expect(ServerFeature.isMissingServerObject("ERROR: 42P01"))
+        #expect(ServerFeature.isMissingServerObject("Could not find the function public.create_founder_invitation_for_user"))
+        #expect(ServerFeature.isMissingServerObject("n'existe pas"))
+    }
+
+    @Test func vraieErreurNonConfondue() {
+        #expect(!ServerFeature.isMissingServerObject("JWT expired"))
+        #expect(!ServerFeature.isMissingServerObject("network connection was lost"))
+        #expect(!ServerFeature.isMissingServerObject("permission denied for table story_replies"))
+    }
+
+    @Test func messagesDeDegradationDefinis() {
+        #expect(!ServerFeature.replyUnavailableMessage.isEmpty)
+        #expect(!ServerFeature.inviteUnavailableMessage.isEmpty)
+        #expect(ServerFeature.replyUnavailableMessage != ServerFeature.inviteUnavailableMessage)
+    }
 }

@@ -12,6 +12,8 @@ struct AdminInviteTargetSection: View {
     @State private var note = ""
     @State private var message: String?
     @State private var messageIsError = false
+    /// Vrai quand la RPC serveur (migration 47) n'est pas encore déployée.
+    @State private var unavailable = false
 
     private var query: InviteSearchQuery { InviteSearchQuery(text) }
 
@@ -63,6 +65,8 @@ struct AdminInviteTargetSection: View {
                     .foregroundStyle(Nova.cyan)
             } else if inviting == profile.id {
                 ProgressView().controlSize(.small)
+            } else if unavailable {
+                Text("Indisponible").font(.caption).foregroundStyle(Nova.secondary)
             } else {
                 Button("Inviter") { invite(profile) }
                     .buttonStyle(.borderedProminent)
@@ -99,7 +103,13 @@ struct AdminInviteTargetSection: View {
                 invited.insert(profile.id)
                 show("Invitation créée pour \(InviteSearchQuery.label(for: profile.displayName, username: profile.username)).", error: false)
             } catch {
-                show(error.localizedDescription, error: true)
+                let text = error.localizedDescription
+                if ServerFeature.isMissingServerObject(text) {
+                    unavailable = true
+                    show(ServerFeature.inviteUnavailableMessage, error: false)
+                } else {
+                    show(text, error: true)
+                }
             }
             inviting = nil
         }

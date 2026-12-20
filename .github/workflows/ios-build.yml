@@ -57,6 +57,10 @@ jobs:
       - name: Schémas disponibles
         run: xcodebuild -project "$PROJECT" -list
 
+      # Contrôles de pré-soumission (version, manifeste de confidentialité, garde-fous).
+      - name: Contrôles de pré-soumission
+        run: bash ci/preflight.sh
+
       - name: Résoudre les dépendances Swift Package
         run: |
           set -o pipefail
@@ -182,6 +186,9 @@ jobs:
             echo
             echo "## TESTS"
             grep -nE "Test Suite|error:|TEST (SUCCEEDED|FAILED)|passed|failed" build-tests.log 2>/dev/null | tail -40 || echo "journal des tests absent"
+            echo
+            echo "## PREFLIGHT"
+            bash ci/preflight.sh 2>&1 | tail -25 || true
             echo
             echo "## RESUME DES TESTS"
             if grep -qE "Test run with [0-9]+ test" build-tests.log 2>/dev/null; then
