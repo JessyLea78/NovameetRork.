@@ -1,0 +1,97 @@
+name: iOS — compilation, archive et TestFlight
+
+# Déclenchement manuel uniquement : rien ne part sans une action explicite.
+on:
+  workflow_dispatch:
+    inputs:
+      submit_testflight:
+        description: "Envoyer l'archive sur TestFlight (exige les secrets Apple)"
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    # Runner macOS fourni par GitHub : Xcode est déjà installé, aucun Mac requis.
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      PROJECT: ios-novameet/NovaMeet.xcodeproj
+      SCHEME: NovaMeet
+      BUNDLE_ID: app.rork.vfshalqd7dzrrfyc7qzi1
+      HAS_SIGNING: ${{ secrets.ASC_KEY_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Afficher l'environnement Xcode
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes | head -5
+
+      - name: Lister les schémas du projet
+        run: xcodebuild -project "$PROJECT" -list
+
+      # Compilation sans signature : c'est cette étape qui révèle les erreurs Swift réelles.
+      - name: Compiler pour le simulateur (sans signature)
+        run: |
+          set -o pipefail
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            build | tee build-simulator.log | tail -100
+
+      - name: Publier le journal de compilation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-simulator-log
+          path: build-simulator.log
+          if-no-files-found: warn
+
+      - name: Écrire la clé API App Store Connect
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          mkdir -p ~/private_keys
+          echo "${{ secrets.ASC_API_KEY_P8 }}" > ~/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8
+          chmod 600 ~/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8
+
+      - name: Archiver l'application
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          set -o pipefail
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -archivePath "$RUNNER_TEMP/NovaMeet.xcarchive" \
+            -allowProvisioningUpdates \
+            DEVELOPMENT_TEAM="${{ secrets.APPLE_TEAM_ID }}" \
+            archive | tee build-archive.log | tail -100
+
+      - name: Exporter l'IPA
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>uploadSymbols</key><true/>
+            <key>destination</key><string>export</string>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/NovaMeet.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates
+
+      - name: Envoyer sur TestFlight
+        if: env.HAS_SIGNING == 'true' && inputs.submit_testflight
+        run: |
+          IPA=$(find "$RUNNER_TEMP/export" -name '*.ipa' | head -1)
+          echo "IPA : $IPA"
+          xcrun altool --upload-app -f "$IPA" -t ios \
+            --apiKey "${{ secrets.ASC_KEY_ID }}" \
+            --apiIssuer "${{ secrets.ASC_ISSUER_ID }}"
