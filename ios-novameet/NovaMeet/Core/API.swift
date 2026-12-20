@@ -415,8 +415,9 @@ enum API {
         return rows.compactMap(\.followingId)
     }
 
-    /// Profils correspondant à une liste d'identifiants, dans l'ordre demandé.
-    static func profiles(ids: [UUID]) async throws -> [Profile] {
+    /// Profils correspondant à une liste d'identifiants, dans l'ordre demandé
+    /// (utilisé par les listes d'abonnés / d'abonnements paginées).
+    static func profilesInOrder(ids: [UUID]) async throws -> [Profile] {
         guard !ids.isEmpty else { return [] }
         let rows: [Profile] = try await db.from("profiles").select(profileSelect)
             .in("id", values: ids.map(\.uuidString))

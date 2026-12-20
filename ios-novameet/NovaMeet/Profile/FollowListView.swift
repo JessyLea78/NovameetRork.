@@ -176,7 +176,7 @@ struct FollowListView: View {
             } else {
                 ids = try await API.followingIds(of: userId, offset: offset, limit: pageSize)
             }
-            let page = try await API.profiles(ids: ids)
+            let page = try await API.profilesInOrder(ids: ids)
             if reset {
                 profiles = page
             } else {
