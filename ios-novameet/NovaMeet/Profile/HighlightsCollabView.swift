@@ -112,12 +112,15 @@ struct HighlightsSection: View {
 struct CollabInvitesSection: View {
     @State private var invites: [CollabInvite] = []
     var body: some View {
-        Group {
+        // Pas de `Section` ici : cette vue est insérée comme une simple ligne, et une
+        // `Section` n'a de sens qu'au premier niveau d'une `List`/`Form`.
+        VStack(alignment: .leading, spacing: 8) {
             if !invites.isEmpty {
-                Section("Invitations de collaboration") {
-                    ForEach(invites) { i in
-                        row(i)
-                    }
+                Text("Invitations de collaboration")
+                    .font(.headline)
+                    .foregroundStyle(Nova.secondary)
+                ForEach(invites, id: \.id) { i in
+                    row(i)
                 }
             }
         }
