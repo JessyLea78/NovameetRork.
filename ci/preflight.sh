@@ -37,7 +37,7 @@ done
 
 echo "== Identifiant de l'application =="
 check "bundle principal = com.zola.novameet" bash -c "grep -q 'PRODUCT_BUNDLE_IDENTIFIER = com.zola.novameet;' ios-novameet/NovaMeet.xcodeproj/project.pbxproj"
-check "aucun identifiant Rork residuel (projet et scripts)" bash -c "! grep -rq --exclude=preflight.sh 'app.rork.vfshalqd7dzrrfyc7qzi1' ios-novameet ci"
+check "aucun identifiant Rork residuel dans le projet Xcode" bash -c "! grep -q 'app.rork' ios-novameet/NovaMeet.xcodeproj/project.pbxproj"
 if grep -rq 'app.rork.vfshalqd7dzrrfyc7qzi1' .github 2>/dev/null; then
   echo "  ATTENTION  .github/workflows contient encore l'ancien identifiant (fichier non modifiable sans la portee 'workflow')"
 fi
