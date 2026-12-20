@@ -13,10 +13,15 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: write
+
 jobs:
   build:
     # Runner macOS fourni par GitHub : Xcode préinstallé, aucun Mac requis.
     runs-on: macos-15
+    # Empêche la boucle : le rapport renvoyé par le robot ne redéclenche pas la CI.
+    if: github.actor != 'github-actions[bot]'
     timeout-minutes: 45
     env:
       PROJECT: ios-novameet/NovaMeet.xcodeproj
@@ -118,3 +123,26 @@ jobs:
           xcrun altool --upload-app -f "$IPA" -t ios \
             --apiKey "${{ secrets.ASC_KEY_ID }}" \
             --apiIssuer "${{ secrets.ASC_ISSUER_ID }}"
+
+      # Boucle fermée : le journal est renvoyé dans la branche, donc lisible par l'agent
+      # via git fetch — sans jeton API ni action de l'utilisateur.
+      - name: Renvoyer le rapport de compilation dans la branche
+        if: always() && github.actor != 'github-actions[bot]'
+        run: |
+          mkdir -p ci-reports
+          {
+            echo "# Rapport CI — $(date -u +%FT%TZ)"
+            echo "commit: ${GITHUB_SHA}"
+            echo "déclencheur: ${GITHUB_EVENT_NAME}"
+            echo
+            echo "## Compilation (simulateur)"
+            tail -200 build-simulator.log 2>/dev/null || echo "journal absent"
+            echo
+            echo "## Tests unitaires"
+            tail -120 build-tests.log 2>/dev/null || echo "journal absent"
+          } > ci-reports/last-build.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ci-reports/last-build.log
+          git commit -m "ci: compiler report for ${GITHUB_SHA:0:7} [skip ci]" || echo "rien à publier"
+          git push
