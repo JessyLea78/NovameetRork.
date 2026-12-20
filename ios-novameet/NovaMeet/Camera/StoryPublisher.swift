@@ -14,6 +14,7 @@ struct StoryExtras: Equatable {
 /// Uploads a confirmed story (photo or video) to private storage and inserts its row.
 /// Shared so the Home stories row and the Create sheet show the same progress.
 @Observable
+@MainActor
 final class StoryPublisher {
     static let shared = StoryPublisher()
     var uploading = false

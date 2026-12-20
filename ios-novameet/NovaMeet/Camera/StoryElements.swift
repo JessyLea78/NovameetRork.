@@ -145,6 +145,7 @@ struct StoryElementContent: View {
     }
 }
 
+@MainActor
 enum StoryOverlayRenderer {
     /// Flattens elements into a transparent image of `pixelSize`, laid out exactly as on the `canvas`.
     static func render(_ elements: [StoryElement], canvas: CGSize, pixelSize: CGSize) -> UIImage? {
