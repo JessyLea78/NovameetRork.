@@ -179,17 +179,25 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          cat > "$RUNNER_TEMP/ExportOptions.plist" <<'PLIST'
+          set -o pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
           <dict>
             <key>method</key><string>app-store-connect</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
             <key>uploadSymbols</key><true/>
             <key>destination</key><string>export</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>app.rork.vfshalqd7dzrrfyc7qzi1</key><string>${PROFILE_NAME}</string>
+            </dict>
           </dict>
           </plist>
           PLIST
+          echo "--- ExportOptions.plist ---"; cat "$RUNNER_TEMP/ExportOptions.plist"
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/NovaMeet.xcarchive" \
             -exportPath "$RUNNER_TEMP/export" \
@@ -197,7 +205,10 @@ jobs:
             -allowProvisioningUpdates \
             -authenticationKeyPath "$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $HOME/ci-signing.keychain-db" \
+            2>&1 | tee export.log | tail -80
+          echo "--- IPA produite ---"; ls -l "$RUNNER_TEMP/export" || true
 
       # Envoi vers TestFlight UNIQUEMENT : aucune soumission à la revue App Store,
       # aucune création de version App Store. La build 1.0.5 (38) reste intacte.
@@ -287,7 +298,10 @@ jobs:
               echo "journal d'archive absent"
             fi
             echo
-            echo "## ENVOI TESTFLIGHT"
+            echo "## EXPORT IPA"
+          [ -f export.log ] && tail -50 export.log
+          echo
+          echo "## ENVOI TESTFLIGHT"
             tail -40 testflight.log 2>/dev/null || echo "journal d'envoi absent"
             echo
             echo "## PREFLIGHT"
