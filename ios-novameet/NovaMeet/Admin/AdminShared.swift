@@ -17,7 +17,7 @@ struct AdminMFABanner: View {
                     Text("Vérification en deux étapes requise")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(.white)
-                    Text("Le Centre OWNER exige une session vérifiée en deux étapes (2FA). Activez-la, puis revenez ici et réessayez.")
+                    Text("Le serveur de NovaMeet demande encore une session vérifiée en deux étapes pour les actions du compte OWNER : c'est une règle côté serveur (migration 45, non encore appliquée à la base de production). Deux issues : activer la 2FA ci-dessous, ce qui débloque immédiatement les invitations et le Centre OWNER, ou faire appliquer la migration 45 pour que la 2FA redevienne facultative.")
                         .font(.subheadline)
                         .foregroundStyle(Nova.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -28,7 +28,7 @@ struct AdminMFABanner: View {
                 Haptics.tap()
                 router.push(.security)
             } label: {
-                Label("Ouvrir Sécurité et 2FA", systemImage: "key.fill")
+                Label("Activer la 2FA maintenant", systemImage: "key.fill")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(Nova.cyan)
             }

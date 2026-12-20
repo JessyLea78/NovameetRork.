@@ -61,8 +61,17 @@ Il interroge PostgREST avec la clé **publique** et distingue trois cas : table 
 (`404 PGRST205`), colonne absente (`400 42703`), objet présent (`401 42501`). Aucun droit
 d'administration n'est nécessaire.
 
-Rattrapage : `backend/migrations-audit/48_catch_up_prod.sql` (réversible via
-`48_catch_up_prod.rollback.sql`, validé par analyse syntaxique PostgreSQL).
+Rattrapage, dans cet ordre :
+
+1. `backend/migrations-audit/45_remove_aal2_obligation.sql` — retire l'obligation de session
+   2FA (`aal2`) de `assert_owner()`. **C'est cette migration qui bloque les invitations
+   fondateur et le Centre OWNER** : en production, `assert_owner()` exige encore une session
+   2FA, d'où le message « Vérification en deux étapes requise ».
+2. `backend/migrations-audit/48_catch_up_prod.sql` (réversible via
+   `48_catch_up_prod.rollback.sql`, validé par analyse syntaxique PostgreSQL).
+
+Les deux sont appliquées en une seule commande :
+`python3 ci/deploy-migrations.py 45 48`.
 
 Application, au choix :
 

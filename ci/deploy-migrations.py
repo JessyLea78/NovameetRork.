@@ -15,7 +15,7 @@ des fichiers, l'objet de chacun et l'état de la production (`ci/schema-audit.py
 
 Usage :
   python3 ci/deploy-migrations.py                 # simulation : que ferait-il ?
-  python3 ci/deploy-migrations.py 48              # applique 48_catch_up_prod.sql
+  python3 ci/deploy-migrations.py 45 48          # applique 45 puis 48, dans cet ordre
   python3 ci/deploy-migrations.py 48 --verifier    # relit la production après coup
 """
 from __future__ import annotations
@@ -37,13 +37,16 @@ INTERDITS = ("drop table public.profiles", "drop table public.posts",
              "truncate", "delete from public.profiles")
 
 
-def fichiers(numero: str | None) -> list[Path]:
+def fichiers(numeros: list[str]) -> list[Path]:
     tous = sorted(p for p in DOSSIER.glob("*.sql") if "rollback" not in p.name)
-    if not numero:
+    if not numeros:
         return tous
-    choisis = [p for p in tous if p.name.startswith(f"{numero}_")]
-    if not choisis:
-        raise SystemExit(f"aucun fichier de migration ne commence par {numero}_")
+    choisis: list[Path] = []
+    for numero in numeros:
+        trouves = [p for p in tous if p.name.startswith(f"{numero}_")]
+        if not trouves:
+            raise SystemExit(f"aucun fichier de migration ne commence par {numero}_")
+        choisis += [p for p in trouves if p not in choisis]
     return choisis
 
 
@@ -84,8 +87,8 @@ def audit_rapide() -> None:
 
 
 def main() -> int:
-    numero = next((a for a in sys.argv[1:] if not a.startswith("-")), None)
-    cibles = fichiers(numero)
+    numeros = [a for a in sys.argv[1:] if not a.startswith("-")]
+    cibles = fichiers(numeros)
     dsn = os.environ.get("SUPABASE_DB_URL", "").strip()
     jeton = os.environ.get("SUPABASE_ACCESS_TOKEN", "").strip()
     ref = os.environ.get("SUPABASE_PROJECT_REF", CONFIG["project_ref"]).strip()

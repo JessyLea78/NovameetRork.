@@ -14,6 +14,9 @@ struct SearchView: View {
     @State private var people: [Profile] = []
     @State private var posts: [Post] = []
     @State private var suggestions: [Profile] = []
+    @State private var suggestionOffset = 0
+    @State private var canLoadMoreSuggestions = true
+    @State private var loadingMoreSuggestions = false
     @State private var trending: [String] = []
     @State private var loading = false
     @State private var error: String?
@@ -79,6 +82,17 @@ struct SearchView: View {
                 Text("Aucune suggestion pour le moment.").foregroundStyle(Nova.secondary).listRowBackground(Color.clear)
             }
             ForEach(suggestions) { p in personRow(p) }
+            if !suggestions.isEmpty && canLoadMoreSuggestions {
+                Button {
+                    Task { await loadSuggestions(reset: false) }
+                } label: {
+                    HStack(spacing: 8) {
+                        Text("Voir plus").font(.subheadline.weight(.semibold)).foregroundStyle(Nova.cyan)
+                        if loadingMoreSuggestions { ProgressView().controlSize(.small) }
+                    }
+                }
+                .listRowBackground(Color.clear)
+            }
         } header: { sectionHeader("Suggestions pour vous") }
     }
 
@@ -157,12 +171,41 @@ struct SearchView: View {
     }
 
     private func loadDiscover() async {
-        suggestions = (try? await API.recentProfiles(excluding: session.userId)) ?? []
+        await loadSuggestions(reset: true)
         if let recent = try? await API.feed(limit: 60) {
             var counts: [String: Int] = [:]
             for p in recent { for t in p.hashtags { counts[t, default: 0] += 1 } }
             trending = counts.sorted { $0.value > $1.value }.prefix(12).map(\.key)
         }
+    }
+
+    /// Suggestions réelles, par pages : on exclut systématiquement soi-même, les personnes
+    /// déjà suivies, les profils bloqués et les profils déjà affichés. Chaque « Voir plus »
+    /// ajoute une page différente ; relancer la recherche renouvelle la liste.
+    private func loadSuggestions(reset: Bool) async {
+        if reset {
+            suggestionOffset = 0
+            canLoadMoreSuggestions = true
+            suggestions = []
+        } else {
+            guard !loadingMoreSuggestions, canLoadMoreSuggestions else { return }
+            loadingMoreSuggestions = true
+        }
+        defer { loadingMoreSuggestions = false }
+        var excluded: [UUID] = []
+        if let me = session.userId { excluded.append(me) }
+        if let ids = try? await API.followingIds() { excluded += ids }
+        if let blocked = try? await API.blocked() { excluded += blocked.compactMap(\.blockedId) }
+        excluded += suggestions.map(\.id)
+        let page = (try? await API.suggestions(offset: suggestionOffset, limit: 20, excluding: excluded)) ?? []
+        if reset {
+            suggestions = page
+        } else {
+            let known = Set(suggestions.map(\.id))
+            suggestions += page.filter { !known.contains($0.id) }
+        }
+        suggestionOffset += 20
+        canLoadMoreSuggestions = page.count >= 20
     }
 
     private func search() async {

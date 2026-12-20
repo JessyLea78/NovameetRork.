@@ -67,7 +67,12 @@ struct FollowListView: View {
                     emptyState
                 } else {
                     ForEach(profiles) { profile in
-                        NavigationLink(value: Route.profile(profile.id)) {
+                        // Destination explicite : le profil s'ouvre réellement par-dessus la
+                        // liste (retour = la liste, à sa position), sans passer par la table
+                        // de routes qui renvoyait parfois sur l'onglet Profil.
+                        NavigationLink {
+                            UserProfileView(userId: profile.id)
+                        } label: {
                             row(profile)
                         }
                         .buttonStyle(.plain)

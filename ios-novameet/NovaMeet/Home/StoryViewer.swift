@@ -306,11 +306,10 @@ struct StoryViewer: View {
         withAnimation(.spring(response: 0.35, dampingFraction: 0.5)) { sentEmoji = emoji }
         Task {
             do {
-                try await API.react(story: story.id, emoji: emoji)
+                _ = try await API.react(story: story.id, author: group?.userId, emoji: emoji)
                 Haptics.success()
             } catch {
-                let msg = friendlyMessage(error)
-                toast.show(msg.contains("déjà pris") ? "Vous avez déjà réagi à cette story." : msg, error: true)
+                toast.error(error)
             }
             try? await Task.sleep(for: .milliseconds(700))
             withAnimation { sentEmoji = nil }

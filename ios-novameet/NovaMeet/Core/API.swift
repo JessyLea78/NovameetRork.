@@ -273,8 +273,49 @@ enum API {
         try await db.from("stories").delete().eq("id", value: id.uuidString).execute()
     }
 
-    static func react(story: UUID, emoji: String) async throws {
-        try await db.from("story_reactions").insert(StoryReactionUpsert(storyId: story, userId: try me(), emoji: emoji)).execute()
+    /// Réaction à une story — plusieurs réactions par personne et par story.
+    ///
+    /// Chaque envoi est conservé : la réaction part en message privé vers l'auteur (historique
+    /// complet côté destinataire, notification immédiate), et la dernière réaction est mémorisée
+    /// sur la story quand la table `story_reactions` l'accepte. Aucune limite d'une seule
+    /// réaction par utilisateur : un même emoji peut être renvoyé plusieurs fois.
+    @discardableResult
+    static func react(story: UUID, author: UUID?, emoji: String) async throws -> StoryReplyTransport {
+        let trimmed = emoji.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw NovaError("Réaction vide.") }
+        let uid = try me()
+        // Best-effort : garde la « dernière réaction » sur la story. Un doublon éventuel
+        // n'empêche jamais l'envoi (l'historique est porté par le message ci-dessous).
+        _ = try? await db.from("story_reactions")
+            .insert(StoryReactionUpsert(storyId: story, userId: uid, emoji: trimmed))
+            .execute()
+        guard let author, author != uid else { return .storyReplies }
+        let conversation = try await directConversation(with: author)
+        try await send(conversation, body: trimmed)
+        await pushConversation(conversation)
+        return .directMessage(conversation)
+    }
+
+    /// Suggestions « Pour vous » : profils récents, par pages, hors comptes déjà connus
+    /// (soi-même, abonnements, profils bloqués). Plusieurs appels successifs donnent des
+    /// profils différents, ce qui permet un bouton « Voir plus » et un renouvellement.
+    static func suggestions(offset: Int, limit: Int, excluding: [UUID]) async throws -> [Profile] {
+        let excluded = Set(excluding)
+        var collected: [Profile] = []
+        var cursor = max(0, offset)
+        var passes = 0
+        while collected.count < limit && passes < 5 {
+            passes += 1
+            let rows: [Profile] = try await db.from("profiles").select(profileSelect)
+                .order("created_at", ascending: false)
+                .range(from: cursor, to: cursor + limit - 1)
+                .execute().value
+            if rows.isEmpty { break }
+            cursor += rows.count
+            collected += rows.filter { !excluded.contains($0.id) }
+            if rows.count < limit { break }
+        }
+        return Array(collected.prefix(limit))
     }
 
     // MARK: Profiles & follows

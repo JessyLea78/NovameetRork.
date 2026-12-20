@@ -226,7 +226,18 @@ struct HomeView: View {
         .padding(.horizontal, 12)
     }
 
-    private var canFilterBorders: Bool { (session.profile?.country ?? "").isEmpty == false }
+    /// Pays utilisé par « Au-delà des frontières ». Le pays du profil quand il est renseigné,
+    /// sinon celui de l'appareil : un profil sans pays (cas du compte OWNER) ne désactive plus
+    /// la fonctionnalité, qui reste cliquable et filtre sur le pays réel de l'appareil.
+    private var bordersCountry: String {
+        let profileCountry = (session.profile?.country ?? "").trimmingCharacters(in: .whitespaces)
+        if !profileCountry.isEmpty { return profileCountry.uppercased() }
+        if let region = Locale.current.region?.identifier, region.count == 2 { return region.uppercased() }
+        return ""
+    }
+
+    /// Toujours vrai : la fonctionnalité est accessible à tous les comptes, OWNER compris.
+    private var canFilterBorders: Bool { true }
 
     private var scopePicker: some View {
         HStack(spacing: 8) {
@@ -284,8 +295,9 @@ struct HomeView: View {
     }
 
     private func fetchPage(before: Date? = nil) async throws -> [Post] {
-        if scope == .borderless, let country = session.profile?.country, !country.isEmpty {
-            return try await API.borderlessFeed(excluding: country, before: before)
+        if scope == .borderless {
+            let country = bordersCountry
+            if !country.isEmpty { return try await API.borderlessFeed(excluding: country, before: before) }
         }
         return try await API.feed(before: before)
     }

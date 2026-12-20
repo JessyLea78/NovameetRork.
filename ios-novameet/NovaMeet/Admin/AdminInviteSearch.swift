@@ -8,10 +8,14 @@ struct AdminInviteTargetSection: View {
     @State private var results: [Profile] = []
     @State private var searching = false
     @State private var inviting: UUID?
+    @State private var inviteRetry: UUID?
     @State private var invited: Set<UUID> = []
     @State private var note = ""
     @State private var message: String?
     @State private var messageIsError = false
+    /// Dernière erreur serveur : affichée via `AdminErrorSection` pour que le refus
+    /// « 2FA requise » ouvre directement le parcours d'activation au lieu d'un texte sec.
+    @State private var lastError: Error?
 
     private var query: InviteSearchQuery { InviteSearchQuery(text) }
 
@@ -37,7 +41,9 @@ struct AdminInviteTargetSection: View {
                     .disabled(!query.canSearch || searching)
             }
 
-            if let message {
+            if let lastError {
+                AdminErrorSection(error: lastError) { inviteRetry = nil }
+            } else if let message {
                 Text(message)
                     .font(.footnote)
                     .foregroundStyle(messageIsError ? Nova.danger : Nova.cyan)
@@ -97,8 +103,10 @@ struct AdminInviteTargetSection: View {
             do {
                 let result = try await AdminAPI.createInvitationForProfile(userId: profile.id, note: note.isEmpty ? nil : note)
                 invited.insert(profile.id)
+                lastError = nil
                 show("\(result) \(InviteSearchQuery.label(for: profile.displayName, username: profile.username))", error: false)
             } catch {
+                lastError = error
                 show(friendlyMessage(error), error: true)
             }
             inviting = nil
