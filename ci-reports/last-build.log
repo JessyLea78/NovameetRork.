@@ -1,69 +1,55 @@
-# Rapport CI — 2026-12-20T01:07:43Z
-commit: 6d89032cef91b6f7e0f42fd2f53d1cf148898dc0
+# Rapport CI — 2026-12-20T01:09:45Z
+commit: e827f0c22381c5386b67f2d3b2e951940289957e
 declencheur: push
 statut_compilation: inconnu
-lignes_journal_compilation:     6209
+lignes_journal_compilation:     5708
 
 ## ERREURS ET AVERTISSEMENTS
-5262:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Admin/AdminSystemViews.swift:271:42: error: result builder 'ChartContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
-5265:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Admin/AdminSystemViews.swift:271:42: error: result builder 'MapContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
-5268:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Admin/AdminSystemViews.swift:271:42: error: result builder 'ChartContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
-5271:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Admin/AdminSystemViews.swift:271:42: error: result builder 'MapContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
-5770:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:205:55: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
-5780:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:206:57: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
-5790:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:207:63: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
-5800:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:208:59: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
-5810:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:209:56: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
-5820:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:210:63: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
-5830:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:211:42: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
-5840:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:212:61: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
-5850:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:213:41: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
-5860:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:214:41: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
-5870:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:215:40: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
-5880:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:216:43: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
-5890:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:217:45: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
-5900:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift:218:56: error: call to main actor-isolated instance method 'play' in a synchronous nonisolated context
+5676:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/HighlightsCollabView.swift:118:38: error: result builder 'MapContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
+5679:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/HighlightsCollabView.swift:118:38: error: result builder 'ChartContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
+5682:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/HighlightsCollabView.swift:118:38: error: result builder 'MapContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
+5685:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/HighlightsCollabView.swift:118:38: error: result builder 'ChartContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
 
 ## DERNIERES LIGNES DE LA COMPILATION
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Core/SoundCenter.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal x86_64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/CheckersGame.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Messages/ChatView.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal x86_64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/HighlightsCollabView.swift (in target 'NovaMeet' from project 'NovaMeet')
+    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
+    
+/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/HighlightsCollabView.swift:118:38: error: result builder 'MapContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
+                    ForEach(invites) { i in
+                                     ^
+/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/HighlightsCollabView.swift:118:38: error: result builder 'ChartContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
+                    ForEach(invites) { i in
+                                     ^
+/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/HighlightsCollabView.swift:118:38: error: result builder 'MapContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
+                    ForEach(invites) { i in
+                                     ^
+/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/HighlightsCollabView.swift:118:38: error: result builder 'ChartContentBuilder' does not implement any 'buildBlock' or a combination of 'buildPartialBlock(first:)' and 'buildPartialBlock(accumulated:next:)' with sufficient availability for this call site
+                    ForEach(invites) { i in
+                                     ^
+
+SwiftCompile normal x86_64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Calls/CallView.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Videos/VideosView.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal x86_64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Shared/VideoThumbnailKey.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Core/API.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal x86_64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Founders/FounderSpaceView.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Shared/PostCard.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal x86_64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Admin/AdminOverviewView.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Calls/CameraCapturer.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftDriver\ Compilation\ Requirements NovaMeet normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
-    
-
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/OnlineGames.swift (in target 'NovaMeet' from project 'NovaMeet')
-    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
-    
-
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Founders/FounderWelcome.swift (in target 'NovaMeet' from project 'NovaMeet')
-    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
-    
-
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Profile/LegalView.swift (in target 'NovaMeet' from project 'NovaMeet')
-    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
-    
-
-SwiftCompile normal arm64 /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'NovaMeet' from project 'NovaMeet')
-    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
-    
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name NovaMeet -Onone -enforce-exclusivity\=checked @/Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/x86_64/NovaMeet.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-upcoming-feature MemberImportVisibility -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -target x86_64-apple-ios18.0-simulator -g -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Index.noindex/DataStore -swift-version 5 -I /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator -F /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/PackageFrameworks -F /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/PackageFrameworks -F /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/PackageFrameworks -F /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/PackageFrameworks -F /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/PackageFrameworks -F /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/PackageFrameworks -F /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/PackageFrameworks -F /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/PackageFrameworks -F /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/PackageFrameworks -F /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/PackageFrameworks -F /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/PackageFrameworks -F /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/PackageFrameworks -F /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/PackageFrameworks -F /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/PackageFrameworks -F /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator -emit-localized-strings -emit-localized-strings-path /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/x86_64 -c -j5 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache -output-file-map /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/x86_64/NovaMeet-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/x86_64/NovaMeet.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/x86_64/NovaMeet_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/NovaMeet-generated-files.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/NovaMeet-own-target-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/NovaMeet-all-non-framework-target-headers.hmap -Xcc -ivfsoverlay -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet-e0c9b242231d860c6f6fcc8e71c5ec81-VFS-iphonesimulator/all-product-headers.yaml -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/NovaMeet-project-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/DerivedSources/x86_64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/x86_64/NovaMeet-Swift.h -working-directory /Users/runner/work/NovameetRork./NovameetRork./ios-novameet -experimental-emit-module-separately -disable-cmo
 
 
 ## TESTS
