@@ -466,6 +466,28 @@ enum API {
             .eq("conversation_id", value: conv.uuidString).eq("user_id", value: uid.uuidString).execute()
     }
 
+    // MARK: Stories — réponses (migration 46)
+
+    private nonisolated struct StoryReplyInsert: Encodable, Sendable {
+        let storyId: UUID
+        let userId: UUID
+        let body: String
+        enum CodingKeys: String, CodingKey {
+            case body
+            case storyId = "story_id"
+            case userId = "user_id"
+        }
+    }
+
+    /// Répond à une story. La règle de saisie est vérifiée avant l'appel pour éviter
+    /// un aller-retour inutile ; le serveur applique la même contrainte (1 à 500 caractères).
+    static func replyToStory(_ story: UUID, draft: StoryReplyDraft) async throws {
+        guard draft.canSend else { throw NovaError(draft.validationMessage ?? "Message invalide.") }
+        try await db.from("story_replies")
+            .insert(StoryReplyInsert(storyId: story, userId: try me(), body: draft.normalized))
+            .execute()
+    }
+
     // MARK: Notifications
 
     static func notifications() async throws -> [AppNotification] {

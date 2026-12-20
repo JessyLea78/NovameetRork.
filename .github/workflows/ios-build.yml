@@ -2,6 +2,10 @@ name: iOS — compilation, tests, archive et TestFlight
 
 # Déclenchement manuel uniquement : rien ne part sans une action explicite.
 on:
+  # Automatique : chaque push sur la branche de travail déclenche la compilation,
+  # sans aucune action de l'utilisateur. L'envoi TestFlight reste manuel.
+  push:
+    branches: [coordination/arena-handoff]
   workflow_dispatch:
     inputs:
       submit_testflight:

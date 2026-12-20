@@ -14,6 +14,36 @@ struct NovaMeetTests {
         // Write your test here and use APIs like `#expect(...)` to check expected conditions.
     }
 
+    // MARK: Réponses aux stories — même règle que la contrainte SQL (migration 46)
+
+    @Test func reponseVideRefusee() {
+        #expect(!StoryReplyDraft("").canSend)
+        #expect(!StoryReplyDraft("   \n  ").canSend)
+        #expect(StoryReplyDraft("").validationMessage != nil)
+    }
+
+    @Test func reponseNormaleAcceptee() {
+        let draft = StoryReplyDraft("  trop belle cette photo  ")
+        #expect(draft.canSend)
+        #expect(draft.normalized == "trop belle cette photo")
+        #expect(draft.validationMessage == nil)
+    }
+
+    @Test func reponseLimite500() {
+        let juste = StoryReplyDraft(String(repeating: "a", count: 500))
+        #expect(juste.canSend)
+        let trop = StoryReplyDraft(String(repeating: "a", count: 501))
+        #expect(!trop.canSend)
+        #expect(trop.isTooLong)
+    }
+
+    @Test func lesEspacesDeBordNeComptentPasDansLaLimite() {
+        let draft = StoryReplyDraft("  " + String(repeating: "a", count: 500) + "  ")
+        #expect(draft.canSend)
+        #expect(draft.normalized.count == 500)
+    }
+
+
     // MARK: Badges — logique métier, aucune dépendance à l'interface
 
     @Test func badgeSousLePlafond() {
