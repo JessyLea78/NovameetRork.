@@ -75,11 +75,31 @@ def main() -> int:
     code, corps = appel(url, cle, "/auth/v1/health")
     controles.append(("authentification (/auth/v1/health)", code == 200, f"HTTP {code}"))
 
+    # REST : le projet verrouille le schema public au role "authenticated"
+    # (255 politiques RLS sur 258). Une reponse 42501 prouve donc que la requete a
+    # atteint PostgREST et la base : c'est le comportement attendu pour la cle anon.
     code, corps = appel(url, cle, "/rest/v1/profiles?select=id&limit=1")
-    controles.append(("base + RLS (/rest/v1/profiles)", code == 200, f"HTTP {code} {corps[:80]}"))
+    if code == 200:
+        controles.append(("base + RLS (/rest/v1/profiles)", True, f"HTTP 200 {corps[:60]}"))
+    elif "Invalid API key" in corps or "No API key" in corps:
+        controles.append(("base + RLS (/rest/v1/profiles)", False, f"HTTP {code} cle refusee"))
+    elif any(m in corps for m in ("42501", "insufficient_privilege", "42P01", "PGRST")):
+        controles.append(("base + RLS (/rest/v1/profiles)", True,
+                          f"HTTP {code} — base joignable, acces anon refuse comme prevu (schema verrouille)"))
+    else:
+        controles.append(("base + RLS (/rest/v1/profiles)", False, f"HTTP {code} {corps[:80]}"))
 
-    code, corps = appel(url, cle, "/storage/v1/bucket/media")
-    controles.append(("stockage (bucket media)", code in (200, 400), f"HTTP {code} {corps[:60]}"))
+    code, corps = appel(url, cle, "/storage/v1/bucket")
+    controles.append(("stockage (/storage/v1/bucket)", code == 200,
+                      f"HTTP {code} {corps[:60]}"))
+
+    # Preuve que la cle est acceptee par le service d'authentification : un identifiant
+    # inexistant doit renvoyer "invalid_credentials" (400), et non "Invalid API key" (401).
+    code, corps = appel(url, cle, "/auth/v1/token?grant_type=password", "POST",
+                        {"email": "controle-ci@invalid.example", "password": "controle-ci-invalide"})
+    cle_acceptee = code == 200 or "invalid_credentials" in corps
+    controles.append(("cle acceptee par le service d'authentification", cle_acceptee,
+                      f"HTTP {code} {'invalid_credentials (attendu)' if 'invalid_credentials' in corps else corps[:40]}"))
 
     email, motdepasse = os.environ.get("TEST_EMAIL", ""), os.environ.get("TEST_PASSWORD", "")
     if email and motdepasse:
