@@ -35,6 +35,13 @@ for n in 46 47; do
   check "rollback $n présent"   bash -c "ls backend/migrations-audit/${n}_*.rollback.sql"
 done
 
+echo "== Identifiant de l'application =="
+check "bundle principal = com.zola.novameet" bash -c "grep -q 'PRODUCT_BUNDLE_IDENTIFIER = com.zola.novameet;' ios-novameet/NovaMeet.xcodeproj/project.pbxproj"
+check "aucun identifiant Rork residuel (projet et scripts)" bash -c "! grep -rq --exclude=preflight.sh 'app.rork.vfshalqd7dzrrfyc7qzi1' ios-novameet ci"
+if grep -rq 'app.rork.vfshalqd7dzrrfyc7qzi1' .github 2>/dev/null; then
+  echo "  ATTENTION  .github/workflows contient encore l'ancien identifiant (fichier non modifiable sans la portee 'workflow')"
+fi
+
 echo "== Backend Supabase (identifiants publics du projet NovaMeet) =="
 check "configuration publique presente et coherente" python3 ci/setup-config.py
 check "projet attendu konpsvqdyqrbmcfefabu, jamais NovaPlaza" python3 ci/verify-backend.py

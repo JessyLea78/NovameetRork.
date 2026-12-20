@@ -26,7 +26,19 @@ import jwt
 import requests
 
 API = "https://api.appstoreconnect.apple.com/v1"
-BUNDLE = os.environ.get("BUNDLE_ID", "app.rork.vfshalqd7dzrrfyc7qzi1")
+def _bundle_du_projet() -> str:
+    """Identifiant reellement compile : lu dans le projet, jamais dans l'environnement."""
+    import re as _re
+    pbx = Path(os.environ.get("PROJECT_FILE", "ios-novameet/NovaMeet.xcodeproj/project.pbxproj"))
+    ids = _re.findall(r"PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);", pbx.read_text())
+    principaux = [i.strip().strip('"') for i in ids if not i.strip().endswith((".tests", ".uitests"))]
+    return principaux[0] if principaux else ""
+
+
+BUNDLE = _bundle_du_projet()
+if os.environ.get("BUNDLE_ID") and os.environ["BUNDLE_ID"] != BUNDLE:
+    log(f"0) BUNDLE_ID de l'environnement ({os.environ['BUNDLE_ID']}) ignore : le projet compile {BUNDLE}")
+log(f"0) bundle cible : {BUNDLE}")
 TEAM = os.environ.get("APPLE_TEAM_ID", "")
 OUT = Path("ci-reports")
 KEYCHAIN = Path.home() / "ci-signing.keychain-db"
@@ -191,8 +203,18 @@ def main() -> int:
     # --- 4. bundle id + capacités ------------------------------------------
     bundles = api(s, "GET", "/bundleIds", params={"filter[identifier]": BUNDLE})["data"]
     if not bundles:
-        log(f"4) bundle {BUNDLE} introuvable pour cette clé")
-        return 3
+        log(f"4) bundle {BUNDLE} absent du portail : création de l'App ID")
+        try:
+            bid = api(s, "POST", "/bundleIds", json={"data": {
+                "type": "bundleIds",
+                "attributes": {"identifier": BUNDLE, "name": "NovaMeet",
+                               "platform": "IOS", "sku": "NOVAMEET"},
+            }})["data"]
+            log(f"4) App ID créé : id={bid['id']} ({BUNDLE})")
+        except RuntimeError as exc:
+            log(f"4) création de l'App ID refusée : {str(exc)[:400]}")
+            return 3
+    bid = bundles[0] if bundles else bid
     bid = bundles[0]
     log(f"4) bundle {BUNDLE} id={bid['id']} nom={bid['attributes'].get('name')}")
     REQUISES = {
@@ -218,6 +240,19 @@ def main() -> int:
                 log(f"   capacité NON ajoutée ({ctype}) : {str(exc)[:160]}")
     except RuntimeError as exc:
         log(f"   capacités illisibles : {exc}")
+
+    # --- 4bis. l'app existe-t-elle dans App Store Connect ? -----------------
+    try:
+        apps = api(s, "GET", "/apps", params={"filter[bundleId]": BUNDLE, "limit": 5})["data"]
+        if apps:
+            a = apps[0]
+            log(f"4bis) app App Store Connect : OUI — {a['attributes'].get('name')} "
+                f"(id {a['id']}, sku {a['attributes'].get('sku')})")
+        else:
+            log(f"4bis) app App Store Connect : NON — aucun enregistrement pour {BUNDLE} "
+                f"(un dépôt TestFlight échouerait ; l'enregistrement se crée dans l'interface web)")
+    except RuntimeError as exc:
+        log(f"4bis) vérification App Store Connect impossible : {str(exc)[:200]}")
 
     # --- 5. profil App Store ------------------------------------------------
     profile = None
@@ -275,6 +310,7 @@ def main() -> int:
     propre.write_text("\n".join([i for i in anciens if i.strip()] + [cert["id"]]) + "\n")
     env = OUT / "signing.env"
     env.write_text(
+        f"BUNDLE={BUNDLE}\n"
         f"PROFILE_SPECIFIER={profile['attributes']['uuid']}\n"
         f"PROFILE_NAME={profile['attributes']['name']}\n"
         f"CERT_ID={cert['id']}\n"
