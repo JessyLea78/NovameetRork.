@@ -251,12 +251,17 @@ struct PostCard: View {
 
     @ViewBuilder
     private func carouselView(_ items: [PostMedia]) -> some View {
-        TabView {
-            ForEach(items) { item in
-                carouselCell(item)
+        ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+                ForEach(items) { item in
+                    carouselCell(item)
+                        .containerRelativeFrame(.horizontal)
+                }
             }
+            .scrollTargetLayout()
         }
-        .tabViewStyle(.page(indexDisplayMode: .automatic))
+        .scrollTargetBehavior(.paging)
+        .scrollIndicators(.hidden)
         .frame(maxWidth: .infinity)
         .aspectRatio(post.displayAspect, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))

@@ -267,11 +267,15 @@ struct AdminCalendarView: View {
                         emptyTitle: "Rien de programmé", emptyMessage: "Les publications programmées apparaîtront ici.",
                         load: { try await AdminAPI.scheduledPosts(profile: nil) }) { items, _ in
             ForEach(groups(items)) { group in
-                Section(group.id) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(group.id)
+                        .font(.headline)
+                        .foregroundStyle(Nova.secondary)
                     ForEach(group.posts) { p in
                         scheduledRow(p)
                     }
                 }
+                .padding(.vertical, 4)
             }
         }
     }
