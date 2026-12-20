@@ -384,9 +384,22 @@ def main() -> int:
     propre = OUT / "ci-cert-id.txt"
     anciens = propre.read_text().splitlines() if propre.exists() else []
     propre.write_text("\n".join([i for i in anciens if i.strip()] + [cert["id"]]) + "\n")
+    # --- 6ter. relais xcodebuild -------------------------------------------
+    # Le workflow genere ses ExportOptions avec l'identifiant historique en dur ;
+    # le relais le remplace par le bundle reellement compile au moment de l'export.
+    relais = Path("/tmp/ci-shim")
+    relais.mkdir(exist_ok=True)
+    source = Path(__file__).with_name("xcodebuild-shim.sh")
+    if source.exists():
+        cible = relais / "xcodebuild"
+        cible.write_text(source.read_text())
+        cible.chmod(0o755)
+        log(f"6ter) relais xcodebuild installé : {cible}")
+
     env = OUT / "signing.env"
     env.write_text(
         f"BUNDLE={BUNDLE}\n"
+        f"PATH={relais}:{os.environ.get('PATH', '/usr/bin:/bin')}\n"
         f"PROFILE_SPECIFIER={profile['attributes']['uuid']}\n"
         f"PROFILE_NAME={profile['attributes']['name']}\n"
         f"CERT_ID={cert['id']}\n"
