@@ -237,18 +237,23 @@ struct PostCard: View {
     }
 
     @ViewBuilder
+    private func carouselCell(_ item: PostMedia) -> some View {
+        ZStack {
+            ResolvedMedia(ref: item.media) { url in
+                if item.isVideo { InlineVideo(url: url) }
+                else { RemoteImage(url: url, contentMode: post.fillsFrame ? .fill : .fit) }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .aspectRatio(post.displayAspect, contentMode: .fit)
+        .background(Color.black)
+    }
+
+    @ViewBuilder
     private func carouselView(_ items: [PostMedia]) -> some View {
         TabView {
             ForEach(items) { item in
-                ZStack {
-                    ResolvedMedia(ref: item.media) { url in
-                        if item.isVideo { InlineVideo(url: url) }
-                        else { RemoteImage(url: url, contentMode: post.fillsFrame ? .fill : .fit) }
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .aspectRatio(post.displayAspect, contentMode: .fit)
-                .background(Color.black)
+                carouselCell(item)
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .automatic))

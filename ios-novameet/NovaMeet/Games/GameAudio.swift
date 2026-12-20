@@ -25,7 +25,7 @@ final class GameSFX {
     private init() {}
 
     /// Plays an effect when the player allows game sounds.
-    func play(_ effect: Effect) {
+    @MainActor func play(_ effect: Effect) {
         let s = SoundCenter.shared
         guard s.enabled, s.games, UIApplicationStateProbe.isActive else { return }
         fire(effect)
