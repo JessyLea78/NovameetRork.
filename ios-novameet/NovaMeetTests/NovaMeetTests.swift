@@ -68,4 +68,33 @@ struct NovaMeetTests {
         #expect(!BadgeText.shows(-3))
     }
 
+
+    // MARK: Miniatures vidéo — clé de cache et rafraîchissement (lot 3)
+
+    @Test func miniatureMemeUrlMemeNom() {
+        let url = URL(string: "https://cdn.example.com/video.mp4")!
+        #expect(VideoThumbnailKey.fileName(for: url) == VideoThumbnailKey.fileName(for: url))
+    }
+
+    @Test func miniatureUrlsDifferentesNomsDifferents() {
+        let a = URL(string: "https://cdn.example.com/a.mp4")!
+        let b = URL(string: "https://cdn.example.com/b.mp4")!
+        #expect(VideoThumbnailKey.fileName(for: a) != VideoThumbnailKey.fileName(for: b))
+    }
+
+    @Test func miniatureTailleDansLeNom() {
+        let url = URL(string: "https://cdn.example.com/v.mp4")!
+        #expect(VideoThumbnailKey.fileName(for: url, pixelSize: 320).hasSuffix("-320.jpg"))
+        #expect(VideoThumbnailKey.fileName(for: url).hasSuffix("-\(VideoThumbnailKey.maxPixelSize).jpg"))
+    }
+
+    @Test func miniatureRafraichissement() {
+        let now = Date()
+        #expect(VideoThumbnailKey.needsRefresh(fileExists: false, fileSize: nil, generatedAt: nil, now: now))
+        #expect(VideoThumbnailKey.needsRefresh(fileExists: true, fileSize: 0, generatedAt: now, now: now))
+        #expect(!VideoThumbnailKey.needsRefresh(fileExists: true, fileSize: 1024, generatedAt: now, now: now))
+        let vieux = now.addingTimeInterval(-VideoThumbnailKey.maxAge - 60)
+        #expect(VideoThumbnailKey.needsRefresh(fileExists: true, fileSize: 1024, generatedAt: vieux, now: now))
+    }
+
 }
