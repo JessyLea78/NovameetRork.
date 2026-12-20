@@ -130,19 +130,27 @@ jobs:
         if: always() && github.actor != 'github-actions[bot]'
         run: |
           mkdir -p ci-reports
+          STATUT="inconnu"
+          if grep -q "BUILD SUCCEEDED" build-simulator.log 2>/dev/null; then STATUT="BUILD SUCCEEDED"; fi
+          if grep -q "BUILD FAILED" build-simulator.log 2>/dev/null; then STATUT="BUILD FAILED"; fi
           {
             echo "# Rapport CI — $(date -u +%FT%TZ)"
             echo "commit: ${GITHUB_SHA}"
-            echo "déclencheur: ${GITHUB_EVENT_NAME}"
+            echo "declencheur: ${GITHUB_EVENT_NAME}"
+            echo "statut_compilation: ${STATUT}"
+            echo "lignes_journal_compilation: $(wc -l < build-simulator.log 2>/dev/null || echo 0)"
             echo
-            echo "## Compilation (simulateur)"
-            tail -200 build-simulator.log 2>/dev/null || echo "journal absent"
+            echo "## ERREURS ET AVERTISSEMENTS"
+            grep -nE "error:|BUILD (SUCCEEDED|FAILED)|The following build commands failed" build-simulator.log 2>/dev/null | tail -80 || echo "aucune ligne d'erreur"
             echo
-            echo "## Tests unitaires"
-            tail -120 build-tests.log 2>/dev/null || echo "journal absent"
+            echo "## DERNIERES LIGNES DE LA COMPILATION"
+            tail -40 build-simulator.log 2>/dev/null || echo "journal absent"
+            echo
+            echo "## TESTS"
+            grep -nE "Test Suite|error:|TEST (SUCCEEDED|FAILED)|passed|failed" build-tests.log 2>/dev/null | tail -40 || echo "journal des tests absent"
           } > ci-reports/last-build.log
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add ci-reports/last-build.log
-          git commit -m "ci: compiler report for ${GITHUB_SHA:0:7} [skip ci]" || echo "rien à publier"
+          git commit -m "ci: compiler report for ${GITHUB_SHA:0:7} [skip ci]" || echo "rien a publier"
           git push
