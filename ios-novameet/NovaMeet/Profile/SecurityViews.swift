@@ -528,7 +528,7 @@ struct IdentitySwitcherSheet: View {
                             }
                             Spacer()
                             if let unread = item.unread, unread > 0 {
-                                Text("\(min(unread, 99))").font(.caption2.bold()).foregroundStyle(.white)
+                                Text(unread > 99 ? "99+" : "\(unread)").font(.caption2.bold()).foregroundStyle(.white)
                                     .padding(.horizontal, 7).padding(.vertical, 3).background(Nova.pink, in: Capsule())
                             }
                             if switching == item.id { ProgressView().tint(.white) }

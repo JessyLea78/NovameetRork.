@@ -208,13 +208,16 @@ enum API {
 
     // MARK: Comments
 
+    // `profiles` est joignable depuis `comments` par plusieurs chemins : sans indication de
+    // contrainte, PostgREST renvoie PGRST201 (« ambiguous embedding »). Même correctif que
+    // pour les posts : on nomme la clé étrangère `comments_user_id_fkey`.
     static func comments(_ post: UUID) async throws -> [Comment] {
-        try await db.from("comments").select("id,post_id,user_id,body,created_at,parent_id,like_count,edited_at, author:profiles(\(profileSelect))").eq("post_id", value: post.uuidString)
+        try await db.from("comments").select("id,post_id,user_id,body,created_at,parent_id,like_count,edited_at, author:profiles!comments_user_id_fkey(\(profileSelect))").eq("post_id", value: post.uuidString)
             .order("created_at", ascending: true).limit(200).execute().value
     }
 
     static func comment(_ id: UUID) async throws -> Comment? {
-        let rows: [Comment] = try await db.from("comments").select("id,post_id,user_id,body,created_at,parent_id,like_count,edited_at, author:profiles(\(profileSelect))")
+        let rows: [Comment] = try await db.from("comments").select("id,post_id,user_id,body,created_at,parent_id,like_count,edited_at, author:profiles!comments_user_id_fkey(\(profileSelect))")
             .eq("id", value: id.uuidString).limit(1).execute().value
         return rows.first
     }
