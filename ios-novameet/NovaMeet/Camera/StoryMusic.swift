@@ -103,6 +103,7 @@ enum StoryMusicCatalog {
 
 /// Plays one segment of a track in a loop: [start, start + length].
 @Observable
+@MainActor
 final class StoryMusicPlayer {
     private var player: AVQueuePlayer?
     private var looper: AVPlayerLooper?
@@ -202,6 +203,7 @@ enum PersonalSounds {
 
 /// Voice recorder: records only between an explicit tap on Record and a tap on Stop (60 s max).
 @Observable
+@MainActor
 final class VoiceRecorder {
     enum Phase: Equatable { case idle, denied, recording, recorded }
     private(set) var phase: Phase = .idle
