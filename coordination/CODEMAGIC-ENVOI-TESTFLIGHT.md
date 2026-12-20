@@ -1,83 +1,84 @@
-# Envoi de la 1.0.6 (build 39) sur TestFlight via Codemagic
+# NovaMeet 1.0.6 (build 39) → TestFlight — manipulations à effectuer
 
-Tout est prêt côté dépôt. Il reste **deux préparations dans vos comptes** (une seule fois),
-puis **un clic** pour lancer.
+Vérification du workflow `ios-testflight` faite. Il est corrigé. Rien ne se déclenche
+tout seul : aucun build, aucun envoi avant votre clic.
 
-Rien à coller dans ce chat. Aucune clé, aucun mot de passe ne transite ici.
+## Le point vérifié : `submit_to_testflight: false` n'empêche pas la distribution interne
+
+Ce ne sont pas deux options du même réglage, mais deux actions distinctes :
+
+| Option | Ce qu'elle fait réellement |
+|---|---|
+| `submit_to_testflight` | Soumet la build à la **revue bêta d'Apple**, exigée uniquement pour les testeurs **externes**. Documentation officielle de l'outil : `--testflight` = « submission … for Testflight beta app review **to allow external testing** » |
+| `beta_groups` | Ajoute la build au **groupe de testeurs** nommé (interne ou externe), sans revue |
+
+Donc : `submit_to_testflight: false` **+** `beta_groups` = dépôt de la build et distribution
+aux **testeurs internes**, sans aucune revue bêta. C'est exactement ce que vous demandez.
+
+## Corrections apportées au workflow
+
+1. `submit_to_app_store: false` désormais **écrit explicitement** (et vérifié par un test).
+2. Aucune revue bêta externe : `submit_to_testflight: false` conservé et justifié en commentaire.
+3. `beta_groups` documenté dans le fichier, prêt à activer avec le nom exact de votre groupe.
+4. Interdiction explicite d'ajouter `expire_build_submitted_for_review` : cette option
+   expirerait les builds en revue — donc potentiellement la 1.0.5 (build 38).
+5. **Aucun déclenchement automatique** : les deux workflows sont manuels (le déclenchement
+   sur push a été retiré). Rien ne consomme de minutes ni n'envoie quoi que ce soit sans un clic.
+6. Étape d'export simplifiée (`xcode-project use-profiles` standard) : moins de risque d'échec
+   à la génération de l'IPA ; aucune option exotique.
+7. Garde-fou de branche rendu compatible avec le HEAD détaché de Codemagic (sinon le préflight
+   aurait fait échouer le build pour une mauvaise raison).
+
+`ci/preflight.sh` : **27 contrôles, 0 échec**.
 
 ---
 
-## A. Apple — créer la clé API (≈ 3 minutes)
+# A. Apple — 5 étapes (une seule fois, ≈ 3 min)
 
-1. Aller sur [appstoreconnect.apple.com](https://appstoreconnect.apple.com) → **Users and Access**
-   → onglet **Integrations** → **App Store Connect API** → bouton **+**.
-2. Nom : `Codemagic`. Rôle d'accès : **App Manager** (c'est le niveau exigé pour envoyer une build).
-3. Cliquer **Generate**. Noter les deux valeurs affichées :
-   - **Key ID** (colonne de la clé créée),
-   - **Issuer ID** (au-dessus du tableau des clés).
-4. Cliquer **Download API Key** et conserver le fichier `.p8` : **il ne peut être téléchargé
-   qu'une seule fois**. Il sera déposé dans Codemagic, jamais ici.
-5. Vérifier le nom du groupe de testeurs internes : App Store Connect → votre app →
-   **TestFlight** → **Testeurs internes**. Retenir le nom exact (souvent « Interne »).
+1. Ouvrir **appstoreconnect.apple.com** → **Users and Access** → onglet **Integrations**
+   → **App Store Connect API** → bouton **+**.
+2. Nom de la clé : `Codemagic`. Rôle : **App Manager**. Cliquer **Generate**.
+3. Relever et noter :
+   - le **Key ID** (colonne de la ligne créée),
+   - l'**Issuer ID** (affiché au-dessus du tableau).
+4. Cliquer **Download API Key** → un fichier `.p8` est téléchargé **une seule fois**.
+   Le garder sur l'ordinateur, ne pas l'envoyer par message.
+5. Aller dans votre app → **TestFlight** → **Testeurs internes** → noter le **nom exact**
+   du groupe (par exemple « Interne », « NovaMeet Team »…).
 
-## B. Codemagic — connecter le dépôt et la clé (≈ 4 minutes)
+# B. Codemagic — 5 étapes (une seule fois, ≈ 4 min)
 
-1. [codemagic.io](https://codemagic.io) → **Sign up with GitHub**. Offre **gratuite, sans carte
-   bancaire** : 250 minutes macOS par mois, rechargées le 1ᵉʳ de chaque mois, compte personnel.
-2. Autoriser l'accès au dépôt privé **JessyLea78/NovameetRork.** (installation GitHub App).
-3. **Settings → Integrations → Developer Portal → Connect**, puis renseigner :
-   - *App Store Connect API key name* : **`novameet_asc`** ← ce nom est déjà celui écrit
-     dans `codemagic.yaml`, ne pas le changer ;
-   - *Issuer ID* et *Key ID* : les valeurs de l'étape A ;
-   - *API key* : le fichier `.p8` téléchargé.
-4. **Apps → Add application** → choisir le dépôt → la configuration est détectée
-   automatiquement (`codemagic.yaml` présent à la racine).
-5. Dans les réglages de l'app, vérifier : branche = **`coordination/arena-handoff`**.
-6. Onglet **Notifications** de l'app : laisser l'e-mail activé (c'est par là que j'aurai
-   le résultat du build, sans accès à vos comptes).
+1. **codemagic.io** → **Sign up with GitHub** (offre gratuite, aucune carte bancaire).
+2. Autoriser Codemagic à accéder au dépôt privé **JessyLea78/NovameetRork.**
+3. **Settings → Integrations → Developer Portal → Connect**, puis :
+   - *App Store Connect API key name* : **`novameet_asc`** (ne pas changer, ce nom est dans le fichier) ;
+   - *Issuer ID* : valeur de A.3 ;
+   - *Key ID* : valeur de A.3 ;
+   - *API key* : le fichier `.p8` de A.4.
+4. **Apps → Add application** → choisir le dépôt (le fichier `codemagic.yaml` est détecté seul)
+   → vérifier que la branche est **`coordination/arena-handoff`**.
+5. Onglet **Notifications** de l'app : laisser l'e-mail activé (c'est ainsi que je lirai le résultat).
 
-## C. Lancer l'envoi — un seul clic
+# C. Lancer — un clic, après votre accord
 
-Dans Codemagic : **Start new build** → workflow **`ios-testflight`** → **Start**.
+**Start new build** → workflow **`ios-testflight`** → **Start**.
 
-Ce workflow enchaîne, sans aucune intervention :
+Le workflow enchaîne seul : contrôles → 19 tests sur simulateur → signature →
+archive Release + IPA → **dépôt sur App Store Connect**. Aucune soumission App Store.
 
-1. `ci/preflight.sh` — 20 contrôles de pré-soumission ;
-2. les **19 tests unitaires** sur simulateur (bornés : simulateur pré-démarré, alarme autour
-   de `xcodebuild`) ;
-3. préparation de la signature puis **`xcode-project build-ipa`** — archive Release + IPA
-   avec l'option `testFlightInternalTestingOnly` (distribution interne, **sans revue bêta**) ;
-4. **envoi vers App Store Connect** via l'intégration `novameet_asc`.
+# D. Rendre la build visible pour vos testeurs internes
 
-Ce workflow **ne contient aucune clé de soumission App Store** (`submit_to_app_store` absent,
-`submit_to_testflight: false`). Il dépose la build ; il ne la soumet à personne.
-
-## D. Rendre la build visible pour vos testeurs internes
-
-Deux cas :
-
-- **Automatique** : si le nom du groupe interne est connu, décommenter dans `codemagic.yaml`
+- **Sans rien modifier** : App Store Connect → app → **TestFlight** → **Testeurs internes**
+  → **+** → choisir la build **39** → *Ajouter*. Deux clics, après traitement par Apple
+  (5 à 30 min).
+- **Sans aucun clic** : avant de lancer, décommenter dans `codemagic.yaml`
   ```yaml
         beta_groups:
-          - Interne
+          - <nom exact relevé en A.5>
   ```
-  (avec le nom exact relevé à l'étape A.5) puis relancer. La build est affectée au groupe.
-- **Manuel (2 clics)** : App Store Connect → app → **TestFlight** → **Testeurs internes** →
-  **+** → sélectionner la build 39 → *Ajouter*. Les testeurs reçoivent la notification.
+  puis lancer : la build est affectée au groupe automatiquement.
 
-Le premier traitement par Apple prend 5 à 30 minutes. La question sur le chiffrement ne sera
-pas posée : le manifeste déclare `ITSAppUsesNonExemptEncryption = NO`.
+# Garanties vérifiées
 
-## E. Ce que je fais dès que c'est lancé
-
-Je lis les notifications e-mail du build et d'Apple, puis je vérifie et vous rends :
-le statut de compilation, le résultat des 19 tests, la présence de l'IPA, l'accusé d'envoi,
-puis le statut de traitement Apple de la build 39 et son affectation au groupe interne.
-
-## Garanties
-
-- La **1.0.5 (build 38)** reste en revue, intacte : aucun envoi sur la version App Store.
-- **Aucune soumission App Store**, aucun `submit_to_app_store` dans la configuration.
-- **Aucune dépense** : plan gratuit, sans carte. Si les 250 minutes mensuelles étaient épuisées,
-  Codemagic s'arrête au lieu de facturer.
-- **Aucun merge**, **aucun changement de `main`**, aucune migration Supabase.
+Aucune publication App Store · aucune revue bêta externe · la 1.0.5 et le build 38 ne sont
+ni remplacés ni retirés · aucune dépense (plan gratuit sans carte) · aucun merge · `main` intacte.

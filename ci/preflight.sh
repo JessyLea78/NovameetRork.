@@ -36,13 +36,19 @@ for n in 46 47; do
 done
 
 echo "== Garde-fous du dépôt =="
-check "branche de travail uniquement" test "$(git rev-parse --abbrev-ref HEAD)" = "coordination/arena-handoff"
+BRANCH=$(git rev-parse --abbrev-ref HEAD)
+[ "$BRANCH" = "HEAD" ] && BRANCH="${CM_BRANCH:-${BRANCH_NAME:-HEAD-detache}}"
+echo "  branche : $BRANCH"
+check "jamais main ni master" bash -c '! git rev-parse --abbrev-ref HEAD | grep -qxE "main|master"' 
 check "aucune commande de publication dans le script de validation" bash -c "! grep -qE 'xcrun altool|xcrun notarytool|altool --upload-app' ci/mac-validate.sh"
 check "aucun fatalError dans le code ajouté" bash -c "! grep -rq 'fatalError' ios-novameet/NovaMeet/Shared/ServerFeature.swift ios-novameet/NovaMeet/Admin/AdminInviteSearch.swift"
 check "codemagic : workflow TestFlight présent" bash -c "grep -q 'ios-testflight' codemagic.yaml"
 check "codemagic : intégration ASC référencée" bash -c "grep -q 'novameet_asc' codemagic.yaml"
-check "codemagic : aucune soumission App Store" bash -c "! grep -q 'submit_to_app_store' codemagic.yaml"
-check "codemagic : envoi limité au test interne" bash -c "grep -q 'testFlightInternalTestingOnly' codemagic.yaml"
+check "codemagic : submit_to_app_store explicitement false" bash -c "grep -qE '^\s*submit_to_app_store:\s*false' codemagic.yaml"
+check "codemagic : jamais submit_to_app_store true" bash -c "! grep -qE '^\s*submit_to_app_store:\s*true' codemagic.yaml"
+check "codemagic : distribution interne documentée" bash -c "grep -q 'beta_groups' codemagic.yaml"
+check "codemagic : pas de revue beta externe" bash -c "! grep -qE '^\s*submit_to_testflight:\s*true' codemagic.yaml"
+check "codemagic : pas d expiration du build 38" bash -c "! grep -q 'expire_build_submitted_for_review:' codemagic.yaml"
 check "aucune soumission App Store dans la CI" bash -c "! grep -rqE --exclude=preflight.sh 'submit-app|--submit-app|app-store-version' .github ci"
 check "script d'envoi limité à TestFlight" bash -c "grep -q 'upload-app' ci/upload-testflight.sh && ! grep -q 'submit-app' ci/upload-testflight.sh"
 check "aucune commande de migration Supabase dans la CI" bash -c "! grep -rqE 'db push|migration up|supabase link' .github ci/mac-validate.sh 2>/dev/null"

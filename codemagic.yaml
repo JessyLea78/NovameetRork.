@@ -1,8 +1,9 @@
 # Codemagic — plan gratuit (compte personnel, sans carte bancaire).
 # Deux workflows :
-#   ios-validate    : compilation + tests, SANS signature, SANS envoi. Déclenché sur push.
-#   ios-testflight  : archive signée + IPA + envoi TestFlight UNIQUEMENT. Manuel.
-#                     Aucune soumission à la revue App Store, aucune publication App Store.
+#   ios-validate    : compilation + tests, SANS signature, SANS envoi. MANUEL.
+#   ios-testflight  : archive signée + IPA + dépôt TestFlight. MANUEL.
+#                     Aucune revue bêta externe, aucune soumission App Store, aucune publication.
+# Aucun workflow ne se déclenche tout seul : rien ne part sans un clic explicite.
 workflows:
 
   ios-validate:
@@ -14,14 +15,6 @@ workflows:
       vars:
         PROJECT: "ios-novameet/NovaMeet.xcodeproj"
         SCHEME: "NovaMeet"
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: coordination/arena-handoff
-          include: true
-          source: true
-      cancel_previous_builds: true
     scripts:
       - name: Contrôles de pré-soumission
         script: bash ci/preflight.sh
@@ -64,11 +57,12 @@ workflows:
             -only-testing:NovaMeetTests -parallel-testing-enabled NO \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \
             CODE_SIGNING_ALLOWED=NO
-      - name: Préparer la signature (distribution interne uniquement)
+      - name: Préparer la signature
         script: |
-          # testFlightInternalTestingOnly : la build part aux testeurs internes
-          # sans passer par la revue bêta d'Apple.
-          xcode-project use-profiles --custom-export-options='{"testFlightInternalTestingOnly": true}'
+          # Export standard (méthode app-store-connect, imposée par ios_signing.distribution_type).
+          # Aucune option d'export exotique : moins de risque d'échec à la génération de l'IPA.
+          # Les testeurs internes n'ont besoin d'aucune revue bêta.
+          xcode-project use-profiles
       - name: Archive + IPA
         script: |
           set -o pipefail
@@ -79,10 +73,25 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        # Dépôt de la build sur App Store Connect pour TestFlight.
+
+        # 1. DÉPÔT de la build sur App Store Connect (altool --upload-app).
+        #    C'est cette clé qui rend la build 39 visible dans TestFlight.
+        #
+        # 2. PAS de revue bêta : « submit_to_testflight » ne concerne QUE la revue
+        #    exigée pour les testeurs EXTERNES (App Store Connect CLI : --testflight =
+        #    « submission ... for Testflight beta app review to allow external testing »).
+        #    Les testeurs internes n'ont pas besoin de cette revue : laisser false.
         submit_to_testflight: false
-        # Aucune soumission à la revue App Store : volontairement absent de cette configuration.
-        # Pour affecter la build au groupe interne, décommenter après avoir vérifié son nom exact
-        # dans App Store Connect > TestFlight > Testeurs internes :
+
+        # 3. AUCUNE soumission App Store (exigence explicite).
+        submit_to_app_store: false
+
+        # 4. NE JAMAIS ajouter « expire_build_submitted_for_review » : cette option
+        #    expirerait les builds déjà en revue, donc potentiellement la 1.0.5 (build 38).
+
+        # 5. Affectation au groupe de testeurs INTERNES. Décommenter et remplacer
+        #    « Interne » par le nom EXACT du groupe affiché dans
+        #    App Store Connect > TestFlight > Testeurs internes.
+        #    Sans cette ligne, la build est bien déposée et s'affecte en 2 clics dans ASC.
         # beta_groups:
         #   - Interne
