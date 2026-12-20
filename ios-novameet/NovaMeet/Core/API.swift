@@ -380,6 +380,51 @@ enum API {
         return try await Stats(posts: p ?? 0, followers: f1 ?? 0, following: f2 ?? 0)
     }
 
+    // MARK: Listes d'abonnés / d'abonnements (paginées, sans jointure fragile)
+
+    nonisolated struct FollowEdgeRow: Decodable, Sendable {
+        let followerId: UUID?
+        let followingId: UUID?
+        enum CodingKeys: String, CodingKey {
+            case followerId = "follower_id"
+            case followingId = "following_id"
+        }
+    }
+
+    /// Une page d'abonnés de `user` (les personnes qui le suivent), les plus récentes d'abord.
+    /// On lit d'abord les liens, puis les profils : aucune dépendance à un nom de contrainte
+    /// de clé étrangère, donc rien à casser si le schéma évolue.
+    static func followerIds(of user: UUID, offset: Int, limit: Int) async throws -> [UUID] {
+        let rows: [FollowEdgeRow] = try await db.from("follows")
+            .select("follower_id,following_id")
+            .eq("following_id", value: user.uuidString)
+            .order("created_at", ascending: false)
+            .range(from: offset, to: offset + max(0, limit - 1))
+            .execute().value
+        return rows.compactMap(\.followerId)
+    }
+
+    /// Une page d'abonnements de `user` (les personnes qu'il suit), les plus récents d'abord.
+    static func followingIds(of user: UUID, offset: Int, limit: Int) async throws -> [UUID] {
+        let rows: [FollowEdgeRow] = try await db.from("follows")
+            .select("follower_id,following_id")
+            .eq("follower_id", value: user.uuidString)
+            .order("created_at", ascending: false)
+            .range(from: offset, to: offset + max(0, limit - 1))
+            .execute().value
+        return rows.compactMap(\.followingId)
+    }
+
+    /// Profils correspondant à une liste d'identifiants, dans l'ordre demandé.
+    static func profiles(ids: [UUID]) async throws -> [Profile] {
+        guard !ids.isEmpty else { return [] }
+        let rows: [Profile] = try await db.from("profiles").select(profileSelect)
+            .in("id", values: ids.map(\.uuidString))
+            .execute().value
+        let rank = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        return rows.sorted { (rank[$0.id] ?? .max) < (rank[$1.id] ?? .max) }
+    }
+
     // MARK: Safety
 
     static func block(_ other: UUID) async throws {
@@ -479,13 +524,48 @@ enum API {
         }
     }
 
+    /// Où la réponse a réellement été enregistrée.
+    nonisolated enum StoryReplyTransport: Sendable, Equatable {
+        /// Table dédiée `story_replies` (migration 46 déployée).
+        case storyReplies
+        /// Message privé vers l'auteur, dans la conversation qui leur est propre.
+        case directMessage(UUID)
+    }
+
     /// Répond à une story. La règle de saisie est vérifiée avant l'appel pour éviter
     /// un aller-retour inutile ; le serveur applique la même contrainte (1 à 500 caractères).
-    static func replyToStory(_ story: UUID, draft: StoryReplyDraft) async throws {
+    ///
+    /// La table `story_replies` n'existe pas encore en production (vérifié le 2026-11-28
+    /// par `ci/schema-audit.py` : `404 PGRST205`). Dans ce cas la réponse n'est plus
+    /// refusée : elle part en message privé vers l'auteur, donc elle est réellement
+    /// enregistrée, affichée immédiatement chez lui, synchronisée en temps réel par le
+    /// canal de la conversation et notifiée par la fonction `push`.
+    static func replyToStory(_ story: UUID, author: UUID, draft: StoryReplyDraft) async throws -> StoryReplyTransport {
         guard draft.canSend else { throw NovaError(draft.validationMessage ?? "Message invalide.") }
-        try await db.from("story_replies")
-            .insert(StoryReplyInsert(storyId: story, userId: try me(), body: draft.normalized))
-            .execute()
+        let uid = try me()
+        do {
+            try await db.from("story_replies")
+                .insert(StoryReplyInsert(storyId: story, userId: uid, body: draft.normalized))
+                .execute()
+            return .storyReplies
+        } catch {
+            guard ServerFeature.isMissingServerObject(String(describing: error)) else { throw error }
+        }
+        let conversation = try await directConversation(with: author)
+        try await send(conversation, body: "Réponse à votre story : \(draft.normalized)")
+        await pushConversation(conversation)
+        return .directMessage(conversation)
+    }
+
+    /// Notification push aux autres membres d'une conversation (fonction `push`).
+    private nonisolated struct ConversationPush: Encodable, Sendable { let conversation_id: String }
+
+    static func pushConversation(_ conv: UUID) async {
+        _ = try? await Supa.client.functions.invoke(
+            "push",
+            options: FunctionInvokeOptions(method: .post,
+                                           body: ConversationPush(conversation_id: conv.uuidString.lowercased()))
+        )
     }
 
     // MARK: Notifications

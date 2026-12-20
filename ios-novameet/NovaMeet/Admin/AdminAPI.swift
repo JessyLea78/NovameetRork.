@@ -201,14 +201,33 @@ enum AdminAPI {
     }
 
     /// Lot 4 — invite une personne précise trouvée par nom ou identifiant.
-    /// Le mécanisme par jeton (`createInvitation`) n'est pas modifié.
-    /// La RPC correspondante est décrite dans `backend/migrations-audit/47_founder_invitation_target.sql`
-    /// et n'est pas appliquée : sans elle, l'appel échoue proprement et l'écran l'affiche.
-    static func createInvitationForProfile(userId: UUID, note: String? = nil) async throws {
+    ///
+    /// 1. RPC dédiée `create_founder_invitation_for_user` quand la migration 47 est déployée ;
+    /// 2. sinon — état vérifié de la production au 2026-11-28 — le jeton du mécanisme
+    ///    existant (`create_founder_invitation`) est créé avec la cible inscrite dans la note
+    ///    (`FounderInviteTarget`), puis envoyé en message privé à la personne invitée, avec
+    ///    sa notification. L'invitation reste donc liée à un compte, sans adresse e-mail
+    ///    saisie à la main et sans exiger une relation d'amitié.
+    @discardableResult
+    static func createInvitationForProfile(userId: UUID, note: String?) async throws -> String {
         struct P: Encodable, Sendable { let p_user_id: String; let p_note: String? }
-        _ = try await Supa.base
-            .rpc("create_founder_invitation_for_user", params: P(p_user_id: userId.uuidString, p_note: note))
-            .execute()
+        do {
+            _ = try await Supa.base
+                .rpc("create_founder_invitation_for_user", params: P(p_user_id: userId.uuidString, p_note: note))
+                .execute()
+            return "Invitation fondateur créée pour ce profil."
+        } catch {
+            guard ServerFeature.isMissingServerObject(String(describing: error)) else { throw error }
+        }
+
+        let token = try await createInvitation(note: FounderInviteTarget.note(for: userId, text: note))
+        let conversation = try await API.directConversation(with: userId)
+        let inviter = try? await API.profile(try API.me())
+        try await API.send(conversation, body: FounderInviteTarget.message(
+            token: token, inviter: inviter?.name, note: note ?? ""
+        ))
+        await API.pushConversation(conversation)
+        return "Invitation créée et envoyée en message privé à la personne invitée."
     }
     static func certifications() async throws -> [AdminCertRequest] {
         try await Supa.base.rpc("owner_certification_requests").execute().value

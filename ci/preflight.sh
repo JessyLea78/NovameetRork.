@@ -77,6 +77,13 @@ check "aucune soumission App Store dans la CI" bash -c "! grep -rqE --exclude=pr
 check "script d'envoi limité à TestFlight" bash -c "grep -q 'upload-app' ci/upload-testflight.sh && ! grep -q 'submit-app' ci/upload-testflight.sh"
 check "aucune commande de migration Supabase dans la CI" bash -c "! grep -rqE 'db push|migration up|supabase link' .github ci/mac-validate.sh 2>/dev/null"
 
+echo "== Dérive du schéma de production (informatif, jamais bloquant) =="
+if python3 ci/schema-audit.py --quick >/tmp/nova-derive.txt 2>&1; then
+  sed 's/^/  /' /tmp/nova-derive.txt
+else
+  echo "  (audit non exécuté : réseau indisponible depuis cet environnement)"
+fi
+
 echo
 echo "Résultat : $PASS PASS, $FAIL ECHEC"
 [ "$FAIL" -eq 0 ]
