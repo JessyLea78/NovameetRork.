@@ -389,12 +389,13 @@ def main() -> int:
     # le relais le remplace par le bundle reellement compile au moment de l'export.
     relais = Path("/tmp/ci-shim")
     relais.mkdir(exist_ok=True)
-    source = Path(__file__).with_name("xcodebuild-shim.sh")
-    if source.exists():
-        cible = relais / "xcodebuild"
-        cible.write_text(source.read_text())
-        cible.chmod(0o755)
-        log(f"6ter) relais xcodebuild installé : {cible}")
+    for nom in ("xcodebuild-shim.sh", "verify-ipa.sh"):
+        source = Path(__file__).with_name(nom)
+        if source.exists():
+            cible = relais / ("xcodebuild" if nom.startswith("xcodebuild") else nom)
+            cible.write_text(source.read_text())
+            cible.chmod(0o755)
+            log(f"6ter) relais installé : {cible}")
 
     env = OUT / "signing.env"
     env.write_text(

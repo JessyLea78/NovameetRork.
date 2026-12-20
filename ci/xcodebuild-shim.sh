@@ -6,7 +6,11 @@
 # Ce relais remplace cette valeur par le bundle réellement compilé ($BUNDLE, fourni
 # par ci/setup-signing.py) avant de rendre la main à xcodebuild, sans rien changer
 # d'autre à la ligne de commande.
+export_dir=""
 for ((i = 1; i <= $#; i++)); do
+  if [ "${!i}" = "-exportPath" ]; then
+    j=$((i + 1)); export_dir="${!j}"
+  fi
   if [ "${!i}" = "-exportOptionsPlist" ]; then
     j=$((i + 1)); fichier="${!j}"
     if [ -n "$BUNDLE" ] && [ -f "$fichier" ]; then
@@ -16,4 +20,9 @@ for ((i = 1; i <= $#; i++)); do
     fi
   fi
 done
-exec /usr/bin/xcodebuild "$@"
+/usr/bin/xcodebuild "$@"
+statut=$?
+if [ "$statut" -eq 0 ] && [ -n "$export_dir" ]; then
+  bash /tmp/ci-shim/verify-ipa.sh "$export_dir" || statut=$?
+fi
+exit "$statut"
