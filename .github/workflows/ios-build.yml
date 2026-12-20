@@ -178,8 +178,32 @@ jobs:
           echo "Version envoyée : $VERSION ($BUILD)" | tee testflight.log
           # --upload-app dépose la build sur App Store Connect pour TestFlight.
           # Aucune option de soumission à la revue n'est utilisée ici, volontairement.
-          xcrun altool --upload-app -f "$IPA" -t ios \
-            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee -a testflight.log
+          if xcrun --find altool >/dev/null 2>&1; then
+            xcrun altool --upload-app -f "$IPA" -t ios \
+              --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee -a testflight.log
+          else
+            # Repli sans altool (retiré de certaines versions récentes de Xcode) :
+            # xcodebuild exporte ET téléverse directement vers App Store Connect.
+            # « destination = upload » n'est PAS une soumission App Store : c'est un dépôt TestFlight.
+            echo "altool absent : repli sur destination=upload" | tee -a testflight.log
+            python3 - "$RUNNER_TEMP/ExportOptions.plist" "$RUNNER_TEMP/ExportOptions-upload.plist" <<'PYFALLBACK'
+import sys, plistlib
+src, dst = sys.argv[1], sys.argv[2]
+with open(src, "rb") as fh:
+    opts = plistlib.load(fh)
+opts["destination"] = "upload"
+with open(dst, "wb") as fh:
+    plistlib.dump(opts, fh)
+PYFALLBACK
+            xcodebuild -exportArchive \
+              -archivePath "$RUNNER_TEMP/NovaMeet.xcarchive" \
+              -exportPath "$RUNNER_TEMP/export-upload" \
+              -exportOptionsPlist "$RUNNER_TEMP/ExportOptions-upload.plist" \
+              -allowProvisioningUpdates \
+              -authenticationKeyPath "$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8" \
+              -authenticationKeyID "$ASC_KEY_ID" \
+              -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tee -a testflight.log
+          fi
 
       # Boucle fermée : le journal est renvoyé dans la branche, donc lisible par l'agent
       # via git fetch — sans jeton API ni action de l'utilisateur.
