@@ -14,42 +14,38 @@
 -- fonctions concernées (`public, pg_temp` — pg_temp explicitement EN DERNIER).
 -- Les corps, les signatures, les valeurs de retour, les messages d'erreur, les
 -- droits (ACL) et les commentaires restent identiques. Une fonction dont l'état
--- antérieur n'est pas exactement `search_path=public` n'est PAS modifiée :
--- la migration s'arrête (rien n'est appliqué) pour inspection.
+-- antérieur n'est pas `search_path=public` n'est PAS modifiée : la migration
+-- s'arrête (rien n'est appliqué) pour inspection.
 --
--- PÉRIMÈTRE : 34 fonctions — les 2 garde-fous (`is_owner`, `assert_owner`) et les
--- 32 fonctions qui les appellent (administration, fondateurs, parrainage, lives,
--- récupération 2FA, réglages). Inventaire complet en tête de ce fichier.
+-- PÉRIMÈTRE : 35 fonctions.
+--   * 2 garde-fous ......... is_owner, assert_owner
+--   * 33 fonctions qui s'appuient sur eux :
+--       - administration (16) : admin_reschedule_post, admin_review_certification,
+--           admin_suspend_user, admin_unsuspend_user, owner_audit_log,
+--           owner_certification_requests, owner_founder_invitations, owner_founders,
+--           owner_network_stats, owner_overview, owner_recent_reports,
+--           owner_revoke_session, owner_scheduled_posts, owner_search_users,
+--           owner_sessions, owner_user_detail
+--       - récupération 2FA (3) : owner_2fa_recovery_consume,
+--           owner_2fa_recovery_generate, owner_2fa_recovery_status
+--       - fondateurs / rôles (8) : assign_personal_founder, create_editorial_profile,
+--           create_founder_invitation, create_founder_invitation_for_user,
+--           revoke_founder_invitation, founders_count, my_identities, profile_stats
+--       - comptes (2) : guard_birth_date, review_birth_date_correction
+--       - réglages / lives (3) : set_feature_flag, set_seasonal_theme, start_live
+--       - parrainage (1) : set_referral_status
 --
--- Vérification embarquée : refuse de valider si une seule fonction du périmètre
--- n'a pas `pg_temp` en dernier.
+-- GARDE-FOUS DE LA MIGRATION
+--   1. les 35 fonctions doivent exister, sinon la migration s'arrête (rien n'est appliqué) ;
+--   2. aucune fonction ne doit avoir un `search_path` autre que `public` (ou déjà durci) ;
+--   3. après application, les 35 doivent être en `public, pg_temp`, sinon tout est annulé.
+--
 -- Rollback : 51_harden_owner_search_path.rollback.sql (remet `search_path=public`).
 begin;
 
--- =====================================================================
--- Inventaire appliqué (34 fonctions)
---   * garde-fous ......... is_owner, assert_owner
---   * administration ..... admin_reschedule_post, admin_review_certification,
---                          admin_suspend_user, admin_unsuspend_user,
---                          owner_audit_log, owner_certification_requests,
---                          owner_founder_invitations, owner_founders,
---                          owner_network_stats, owner_overview,
---                          owner_recent_reports, owner_revoke_session,
---                          owner_scheduled_posts, owner_search_users,
---                          owner_sessions, owner_user_detail,
---                          owner_2fa_recovery_consume, owner_2fa_recovery_generate,
---                          owner_2fa_recovery_status
---   * fondateurs / rôles . assign_personal_founder, create_editorial_profile,
---                          create_founder_invitation,
---                          create_founder_invitation_for_user,
---                          revoke_founder_invitation, founders_count,
---                          my_identities, profile_stats
---   * comptes ............ guard_birth_date, review_birth_date_correction
---   * réglages / lives ... set_feature_flag, set_seasonal_theme, start_live
---   * parrainage ......... set_referral_status
--- =====================================================================
 do $maj$
 declare
+  -- Les 35 fonctions du périmètre (cette liste fait foi : 35 noms, aucun doublon).
   perimetre text[] := array[
     'is_owner','assert_owner',
     'admin_reschedule_post','admin_review_certification','admin_suspend_user','admin_unsuspend_user',
@@ -64,9 +60,28 @@ declare
     'set_feature_flag','set_seasonal_theme','start_live',
     'set_referral_status'
   ];
+  attendu constant int := 35;
+  manquantes text;
+  nb_manquantes int;
   r record;
-  n int := 0;
+  n int := 0;           -- fonctions effectivement durcies par cette exécution
+  conformes int := 0;   -- fonctions déjà en `public, pg_temp`
 begin
+  -- 1) Les 35 doivent exister. Une seule absence arrête tout, sans rien appliquer.
+  select count(*), string_agg(nom, ', ' order by nom)
+    into nb_manquantes, manquantes
+    from unnest(perimetre) as nom
+   where not exists (select 1
+                       from pg_proc p
+                      where p.pronamespace = 'public'::regnamespace
+                        and p.proname = nom);
+
+  if nb_manquantes > 0 then
+    raise exception '51 : % fonction(s) du périmètre absente(s) sur % : % — migration interrompue, rien n''est appliqué',
+      nb_manquantes, attendu, manquantes;
+  end if;
+
+  -- 2) Application : seul le search_path change (corps, signature, droits et ACL inchangés).
   for r in
     select p.oid::regprocedure as signature, p.proname, p.proconfig
       from pg_proc p
@@ -74,8 +89,7 @@ begin
        and p.proname = any (perimetre)
      order by p.proname
   loop
-    -- Précondition : état antérieur connu, sinon on n'applique rien du tout.
-    -- `search_path=public, pg_temp` est accepté pour rendre la migration rejouable.
+    -- Précondition : état antérieur connu. `public, pg_temp` est accepté (rejouable).
     if r.proconfig is null
        or array_to_string(r.proconfig, ',') not in ('search_path=public', 'search_path=public, pg_temp') then
       raise exception '51 : état inattendu pour % (proconfig=%) — migration interrompue, rien n''est appliqué',
@@ -83,19 +97,21 @@ begin
     end if;
 
     if array_to_string(r.proconfig, ',') = 'search_path=public' then
-      -- Seul le search_path change : corps, signature, droits et ACL inchangés.
       execute format('alter function %s set search_path to %L, %L', r.signature, 'public', 'pg_temp');
       n := n + 1;
+    else
+      conformes := conformes + 1;
     end if;
   end loop;
 
-  if not exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'is_owner')
-     or not exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'assert_owner') then
-    raise exception '51 : is_owner ou assert_owner absent — migration interrompue';
+  -- 3) Le compte doit tomber juste : 35 fonctions traitées, ni plus ni moins.
+  if n + conformes <> attendu then
+    raise exception '51 : % fonction(s) traitée(s) sur % attendues — migration interrompue, rien n''est appliqué',
+      n + conformes, attendu;
   end if;
 
-  raise notice '51 : % fonction(s) durcie(s) (pg_temp en dernier), % déjà conforme(s)',
-    n, (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = any (perimetre))- n;
+  raise notice '51 : % fonction(s) durcie(s) (pg_temp en dernier), % déjà conforme(s) — total % sur %',
+    n, conformes, n + conformes, attendu;
 end $maj$;
 
 -- =====================================================================
@@ -117,6 +133,7 @@ declare
     'set_feature_flag','set_seasonal_theme','start_live',
     'set_referral_status'
   ];
+  attendu constant int := 35;
   r record; cfg text; durcies int := 0;
 begin
   for r in
@@ -133,7 +150,11 @@ begin
     durcies := durcies + 1;
   end loop;
 
-  if durcies = 0 then raise exception '51 : aucune fonction trouvée pour le périmètre'; end if;
+  -- Les 35 fonctions doivent toutes être présentes et durcies.
+  if durcies <> attendu then
+    raise exception '51 : % fonction(s) du périmètre vérifiée(s), % attendue(s) — migration annulée',
+      durcies, attendu;
+  end if;
 
   -- Les garde-fous doivent rester SECURITY DEFINER et appelables par authenticated
   -- (les policies RLS s'appuient dessus) : rien d'autre n'a été modifié.
@@ -144,6 +165,8 @@ begin
   if not has_function_privilege('authenticated', 'public.is_owner(uuid)', 'EXECUTE') then
     raise exception '51 : authenticated a perdu EXECUTE sur is_owner (RLS cassée)';
   end if;
+
+  raise notice '51 : vérification OK — % fonctions en search_path=public, pg_temp', durcies;
 end $verif$;
 
 commit;

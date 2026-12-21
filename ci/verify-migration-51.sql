@@ -8,6 +8,7 @@
 -- 1) Inventaire : toute fonction du périmètre doit avoir pg_temp EN DERNIER
 do $inv$
 declare
+  -- La liste fait foi : 35 fonctions attendues.
   perimetre text[] := array[
     'is_owner','assert_owner',
     'admin_reschedule_post','admin_review_certification','admin_suspend_user','admin_unsuspend_user',
@@ -22,7 +23,7 @@ declare
     'set_feature_flag','set_seasonal_theme','start_live',
     'set_referral_status'
   ];
-  r record; cfg text; total int := 0; mauvaises text := '';
+  r record; cfg text; total int := 0; mauvaises text := ''; manquantes text := '';
 begin
   for r in select p.oid, p.proname, p.proconfig from pg_proc p
             where p.pronamespace = 'public'::regnamespace and p.proname = any (perimetre)
@@ -33,9 +34,13 @@ begin
       mauvaises := mauvaises || ' ' || r.proname;
     end if;
   end loop;
-  raise notice 'V1. inventaire : % fonction(s) presente(s), non durcies : % -> %',
-    total, coalesce(nullif(mauvaises,''), 'aucune'),
-    case when total >= 2 and mauvaises = '' then 'PASS' else 'ECHEC' end;
+  select string_agg(nom, ' ' order by nom) into manquantes
+    from unnest(perimetre) as nom
+   where not exists (select 1 from pg_proc p
+                      where p.pronamespace = 'public'::regnamespace and p.proname = nom);
+  raise notice 'V1. inventaire 35 fonctions : % presente(s), non durcies : %, absentes : % -> %',
+    total, coalesce(nullif(mauvaises,''), 'aucune'), coalesce(manquantes, 'aucune'),
+    case when total = 35 and mauvaises = '' then 'PASS' else 'ECHEC' end;
 end $inv$;
 
 -- 2) Un compte NON-OWNER ne peut pas usurper OWNER avec des tables temporaires

@@ -1,5 +1,6 @@
 -- Rollback de la migration 51 : remet `search_path=public` exactement comme avant.
 -- Les corps, signatures et droits n'ont jamais été modifiés par la 51.
+-- Périmètre identique à la migration : 35 fonctions.
 begin;
 do $rb$
 declare
@@ -17,8 +18,22 @@ declare
     'set_feature_flag','set_seasonal_theme','start_live',
     'set_referral_status'
   ];
+  attendu constant int := 35;
+  manquantes text;
+  nb_manquantes int;
   r record; n int := 0;
 begin
+  select count(*), string_agg(nom, ', ' order by nom)
+    into nb_manquantes, manquantes
+    from unnest(perimetre) as nom
+   where not exists (select 1 from pg_proc p
+                      where p.pronamespace = 'public'::regnamespace and p.proname = nom);
+
+  if nb_manquantes > 0 then
+    raise exception '51 rollback : % fonction(s) du périmètre absente(s) sur % : % — rollback interrompu',
+      nb_manquantes, attendu, manquantes;
+  end if;
+
   for r in
     select p.oid::regprocedure as signature
       from pg_proc p
@@ -28,6 +43,11 @@ begin
     execute format('alter function %s set search_path to %L', r.signature, 'public');
     n := n + 1;
   end loop;
+
+  if n <> attendu then
+    raise exception '51 rollback : % fonction(s) restaurée(s) sur % attendues — rollback interrompu', n, attendu;
+  end if;
+
   raise notice '51 rollback : % fonctions revenues à search_path=public', n;
 end $rb$;
 commit;
