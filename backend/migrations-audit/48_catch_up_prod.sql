@@ -297,7 +297,9 @@ begin
   if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
               where n.nspname = 'public' and p.proname = 'founder_overview') then
     begin
-      execute 'revoke all on function public.founder_overview() from anon';
+      -- PostgreSQL accorde EXECUTE à PUBLIC par défaut : révoquer seulement « anon »
+      -- ne protège rien. On révoque PUBLIC puis on ré-accorde aux comptes connectés.
+      execute 'revoke all on function public.founder_overview() from public, anon';
       execute 'grant execute on function public.founder_overview() to authenticated';
     exception when others then
       raise notice 'durcissement founder_overview ignore : %', sqlerrm;

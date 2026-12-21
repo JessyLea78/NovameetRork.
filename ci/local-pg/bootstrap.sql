@@ -1,0 +1,36 @@
+-- Réplique minimale du schéma Supabase nécessaire pour rejouer les migrations OWNER
+-- en local (aucune donnée de production, aucun accès distant).
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
+  if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+  if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;
+end $$;
+create schema if not exists auth;
+create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz);
+
+create or replace function auth.uid() returns uuid language sql stable as $$
+  select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+create or replace function auth.jwt() returns jsonb language sql stable as $$
+  select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $$;
+create or replace function auth.role() returns text language sql stable as $$
+  select coalesce(nullif(current_setting('request.jwt.claim.role', true), ''), 'anon') $$;
+
+create table app_roles (user_id uuid primary key references auth.users(id) on delete cascade,
+  role text not null, founder_number int, created_at timestamptz default now());
+create table profiles (id uuid primary key, is_editorial boolean default false, is_verified boolean default false,
+  managed_by uuid, show_last_seen boolean default true, show_online_status boolean default true);
+create table feature_flags (key text primary key, enabled boolean default false, enabled_at timestamptz);
+create table certification_requests (id uuid primary key default gen_random_uuid(), user_id uuid not null,
+  status text default 'pending', adult_confirmed boolean default false, created_at timestamptz default now());
+create table editorial_profiles (id uuid primary key default gen_random_uuid(), handle text);
+create table editorial_posts (id uuid primary key default gen_random_uuid(), body text);
+
+create or replace function public.is_owner(p uuid default auth.uid()) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from app_roles where user_id = p and role = 'owner') $$;
+
+alter table editorial_profiles enable row level security;
+alter table editorial_posts enable row level security;
+grant usage on schema public, auth to anon, authenticated;
+grant select on app_roles to authenticated;
