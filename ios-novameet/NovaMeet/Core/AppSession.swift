@@ -100,10 +100,17 @@ final class AppSession {
             profile = rows.first
             profileError = rows.isEmpty ? "Profil introuvable." : nil
             await PendingAvatar.uploadIfNeeded(session: self)
+            await settleReferral()
         } catch {
             print("[NovaMeet] loadProfile failed: \(error)")
             profileError = friendlyMessage(error)
         }
+    }
+
+    /// Point d'entrée unique : après chaque chargement de profil réussi, on tente
+    /// d'enregistrer un éventuel code de parrainage capté par lien.
+    private func settleReferral() async {
+        _ = await applyPendingReferralIfNeeded()
     }
 
     // MARK: - Email / password
@@ -245,6 +252,49 @@ final class AppSession {
     /// Current assurance level of the session ("aal1" or "aal2").
     func assuranceLevel() async -> String {
         (try? await Supa.auth.mfa.getAuthenticatorAssuranceLevel().currentLevel) ?? "aal1"
+    }
+
+    // MARK: - Parrainage (attribution réelle, côté serveur)
+
+    private static let pendingReferralKey = "novameet.pendingReferral"
+    private static let referralDonePrefix = "novameet.referralDone."
+
+    /// Code de parrainage capté par un lien, en attente d'être appliqué au compte.
+    var pendingReferral: String? {
+        get { UserDefaults.standard.string(forKey: Self.pendingReferralKey) }
+        set {
+            if let newValue, !newValue.isEmpty {
+                UserDefaults.standard.set(newValue, forKey: Self.pendingReferralKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: Self.pendingReferralKey)
+            }
+        }
+    }
+
+    /// Mémorise le code reçu par lien : il sera enregistré juste après la connexion
+    /// ou l'inscription, par `register_referral_by_username` (le serveur vérifie tout :
+    /// pas d'auto-parrainage, compte de moins de 2 jours, un seul parrainage).
+    func stageReferral(_ code: String) {
+        let clean = code.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        pendingReferral = clean
+    }
+
+    /// Applique le code mémorisé une seule fois par compte. Renvoie le message à afficher.
+    @discardableResult
+    func applyPendingReferralIfNeeded() async -> (text: String, isError: Bool)? {
+        guard let accountId, let code = pendingReferral else { return nil }
+        let doneKey = Self.referralDonePrefix + accountId.uuidString.lowercased()
+        guard !UserDefaults.standard.bool(forKey: doneKey) else { return nil }
+        do {
+            let outcome = try await FoundersAPI.registerReferral(username: code)
+            pendingReferral = nil
+            UserDefaults.standard.set(true, forKey: doneKey)
+            return FoundersAPI.referralMessage(ok: outcome.ok, reason: outcome.reason)
+        } catch {
+            // Un échec réseau ne consomme pas le code : il sera retenté à la prochaine connexion.
+            return (friendlyMessage(error), true)
+        }
     }
 
     /// Switches the active identity. The server is the only judge: `acting_uid()`

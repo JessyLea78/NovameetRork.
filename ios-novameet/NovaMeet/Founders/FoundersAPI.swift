@@ -73,6 +73,43 @@ enum FoundersAPI {
         return try await Supa.base.rpc("register_referral_by_username", params: P(p_username: username)).execute().value
     }
 
+    // MARK: - Tableau de parrainage (option A : aucun traçage de clics)
+
+    nonisolated struct ReferralBoard: Decodable, Sendable {
+        let code: String
+        let attributed: Int
+        let confirmed: Int
+        let pending: Int
+        let validated: Int
+        let rejected: Int
+        let last_at: Date?
+    }
+
+    /// Ses cinq compteurs réels : comptes attribués, inscriptions confirmées (e-mail
+    /// vérifié), en attente, validés, refusés. Le serveur n'accepte que le fondateur
+    /// lui-même (ou le OWNER) : `founder_required` sinon.
+    static func referralBoard() async throws -> ReferralBoard {
+        try await Supa.base.rpc("founder_referral_board").execute().value
+    }
+
+    nonisolated struct OwnerReferralRow: Decodable, Sendable, Identifiable {
+        let founder_number: Int
+        let user_id: UUID
+        let username: String?
+        let display_name: String?
+        let attributed: Int
+        let confirmed: Int
+        let pending: Int
+        let validated: Int
+        let rejected: Int
+        var id: UUID { user_id }
+    }
+
+    /// Vue globale OWNER (chaque fondateur et ses résultats). `assert_owner()` côté serveur.
+    static func ownerReferralOverview() async throws -> [OwnerReferralRow] {
+        try await Supa.base.rpc("owner_referral_overview").execute().value
+    }
+
     static func coinBalance() async -> Int64 {
         (try? await Supa.base.rpc("nova_coin_balance").execute().value) ?? 0
     }

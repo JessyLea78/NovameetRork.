@@ -40,6 +40,31 @@ enum NovaLinks {
         return UUID(uuidString: raw)
     }
 
+    /// Lien de parrainage personnel d'un membre : `novameet://r/<identifiant>`.
+    /// Le schéma `novameet` est déjà déclaré dans Info.plist : aucun entitlement,
+    /// aucune nouvelle signature. Le code (l'identifiant public) est vérifié par le
+    /// serveur au moment de l'enregistrement du parrainage.
+    static func referral(_ username: String) -> URL {
+        let clean = username.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        return URL(string: "novameet://r/\(clean)") ?? URL(string: "novameet://r")!
+    }
+
+    /// Extrait un identifiant de parrainage de `novameet://r/<u>` ou `https://<site>/r/<u>`.
+    /// Ne renvoie rien pour les invitations fondateur (`/i/…`) : les deux parcours restent distincts.
+    static func referralCode(from url: URL) -> String? {
+        let host = url.host?.lowercased() ?? ""
+        let parts = url.pathComponents.filter { $0 != "/" }
+        let raw: String?
+        if url.scheme == "novameet", host == "r" { raw = parts.first }
+        else if host == Supa.webHost, parts.count == 2, parts[0] == "r" { raw = parts[1] }
+        else if host == "jessylea78.github.io", parts.count == 3, parts[0] == "novameet-site", parts[1] == "r" {
+            raw = parts[2]
+        } else { raw = nil }
+        guard let raw, raw.count >= 2, raw.count <= 40,
+              raw.allSatisfy({ $0.isLetter || $0.isNumber || "_.".contains($0) }) else { return nil }
+        return raw
+    }
+
     /// Extracts an invitation code from `https://<site>/i/<code>` or `novameet://invite/<code>`.
     static func inviteCode(from url: URL) -> String? {
         let host = url.host?.lowercased() ?? ""

@@ -34,3 +34,23 @@ alter table editorial_profiles enable row level security;
 alter table editorial_posts enable row level security;
 grant usage on schema public, auth to anon, authenticated;
 grant select on app_roles to authenticated;
+
+-- Stubs complémentaires (réplica locale) : événements et référents
+create table if not exists notifications (id uuid primary key default gen_random_uuid(),
+  user_id uuid, actor_id uuid, kind text, body text, read boolean default false,
+  created_at timestamptz default now());
+create table if not exists referrals (id uuid primary key default gen_random_uuid(),
+  referrer_id uuid, referred_id uuid unique, status text default 'pending',
+  status_reason text, created_at timestamptz default now());
+create table if not exists posts (id uuid primary key default gen_random_uuid(), user_id uuid,
+  kind text default 'photo', caption text, view_count int default 0, like_count int default 0,
+  comment_count int default 0, created_at timestamptz default now());
+create table if not exists likes (post_id uuid, user_id uuid, created_at timestamptz default now());
+create table if not exists comments (post_id uuid, user_id uuid, created_at timestamptz default now());
+create table if not exists follows (follower_id uuid, following_id uuid, created_at timestamptz default now());
+create table if not exists post_view_days (post_id uuid, day date default current_date, views int default 0);
+create table if not exists profile_visits (profile_id uuid, day date default current_date);
+create table if not exists post_shares (post_id uuid, day date default current_date);
+alter table profiles add column if not exists username text;
+alter table profiles add column if not exists display_name text;
+alter table profiles add column if not exists avatar_url text;

@@ -409,6 +409,21 @@ struct MainTabView: View {
 
     /// NovaMeet post links (Universal Links or the app's own scheme) open the post in the app.
     private func openLink(_ url: URL) {
+        // Parrainage d'abord : `novameet://r/<identifiant>` ne doit jamais être confondu
+        // avec une invitation fondateur (`/i/<code>`).
+        if let referral = NovaLinks.referralCode(from: url) {
+            session.stageReferral(referral)
+            Task {
+                if let message = await session.applyPendingReferralIfNeeded() {
+                    session.authNotice = message.text
+                } else if session.accountId != nil {
+                    session.authNotice = "Votre code de parrainage @\(referral) a été enregistré."
+                } else {
+                    session.authNotice = "Code de parrainage @\(referral) mémorisé : il sera appliqué après votre inscription."
+                }
+            }
+            return
+        }
         if let code = NovaLinks.inviteCode(from: url) {
             router.invite = IdentifiableString(value: code)
             return

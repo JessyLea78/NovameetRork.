@@ -423,6 +423,7 @@
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "NovaMeet utilise votre position uniquement si vous ajoutez un lieu à une story, pour afficher le nom de votre ville. Votre position précise n'est jamais publiée.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "NovaMeet utilise le micro pendant vos appels vocaux et vidéo et pour enregistrer le son des vidéos que vous filmez pour une conversation ou une story, ainsi que les sons personnels que vous enregistrez vous-même pour vos stories.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "NovaMeet enregistre dans votre photothèque les photos et vidéos que vous choisissez de télécharger.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "NovaMeet lit votre photothèque uniquement pour vous laisser choisir la photo ou la vidéo que vous publiez ou envoyez dans une conversation. Aucune photo n'est lue sans que vous la sélectionniez.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -465,6 +466,7 @@
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "NovaMeet utilise votre position uniquement si vous ajoutez un lieu à une story, pour afficher le nom de votre ville. Votre position précise n'est jamais publiée.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "NovaMeet utilise le micro pendant vos appels vocaux et vidéo et pour enregistrer le son des vidéos que vous filmez pour une conversation ou une story, ainsi que les sons personnels que vous enregistrez vous-même pour vos stories.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "NovaMeet enregistre dans votre photothèque les photos et vidéos que vous choisissez de télécharger.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "NovaMeet lit votre photothèque uniquement pour vous laisser choisir la photo ou la vidéo que vous publiez ou envoyez dans une conversation. Aucune photo n'est lue sans que vous la sélectionniez.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
