@@ -182,7 +182,7 @@ struct SecurityView: View {
         }
         loading = false
         presenceLabel = OwnerBiometrics.userPresenceLabel()
-        ownerGuard = session.userId.map { OwnerBiometrics.isBound(accountId: $0) } ?? false
+        ownerGuard = session.userId.map { OwnerBiometrics.isProtectionEnabled(accountId: $0) } ?? false
     }
 
     private func start() {
