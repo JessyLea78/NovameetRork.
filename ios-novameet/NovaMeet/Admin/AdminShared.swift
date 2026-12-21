@@ -17,7 +17,7 @@ struct AdminMFABanner: View {
                     Text("Vérification en deux étapes requise")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(.white)
-                    Text("Le serveur refuse cette action : la base de production exige encore une session vérifiée en deux étapes pour les opérations OWNER (règle posée par la migration 16, retirée par la migration 45 — non appliquée). L'application, elle, n'impose aucune 2FA, et Face ID ne peut pas remplacer cette vérification côté serveur. Deux issues : activer la 2FA ci-dessous (déblocage immédiat), ou faire appliquer la migration 45 pour que la 2FA redevienne facultative.")
+                    Text("La 2FA est facultative et n'est jamais exigée par l'application : les fonctions du Centre OWNER vérifient votre rôle, pas un second facteur. Ce message n'apparaît que si vous avez vous-même activé un code à usage unique et que le serveur demande de le valider. Vous pouvez aussi désactiver la 2FA dans Sécurité si vous ne voulez plus de ce facteur.")
                         .font(.subheadline)
                         .foregroundStyle(Nova.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -40,8 +40,30 @@ struct AdminMFABanner: View {
     }
 }
 
-/// Error section used by every admin screen: the 2FA banner when the server
-/// asked for it, otherwise the real server message (in French) + retry.
+/// Refus de droits : distinct d'une demande de 2FA. Le serveur vérifie le rôle
+/// OWNER ; un compte non-OWNER est refusé même s'il a activé la 2FA.
+struct AdminForbiddenBanner: View {
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "hand.raised.fill").foregroundStyle(Nova.danger)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Action réservée au compte OWNER")
+                    .font(.subheadline.weight(.bold)).foregroundStyle(.white)
+                Text("Le serveur a refusé cette opération : elle demande le rôle OWNER et ses autorisations. Aucune 2FA n'est en cause, et Face ID ne peut pas l'autoriser à votre place.")
+                    .font(.subheadline).foregroundStyle(Nova.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .background(Nova.danger.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Nova.danger.opacity(0.45), lineWidth: 1))
+    }
+}
+
+/// Error section used by every admin screen: the 2FA banner only when the server
+/// really asked for a second factor, the rights banner for a refusal, otherwise
+/// the real server message (in French) + retry.
 struct AdminErrorSection: View {
     let error: Error
     var onRetry: (() -> Void)? = nil
@@ -49,6 +71,8 @@ struct AdminErrorSection: View {
     var body: some View {
         if AdminAPI.isMFAError(error) {
             AdminMFABanner()
+        } else if AdminAPI.isForbiddenError(error) {
+            AdminForbiddenBanner()
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 ErrorBanner(message: friendlyMessage(error))

@@ -212,7 +212,7 @@ struct CertificationView: View {
             await load()
         } catch {
             let m = "\(error)"
-            info = m.contains("mfa_required") ? "Reconnectez-vous avec votre code 2FA puis réessayez."
+            info = m.contains("mfa_required") ? "Validez votre code à usage unique (2FA activée sur votre compte) puis réessayez."
                 : m.contains("request_already_pending") ? "Une demande est déjà en cours."
                 : m.contains("too_many_requests") ? "Trop de demandes récentes, réessayez plus tard."
                 : m.contains("already_verified") ? "Votre compte est déjà certifié."

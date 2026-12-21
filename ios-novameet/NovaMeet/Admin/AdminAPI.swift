@@ -158,11 +158,26 @@ nonisolated struct ScheduledPostRow: Decodable, Identifiable, Hashable, Sendable
 // MARK: - API
 
 enum AdminAPI {
-    /// True when the server refused the call for missing 2FA / not OWNER (mfa_required, forbidden, 42501).
+    /// Vrai **uniquement** quand le serveur demande explicitement une étape 2FA.
+    /// Depuis la migration 45, la 2FA n'est plus exigée pour les opérations OWNER :
+    /// ce cas ne peut survenir que si l'OWNER a lui-même activé un facteur TOTP.
     static func isMFAError(_ error: Error) -> Bool {
-        let s = (String(describing: error) + " " + ((error as? LocalizedError)?.errorDescription ?? "")).lowercased()
-        return s.contains("mfa_required") || s.contains("forbidden") || s.contains("42501")
-            || s.contains("aal2") || s.contains("mfa") || s.contains("row-level security")
+        let s = message(error)
+        return s.contains("mfa_required") || s.contains("aal2")
+    }
+
+    /// Vrai quand le serveur refuse pour une raison de **droits** (rôle, RLS, privilège).
+    /// Ne doit jamais être présenté comme une demande de 2FA : c'est le rôle OWNER que
+    /// le serveur vérifie, et un compte non-OWNER est refusé même avec 2FA.
+    static func isForbiddenError(_ error: Error) -> Bool {
+        guard !isMFAError(error) else { return false }
+        let s = message(error)
+        return s.contains("forbidden") || s.contains("42501") || s.contains("permission denied")
+            || s.contains("row-level security") || s.contains("acting_forbidden")
+    }
+
+    private static func message(_ error: Error) -> String {
+        (String(describing: error) + " " + ((error as? LocalizedError)?.errorDescription ?? "")).lowercased()
     }
 
     static func overview() async throws -> OwnerOverview {
