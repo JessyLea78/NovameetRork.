@@ -172,11 +172,11 @@ nonisolated struct ScheduledPostRow: Decodable, Identifiable, Hashable, Sendable
 // MARK: - API
 
 enum AdminAPI {
-    /// True when the server refused the call for missing 2FA / not OWNER (mfa_required, forbidden, 42501).
+    /// True only when the server explicitly requires MFA. Generic authorization failures are not MFA errors.
     static func isMFAError(_ error: Error) -> Bool {
         let s = (String(describing: error) + " " + ((error as? LocalizedError)?.errorDescription ?? "")).lowercased()
-        return s.contains("mfa_required") || s.contains("forbidden") || s.contains("42501")
-            || s.contains("aal2") || s.contains("mfa") || s.contains("row-level security")
+        return s.contains("mfa_required") || s.contains("aal2") || s.contains("mfa factor")
+            || s.contains("mfa verification")
     }
 
     static func overview() async throws -> OwnerOverview {
