@@ -254,6 +254,29 @@ final class AppSession {
         (try? await Supa.auth.mfa.getAuthenticatorAssuranceLevel().currentLevel) ?? "aal1"
     }
 
+    // MARK: - Founder invitation links (deferred until the recipient is signed in)
+
+    private static let pendingFounderInviteKey = "novameet.pendingFounderInvite"
+
+    var pendingFounderInvite: String? {
+        get { UserDefaults.standard.string(forKey: Self.pendingFounderInviteKey) }
+        set {
+            if let newValue, !newValue.isEmpty {
+                UserDefaults.standard.set(newValue, forKey: Self.pendingFounderInviteKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: Self.pendingFounderInviteKey)
+            }
+        }
+    }
+
+    func stageFounderInvite(_ code: String) {
+        let clean = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard clean.count == 64 ? NovaLinks.isLongInviteToken(clean) : NovaLinks.isShortCode(clean) else { return }
+        pendingFounderInvite = clean
+    }
+
+    func clearFounderInvite() { pendingFounderInvite = nil }
+
     // MARK: - Parrainage (attribution réelle, côté serveur)
 
     private static let pendingReferralKey = "novameet.pendingReferral"

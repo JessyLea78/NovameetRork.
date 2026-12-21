@@ -193,6 +193,22 @@ struct FounderSpaceView: View {
                 }
                 .buttonStyle(PressableStyle())
 
+                NavigationLink(value: Route.myFounderInvitations) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "envelope.badge.fill").foregroundStyle(Nova.founderGold)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Mes invitations fondateur").font(.headline).foregroundStyle(.white)
+                            Text("Lire, accepter ou refuser une invitation adressée à ce compte").font(.caption).foregroundStyle(.white.opacity(0.6))
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(Nova.founderGold.opacity(0.7))
+                    }
+                    .padding(16)
+                    .background(Nova.founderCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Nova.founderGold.opacity(0.35), lineWidth: 1))
+                }
+                .buttonStyle(PressableStyle())
+
                 if roles.isOwner { ownerShortcuts }
 
                 NavigationLink(value: Route.rewards) {

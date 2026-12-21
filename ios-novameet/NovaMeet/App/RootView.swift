@@ -42,6 +42,7 @@ struct RootView: View {
         if Supa.isAuthCallback(url) {
             Task { await session.handleAuthCallback(url) }
         } else {
+            if let code = NovaLinks.inviteCode(from: url) { session.stageFounderInvite(code) }
             session.pendingLink = url
         }
     }
@@ -229,6 +230,10 @@ struct MainTabView: View {
         .environment(router)
         .environment(badges)
         .id(session.userId)
+        .task(id: session.accountId) {
+            guard session.accountId != nil, let code = session.pendingFounderInvite else { return }
+            router.invite = IdentifiableString(value: code)
+        }
         .task { await badges.start(userId: session.accountId) }
         .task(id: session.accountId) {
             // Rôle serveur pour afficher « Centre OWNER » sur iPad uniquement si OWNER.
@@ -425,6 +430,7 @@ struct MainTabView: View {
             return
         }
         if let code = NovaLinks.inviteCode(from: url) {
+            session.stageFounderInvite(code)
             router.invite = IdentifiableString(value: code)
             return
         }

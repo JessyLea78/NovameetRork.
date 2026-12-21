@@ -93,13 +93,27 @@ nonisolated struct FounderInvitationRow: Decodable, Identifiable, Hashable, Send
     let used_by: UUID?
     let used_at: Date?
     let revoked_at: Date?
+    let invited_user_id: UUID?
+    let invited_username: String?
+    let refused_at: Date?
+    let short_code: String?
+    let statut: String?
     var statusText: String {
+        switch statut {
+        case "acceptee": return "Acceptée"
+        case "refusee": return "Refusée"
+        case "annulee": return "Annulée"
+        case "expiree": return "Expirée"
+        case "en_attente": return "En attente"
+        default: break
+        }
         if used_at != nil { return "Utilisée" }
+        if refused_at != nil { return "Refusée" }
         if revoked_at != nil { return "Révoquée" }
         if let e = expires_at, e < Date() { return "Expirée" }
         return "Active"
     }
-    var isActive: Bool { used_at == nil && revoked_at == nil && (expires_at ?? .distantFuture) >= Date() }
+    var isActive: Bool { used_at == nil && refused_at == nil && revoked_at == nil && (expires_at ?? .distantFuture) >= Date() }
 }
 
 nonisolated struct AdminCertRequest: Decodable, Identifiable, Hashable, Sendable {
@@ -195,6 +209,9 @@ enum AdminAPI {
     static func createInvitation(note: String?) async throws -> String {
         struct P: Encodable, Sendable { let p_note: String? }
         return try await Supa.base.rpc("create_founder_invitation", params: P(p_note: note)).execute().value
+    }
+    static func createInvitationShare(note: String?) async throws -> FounderShareResult {
+        try await FoundersAPI.createFounderInvitationShare(note: note)
     }
     static func revokeInvitation(_ id: UUID) async throws {
         _ = try await Supa.base.rpc("revoke_founder_invitation", params: ["p_id": id.uuidString]).execute()

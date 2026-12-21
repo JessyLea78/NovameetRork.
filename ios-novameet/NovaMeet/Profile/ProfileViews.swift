@@ -106,6 +106,9 @@ struct ProfileScreen: View {
                     identity
                     statsRow
                     buttons
+                    if isMe, session.accountId != nil, session.userId == session.accountId {
+                        FounderEnvelopeCard().padding(.horizontal, 16)
+                    }
                     HighlightsRowView(userId: profile.id)
                     tabPicker
                     grid

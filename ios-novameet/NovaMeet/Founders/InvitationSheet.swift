@@ -79,8 +79,8 @@ struct InvitationSheet: View {
         guard !raw.isEmpty else { return }
         busy = true
         defer { busy = false }
-        if raw.count == 64, raw.allSatisfy({ $0.isHexDigit }) {
-            await claimFounder(raw.lowercased())
+        if NovaLinks.isShortCode(raw) || NovaLinks.isLongInviteToken(raw) {
+            await claimFounder(NovaLinks.isShortCode(raw) ? raw.uppercased() : raw)
         } else {
             await registerReferral(raw)
         }
@@ -89,10 +89,17 @@ struct InvitationSheet: View {
     private func claimFounder(_ token: String) async {
         do {
             let result = try await FoundersAPI.claimFounder(token: token)
+            guard result.ok != false else {
+                notice = FoundersAPI.claimErrorMessage(reason: result.reason)
+                noticeIsError = true
+                Haptics.error()
+                return
+            }
+            session.clearFounderInvite()
             await roles.refresh(accountId: session.accountId)
             let number = result.founder_number ?? roles.badge.founder_number
             claimedNumber = number
-            // Exclusive welcome notification (local; migration 24 adds the in-app one server-side).
+            // The backend inserts the durable in-app notification; preserve the existing local welcome.
             FounderWelcome.deliver(number: number)
             notice = "Invitation acceptée ! Vous faites désormais partie des 100 membres fondateurs de NovaMeet."
             noticeIsError = false

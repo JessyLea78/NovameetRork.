@@ -65,16 +65,39 @@ enum NovaLinks {
         return raw
     }
 
-    /// Extracts an invitation code from `https://<site>/i/<code>` or `novameet://invite/<code>`.
+    /// Extracts either the canonical founder-invite query, the legacy custom scheme,
+    /// or a universal /i/<code> link. The token's case is preserved (hashes are case-sensitive).
     static func inviteCode(from url: URL) -> String? {
         let host = url.host?.lowercased() ?? ""
         let parts = url.pathComponents.filter { $0 != "/" }
+        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        let queryValue = components?.queryItems?.first(where: { $0.name == "code" || $0.name == "token" })?.value
         let raw: String?
-        if url.scheme == "novameet", host == "invite" { raw = parts.first }
+        if url.scheme == "novameet", host == "founder-invite" { raw = queryValue }
+        else if url.scheme == "novameet", host == "invite" { raw = parts.first ?? queryValue }
         else if host == Supa.webHost, parts.count == 2, parts[0] == "i" { raw = parts[1] }
+        else if host == "jessylea78.github.io", parts.count == 3, parts[0] == "novameet-site", parts[1] == "i" { raw = parts[2] }
         else { raw = nil }
-        guard let raw, raw.count >= 4, raw.count <= 64, raw.allSatisfy({ $0.isLetter || $0.isNumber || "-_.".contains($0) }) else { return nil }
+        guard let raw, raw.count >= 4, raw.count <= 64,
+              raw.allSatisfy({ $0.isLetter || $0.isNumber || "-_.".contains($0) }) else { return nil }
         return raw
+    }
+
+    static func founderInviteScheme(_ code: String) -> URL? {
+        var components = URLComponents()
+        components.scheme = "novameet"
+        components.host = "founder-invite"
+        components.queryItems = [URLQueryItem(name: isShortCode(code) ? "code" : "token", value: code)]
+        return components.url
+    }
+
+    /// Codes are generated from ABCDEFGHJKLMNPQRSTUVWXYZ23456789 (8 chars).
+    static func isShortCode(_ value: String) -> Bool {
+        value.count == 8 && value.uppercased().allSatisfy { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".contains($0) }
+    }
+
+    static func isLongInviteToken(_ value: String) -> Bool {
+        value.count == 64 && value.allSatisfy(\.isHexDigit)
     }
 
     static func mail(_ address: String, subject: String) -> URL {

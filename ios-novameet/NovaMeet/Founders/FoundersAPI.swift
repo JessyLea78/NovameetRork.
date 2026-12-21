@@ -4,8 +4,33 @@ import Supabase
 // MARK: - Server payloads (nonisolated: decoded from the backend)
 
 nonisolated struct FounderClaimResult: Decodable, Sendable {
+    let ok: Bool?
+    let reason: String?
     let role: String?
     let founder_number: Int?
+}
+
+nonisolated struct FounderInvitationMessage: Decodable, Identifiable, Hashable, Sendable {
+    let id: UUID
+    let note: String?
+    let created_at: Date?
+    let expires_at: Date?
+    let viewed_at: Date?
+    let used_at: Date?
+    let refused_at: Date?
+    let revoked_at: Date?
+    let sender_id: UUID?
+    let sender_username: String?
+    let sender_display_name: String?
+    let sender_avatar_url: String?
+    let statut: String
+    let unread: Bool
+}
+
+nonisolated struct FounderShareResult: Decodable, Sendable {
+    let code: String
+    let token: String
+    let expires_in_days: Int
 }
 
 nonisolated struct ReferralHistoryItem: Decodable, Sendable, Identifiable {
@@ -50,9 +75,55 @@ nonisolated struct CoinLedgerRow: Decodable, Sendable, Identifiable {
 }
 
 enum FoundersAPI {
+    /// Claims either the legacy 64-character token or the new eight-character code.
+    /// The legacy RPC remains a fallback only when the new server function is absent.
     static func claimFounder(token: String) async throws -> FounderClaimResult {
-        struct P: Encodable, Sendable { let p_token: String }
-        return try await Supa.base.rpc("claim_founder", params: P(p_token: token)).execute().value
+        struct P: Encodable, Sendable { let p_code: String }
+        do {
+            return try await Supa.base.rpc("claim_founder_code", params: P(p_code: token)).execute().value
+        } catch {
+            guard ServerFeature.isMissingServerObject(String(describing: error)) else { throw error }
+            struct LegacyP: Encodable, Sendable { let p_token: String }
+            return try await Supa.base.rpc("claim_founder", params: LegacyP(p_token: token)).execute().value
+        }
+    }
+
+    static func myFounderInvitations() async throws -> [FounderInvitationMessage] {
+        try await Supa.base.rpc("my_founder_invitations").execute().value
+    }
+
+    static func markFounderInvitationSeen(id: UUID) async throws {
+        _ = try await Supa.base.rpc("mark_founder_invitation_seen", params: ["p_id": id.uuidString]).execute()
+    }
+
+    static func acceptFounderInvitation(id: UUID) async throws -> FounderClaimResult {
+        try await Supa.base.rpc("accept_founder_invitation", params: ["p_id": id.uuidString]).execute().value
+    }
+
+    static func refuseFounderInvitation(id: UUID, reason: String?) async throws {
+        struct P: Encodable, Sendable { let p_id: String; let p_reason: String? }
+        _ = try await Supa.base.rpc("refuse_founder_invitation", params: P(p_id: id.uuidString, p_reason: reason)).execute()
+    }
+
+    static func createFounderInvitationShare(note: String?) async throws -> FounderShareResult {
+        struct P: Encodable, Sendable { let p_note: String? }
+        return try await Supa.base.rpc("create_founder_invitation_share", params: P(p_note: note)).execute().value
+    }
+
+    static func claimErrorMessage(reason: String?) -> String {
+        switch reason {
+        case "invalid_invitation": return "Cette invitation fondateur est invalide ou a expiré."
+        case "already_member": return "Votre compte fait déjà partie des membres fondateurs."
+        case "founders_full": return "Les 100 places de membres fondateurs sont toutes attribuées."
+        case "invitation_reservee": return "Cette invitation est réservée à un autre compte. Connectez-vous au compte destinataire."
+        case "too_many_attempts": return "Trop de tentatives. Réessayez dans quelques minutes."
+        case "invitation_deja_acceptee": return "Cette invitation a déjà été acceptée."
+        case "invitation_refusee", "invitation_deja_refusee": return "Cette invitation a déjà été refusée."
+        case "invitation_annulee": return "Cette invitation a été annulée par son expéditeur."
+        case "invitation_expiree": return "Cette invitation a expiré."
+        case "founder_required": return "Cette action est réservée aux membres fondateurs."
+        default: return "Impossible de traiter cette invitation pour le moment. Réessayez plus tard."
+        }
     }
 
     nonisolated struct Overview: Decodable, Sendable { let members: Int; let remaining: Int; let capacity: Int }
@@ -147,6 +218,12 @@ enum FoundersAPI {
         if raw.contains("invalid_invitation") { return "Cette invitation fondateur est invalide ou a expiré." }
         if raw.contains("already_member") { return "Votre compte fait déjà partie des membres fondateurs." }
         if raw.contains("founders_full") { return "Les 100 places de membres fondateurs sont toutes attribuées." }
+        if raw.contains("invitation_reservee") { return claimErrorMessage(reason: "invitation_reservee") }
+        if raw.contains("too_many_attempts") { return claimErrorMessage(reason: "too_many_attempts") }
+        if raw.contains("invitation_deja_acceptee") { return claimErrorMessage(reason: "invitation_deja_acceptee") }
+        if raw.contains("invitation_refusee") || raw.contains("invitation_deja_refusee") { return claimErrorMessage(reason: "invitation_refusee") }
+        if raw.contains("invitation_annulee") { return claimErrorMessage(reason: "invitation_annulee") }
+        if raw.contains("invitation_expiree") { return claimErrorMessage(reason: "invitation_expiree") }
         if raw.contains("forbidden") { return "Connectez-vous pour utiliser cette invitation." }
         return friendlyMessage(error)
     }

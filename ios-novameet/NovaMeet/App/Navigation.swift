@@ -33,6 +33,8 @@ enum Route: Hashable {
     case security
     case ownerAdmin
     case founderSpace
+    case myFounderInvitations
+    case ownerFounderInvitations
     case rewards
     case referral
     case live
@@ -231,6 +233,8 @@ extension View {
                 case .security: SecurityView()
                 case .ownerAdmin: OwnerGuard { OwnerAdminView() }
                 case .founderSpace: OwnerGuard(gateOwnerOnly: true) { FounderSpaceView() }
+                case .myFounderInvitations: MyFounderInvitationsView()
+                case .ownerFounderInvitations: OwnerGuard { AdminInvitationsView() }
                 case .rewards: NovaRewardsView()
                 case .referral: ReferralView()
                 case .live: LiveHubView()

@@ -119,6 +119,10 @@ struct NotificationsView: View {
                 if let roomId = await pendingRoomId(hostId: actor.id) { return .room(roomId) }
             }
             return .unavailable
+        case "founder_invitation":
+            return .myFounderInvitations
+        case "founder_accepted", "founder_refused":
+            return .ownerFounderInvitations
         case "founder_welcome":
             return .founderSpace
         case "world":
@@ -204,7 +208,13 @@ struct NotificationsView: View {
             return AttributedString(label + " de ") + name
         }
         let rest: String
-        if n.kind == "collab_invite" {
+        if n.kind == "founder_invitation" {
+            rest = " vous a envoyé une invitation fondateur. Ouvrez votre enveloppe pour répondre."
+        } else if n.kind == "founder_accepted" {
+            rest = " a accepté votre invitation fondateur."
+        } else if n.kind == "founder_refused" {
+            rest = " a refusé votre invitation fondateur."
+        } else if n.kind == "collab_invite" {
             rest = " vous invite à collaborer sur une publication"
         } else if n.kind == "collab_response" {
             rest = n.body == "collaboration_refusee" ? " a refusé votre invitation à collaborer" : " a accepté votre invitation à collaborer"
@@ -239,6 +249,9 @@ struct NotificationsView: View {
         case "call": "phone.fill"
         case "invite": "gamecontroller.fill"
         case "founder_welcome": "crown.fill"
+        case "founder_invitation": "envelope.badge.fill"
+        case "founder_accepted": "checkmark.seal.fill"
+        case "founder_refused": "envelope.badge"
         case "live": "dot.radiowaves.left.and.right"
         case "live_cohost": "person.2.fill"
         case "collab_invite", "collab_response": "person.2.fill"
@@ -254,7 +267,7 @@ struct NotificationsView: View {
         case "follow": Nova.violet
         case "call": Nova.danger
         case "invite": Nova.violet
-        case "founder_welcome": Nova.founderGold
+        case "founder_welcome", "founder_invitation", "founder_accepted", "founder_refused": Nova.founderGold
         case "live", "live_cohost": Nova.danger
         case "collab_invite", "collab_response": Nova.violet
         case "channel_post": Nova.cyan

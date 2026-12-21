@@ -21,7 +21,11 @@ export const Route = createFileRoute("/i/$code")({
 
 function Invite() {
   const { code } = Route.useParams();
-  const clean = code.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40).toUpperCase();
+  // Short codes are case-insensitive; the legacy 64-hex token is case-sensitive.
+  const safe = code.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+  const isLongToken = /^[0-9a-fA-F]{64}$/.test(safe);
+  const clean = isLongToken ? safe : safe.toUpperCase();
+  const appLink = `novameet://founder-invite?${isLongToken ? "token" : "code"}=${encodeURIComponent(clean)}`;
   const [copied, setCopied] = useState(false);
   return (
     <NovaShell>
@@ -42,7 +46,7 @@ function Invite() {
       <p className="mt-2 text-xs" style={muted}>
         {copied ? "Code copié ✅" : "Touchez le code pour le copier"}
       </p>
-      <NovaButton href={`novameet://invite/${clean}`}>Ouvrir NovaMeet</NovaButton>
+      <NovaButton href={appLink}>Ouvrir NovaMeet</NovaButton>
       <a
         href="https://apps.apple.com/app/id6832345986"
         className="mt-3 inline-flex w-full items-center justify-center rounded-2xl border px-5 py-4 text-base font-semibold text-white"

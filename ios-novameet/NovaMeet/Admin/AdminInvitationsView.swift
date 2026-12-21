@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import CoreImage
 
 /// Screen 4 — founder invitations. `create_founder_invitation` returns the
 /// raw token ONCE: it is shown here with its link, a QR code and a share
@@ -12,11 +13,15 @@ struct AdminInvitationsView: View {
     @State private var note = ""
     @State private var creating = false
     @State private var createdToken: String?
+    @State private var createdShare: FounderShareResult?
     @State private var revokingId: UUID?
     @State private var pendingRevoke: FounderInvitationRow?
 
     private var createdURL: URL? {
-        createdToken.map { URL(string: "https://novameet-j8czgwt.rork.app/i/\($0)") ?? URL(string: "https://novameet-j8czgwt.rork.app")! }
+        createdToken.map { NovaLinks.invite($0) }
+    }
+    private var createdShareURL: URL? {
+        createdShare.map { NovaLinks.invite($0.code) }
     }
 
     var body: some View {
@@ -34,6 +39,36 @@ struct AdminInvitationsView: View {
                 }
                 .adminRow()
             } else {
+                if let share = createdShare, let url = createdShareURL {
+                    Section {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Label("Code fondateur prêt à partager", systemImage: "qrcode")
+                                .font(.subheadline.weight(.bold)).foregroundStyle(Nova.founderGold)
+                            Text("Code à 8 caractères. Le jeton long reste également valide pour compatibilité.")
+                                .font(.footnote).foregroundStyle(Nova.secondary)
+                            if let qr = Self.qrImage(for: url.absoluteString) {
+                                Image(uiImage: qr).interpolation(.none).resizable().scaledToFit()
+                                    .frame(width: 180, height: 180).padding(10)
+                                    .background(Color.white, in: RoundedRectangle(cornerRadius: 14))
+                                    .frame(maxWidth: .infinity)
+                            }
+                            Text(share.code).font(.system(size: 26, weight: .bold, design: .monospaced))
+                                .tracking(4).foregroundStyle(Nova.founderGold).textSelection(.enabled)
+                            Text(url.absoluteString).font(.caption.monospaced()).foregroundStyle(Nova.cyan)
+                                .textSelection(.enabled).lineLimit(2)
+                            HStack(spacing: 12) {
+                                ShareLink(item: url) { Label("Partager le QR / lien", systemImage: "square.and.arrow.up").foregroundStyle(.white) }
+                                Button("Copier le code") { UIPasteboard.general.string = share.code; toast.show("Code fondateur copié.") }
+                                    .foregroundStyle(Nova.cyan)
+                            }
+                            Text("Jeton long de compatibilité : \(share.token)")
+                                .font(.caption2.monospaced()).foregroundStyle(Nova.secondary).textSelection(.enabled).lineLimit(2)
+                        }
+                        .padding(.vertical, 4)
+                    } header: { Text("Invitation partageable") }
+                    .adminRow()
+                }
+
                 if let token = createdToken, let url = createdURL {
                     Section {
                         VStack(alignment: .leading, spacing: 12) {
@@ -104,6 +139,16 @@ struct AdminInvitationsView: View {
                     }
                     .disabled(creating)
                     .listRowBackground(Nova.gradient.opacity(0.9))
+                    Button {
+                        Task { await createShare() }
+                    } label: {
+                        HStack {
+                            Text("Créer un code court + QR").foregroundStyle(Nova.founderGold).font(.subheadline.weight(.bold))
+                            Spacer()
+                            if creating { ProgressView().tint(Nova.founderGold) }
+                        }
+                    }
+                    .disabled(creating)
                 } header: {
                     Text("Créer une invitation")
                 } footer: {
@@ -126,10 +171,19 @@ struct AdminInvitationsView: View {
                                     Spacer()
                                     AdminStatusChip(
                                         text: invitation.statusText,
-                                        tint: invitation.isActive ? Nova.mint : (invitation.statusText == "Utilisée" ? Nova.cyan : Nova.danger))
+                                        tint: invitation.isActive ? Nova.mint : (["Utilisée", "Acceptée"].contains(invitation.statusText) ? Nova.cyan : Nova.danger))
                                 }
                                 Text("Créée le \(AdminDates.dateTime(invitation.created_at)) · Expire le \(AdminDates.day(invitation.expires_at))")
                                     .font(.caption).foregroundStyle(Nova.secondary)
+                                if let username = invitation.invited_username {
+                                    Text("Destinataire : @\(username)").font(.caption).foregroundStyle(Nova.secondary)
+                                }
+                                if let shortCode = invitation.short_code {
+                                    Text("Code : \(shortCode)").font(.caption.monospaced()).foregroundStyle(Nova.founderGold)
+                                }
+                                if let refusedAt = invitation.refused_at {
+                                    Text("Refusée le \(AdminDates.dateTime(refusedAt))").font(.caption).foregroundStyle(Nova.secondary)
+                                }
                                 if let usedAt = invitation.used_at {
                                     Text("Utilisée le \(AdminDates.dateTime(usedAt))")
                                         .font(.caption).foregroundStyle(Nova.secondary)
@@ -198,8 +252,24 @@ struct AdminInvitationsView: View {
         do {
             let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
             createdToken = try await AdminAPI.createInvitation(note: trimmed.isEmpty ? nil : trimmed)
+            createdShare = nil
             note = ""
             toast.show("Invitation créée. Partagez-la maintenant.")
+            await load()
+        } catch {
+            toast.show(AdminAPI.isMFAError(error) ? "Vérification en deux étapes requise pour créer une invitation." : friendlyMessage(error), error: true)
+        }
+    }
+
+    private func createShare() async {
+        creating = true
+        defer { creating = false }
+        do {
+            let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+            createdShare = try await AdminAPI.createInvitationShare(note: trimmed.isEmpty ? nil : trimmed)
+            createdToken = nil
+            note = ""
+            toast.show("Code fondateur créé. Partagez-le maintenant.")
             await load()
         } catch {
             toast.show(AdminAPI.isMFAError(error) ? "Vérification en deux étapes requise pour créer une invitation." : friendlyMessage(error), error: true)

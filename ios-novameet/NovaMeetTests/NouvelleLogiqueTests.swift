@@ -88,6 +88,22 @@ struct NouvelleLogiqueTests {
         #expect(message.components(separatedBy: "abc123").count - 1 >= 1)
     }
 
+    @Test func codeCourtEtJetonLongRestentDistincts() {
+        #expect(NovaLinks.isShortCode("ABCD2345"))
+        #expect(NovaLinks.isShortCode("abcd2345"))
+        #expect(!NovaLinks.isShortCode("ABCD01IO"))
+        #expect(NovaLinks.isLongInviteToken(String(repeating: "a", count: 64)))
+        #expect(!NovaLinks.isLongInviteToken(String(repeating: "g", count: 64)))
+    }
+
+    @Test func lienFondateurCanoniquePreserveLeJetonLong() {
+        let short = URL(string: "novameet://founder-invite?code=ABCD2345")!
+        #expect(NovaLinks.inviteCode(from: short) == "ABCD2345")
+        let token = "aBcD" + String(repeating: "e", count: 60)
+        let long = URL(string: "novameet://founder-invite?token=\(token)")!
+        #expect(NovaLinks.inviteCode(from: long) == token)
+    }
+
     // MARK: - Accès OWNER sans 2FA (Face ID facultatif)
 
     @Test func unCompteOrdinaireNEntreJamaisDansLEspaceFondateur() {
