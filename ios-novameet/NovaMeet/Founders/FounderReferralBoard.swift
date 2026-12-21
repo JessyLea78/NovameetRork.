@@ -157,7 +157,7 @@ struct FounderReferralBoardView: View {
         loading = true
         error = nil
         do { board = try await FoundersAPI.referralBoard() }
-        catch { error = friendlyMessage(error) }
+        catch { self.error = friendlyMessage(error) }
         loading = false
     }
 }
@@ -262,7 +262,7 @@ struct OwnerReferralOverviewView: View {
         loading = true
         error = nil
         do { rows = try await FoundersAPI.ownerReferralOverview() }
-        catch { error = friendlyMessage(error) }
+        catch { self.error = friendlyMessage(error) }
         loading = false
     }
 }
