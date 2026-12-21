@@ -106,3 +106,61 @@ begin
     perform pg_temp.report('9. anonyme refuse', sqlerrm='forbidden', sqlerrm);
   end;
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- Règle « inscription confirmée » : e-mail confirmé OU connexion Apple/Google
+-- réellement effectuée (identité apple/google + last_sign_in_at non nul).
+-- ---------------------------------------------------------------------------
+insert into auth.users(id, email, email_confirmed_at, last_sign_in_at, created_at) values
+ ('77777777-7777-7777-7777-777777777777','apple@example.com',  null, now(), now()),  -- Apple, session réelle
+ ('88888888-8888-8888-8888-888888888888','google2@example.com',null, null,  now()),  -- identité sans session
+ ('99999999-9999-9999-9999-999999999999','sansid@example.com', null, now(), now()),  -- session sans identité
+ ('aaaa1111-1111-1111-1111-111111111111','github@example.com', null, now(), now())   -- autre fournisseur
+on conflict do nothing;
+insert into auth.identities(user_id, provider, provider_id, identity_data) values
+ ('77777777-7777-7777-7777-777777777777','apple','apple-sub-1','{"email_verified":true}'::jsonb),
+ ('88888888-8888-8888-8888-888888888888','google','google-sub-2','{"email_verified":true}'::jsonb),
+ ('aaaa1111-1111-1111-1111-111111111111','github','github-3','{"email_verified":true}'::jsonb)
+on conflict do nothing;
+insert into profiles(id, username) values
+ ('77777777-7777-7777-7777-777777777777','filleul4'),
+ ('88888888-8888-8888-8888-888888888888','filleul5'),
+ ('99999999-9999-9999-9999-999999999999','filleul6'),
+ ('aaaa1111-1111-1111-1111-111111111111','filleul7')
+on conflict (id) do nothing;
+insert into referrals(referrer_id, referred_id, status) values
+ ('33333333-3333-3333-3333-333333333333','77777777-7777-7777-7777-777777777777','pending'),
+ ('33333333-3333-3333-3333-333333333333','88888888-8888-8888-8888-888888888888','pending'),
+ ('33333333-3333-3333-3333-333333333333','99999999-9999-9999-9999-999999999999','pending'),
+ ('33333333-3333-3333-3333-333333333333','aaaa1111-1111-1111-1111-111111111111','pending')
+on conflict (referred_id) do nothing;
+
+do $$
+declare b jsonb; r record; l text;
+begin
+  perform pg_temp.session('33333333-3333-3333-3333-333333333333');
+  b := public.founder_referral_board();
+  perform pg_temp.report('10. attribues apres 4 nouvelles inscriptions',
+    (b->>'attributed')::int = 7, b->>'attributed');
+  perform pg_temp.report('11. confirmes = e-mail + Apple (jamais les autres)',
+    (b->>'confirmed')::int = 3, b->>'confirmed');
+
+  select string_agg(
+           (u.email) || '=' || case when public.referral_signup_confirmed(u.id) then 'confirme' else 'exclu' end,
+           ' | ' order by u.email)
+    into l
+    from auth.users u
+   where u.email in ('apple@example.com','google2@example.com','sansid@example.com','github@example.com');
+  perform pg_temp.report('12. regle appliquee compte par compte',
+    l = 'apple@example.com=confirme | github@example.com=exclu | google2@example.com=exclu | sansid@example.com=exclu', l);
+
+  -- La règle n'est pas appelable depuis l'application.
+  begin
+    perform set_config('request.jwt.claim.sub','33333333-3333-3333-3333-333333333333',true);
+    if has_function_privilege('authenticated','public.referral_signup_confirmed(uuid)','EXECUTE') then
+      perform pg_temp.report('13. regle non executable par un client', false, 'droit accorde a authenticated');
+    else
+      perform pg_temp.report('13. regle non executable par un client', true, 'execute revoque');
+    end if;
+  end;
+end $$;

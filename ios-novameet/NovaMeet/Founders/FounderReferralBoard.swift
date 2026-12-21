@@ -4,7 +4,8 @@ import UIKit
 /// Tableau de parrainage d'un fondateur (option A : aucun traçage de clics).
 ///
 /// Cinq compteurs **réels**, calculés par le serveur (`founder_referral_board`) :
-/// comptes attribués à son lien, inscriptions confirmées (e-mail vérifié), en attente,
+/// comptes attribués à son lien, inscriptions confirmées (e-mail confirmé, ou connexion
+/// Apple/Google réellement effectuée), en attente,
 /// validés, refusés. Le lien personnel est son identifiant : `novameet://r/<identifiant>`.
 struct FounderReferralBoardView: View {
     @Environment(AppSession.self) private var session
@@ -105,7 +106,7 @@ struct FounderReferralBoardView: View {
         VStack(spacing: 0) {
             statRow("Personnes attribuées à votre lien", board?.attributed, icon: "person.2.fill", highlight: true)
             divider
-            statRow("Inscriptions confirmées (e-mail vérifié)", board?.confirmed, icon: "checkmark.seal.fill", highlight: true)
+            statRow("Inscriptions confirmées (e-mail, Apple ou Google)", board?.confirmed, icon: "checkmark.seal.fill", highlight: true)
             divider
             statRow("Parrainages en attente", board?.pending, icon: "clock.fill")
             divider

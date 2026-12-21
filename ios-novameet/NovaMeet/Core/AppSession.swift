@@ -258,6 +258,9 @@ final class AppSession {
 
     private static let pendingReferralKey = "novameet.pendingReferral"
     private static let referralDonePrefix = "novameet.referralDone."
+    /// Empêche deux tentatives simultanées (lien ouvert pendant le chargement du profil).
+    /// Sans risque côté données, mais évite un message « déjà enregistré » trompeur.
+    @ObservationIgnored private var referralInFlight = false
 
     /// Code de parrainage capté par un lien, en attente d'être appliqué au compte.
     var pendingReferral: String? {
@@ -286,6 +289,9 @@ final class AppSession {
         guard let accountId, let code = pendingReferral else { return nil }
         let doneKey = Self.referralDonePrefix + accountId.uuidString.lowercased()
         guard !UserDefaults.standard.bool(forKey: doneKey) else { return nil }
+        guard !referralInFlight else { return nil }
+        referralInFlight = true
+        defer { referralInFlight = false }
         do {
             let outcome = try await FoundersAPI.registerReferral(username: code)
             pendingReferral = nil
