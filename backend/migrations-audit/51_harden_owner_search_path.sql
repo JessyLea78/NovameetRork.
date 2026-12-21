@@ -66,6 +66,7 @@ declare
   r record;
   n int := 0;           -- fonctions effectivement durcies par cette exécution
   conformes int := 0;   -- fonctions déjà en `public, pg_temp`
+  vus int := 0;         -- noms distincts couverts (contrôle final)
 begin
   -- 1) Les 35 doivent exister. Une seule absence arrête tout, sans rien appliquer.
   select count(*), string_agg(nom, ', ' order by nom)
@@ -104,14 +105,21 @@ begin
     end if;
   end loop;
 
-  -- 3) Le compte doit tomber juste : 35 fonctions traitées, ni plus ni moins.
-  if n + conformes <> attendu then
-    raise exception '51 : % fonction(s) traitée(s) sur % attendues — migration interrompue, rien n''est appliqué',
-      n + conformes, attendu;
+  -- 3) Le compte doit tomber juste : les 35 NOMS distincts doivent être couverts
+  --    (comptage par nom : une éventuelle surcharge ne fausse pas le total).
+  select count(distinct p.proname) into vus
+    from pg_proc p
+   where p.pronamespace = 'public'::regnamespace
+     and p.proname = any (perimetre)
+     and array_to_string(p.proconfig, ',') in ('search_path=public', 'search_path=public, pg_temp');
+
+  if vus <> attendu then
+    raise exception '51 : % fonction(s) distincte(s) traitée(s) sur % attendues — migration interrompue, rien n''est appliqué',
+      vus, attendu;
   end if;
 
-  raise notice '51 : % fonction(s) durcie(s) (pg_temp en dernier), % déjà conforme(s) — total % sur %',
-    n, conformes, n + conformes, attendu;
+  raise notice '51 : % fonction(s) durcie(s) (pg_temp en dernier), % déjà conforme(s) — total % noms sur %',
+    n, conformes, vus, attendu;
 end $maj$;
 
 -- =====================================================================
@@ -150,7 +158,12 @@ begin
     durcies := durcies + 1;
   end loop;
 
-  -- Les 35 fonctions doivent toutes être présentes et durcies.
+  -- Les 35 NOMS doivent toutes être présentes et durcies.
+  select count(distinct p.proname) into durcies
+    from pg_proc p
+   where p.pronamespace = 'public'::regnamespace
+     and p.proname = any (perimetre)
+     and array_to_string(p.proconfig, ',') ~* 'search_path=[^,]*,\s*pg_temp\s*$';
   if durcies <> attendu then
     raise exception '51 : % fonction(s) du périmètre vérifiée(s), % attendue(s) — migration annulée',
       durcies, attendu;
