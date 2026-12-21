@@ -58,3 +58,28 @@ organisation ; secrets GitHub limités aux quatre clés Apple ; jeton GitHub en 
   restent seuls autorisants.
 - Si le serveur refuse (`mfa_required`), l'écran l'explique et propose soit l'activation de la 2FA,
   soit la migration 45 — sans jamais prétendre que l'action a réussi.
+
+## 5. Tentative directe sur le bon projet (2026-11-28)
+
+Le connecteur Supabase expose bien un outil d'exécution SQL acceptant explicitement
+`project_ref`. Appel en **lecture seule** sur `konpsvqdyqrbmcfefabu` :
+
+```
+403 — Supabase refused access to this project. Read list_projects to find projects
+available to the connected account.
+```
+
+Le compte connecté n'a donc pas de droit sur l'organisation propriétaire de NovaMeet V2 ;
+`list_projects` ne renvoie que `xhievcvwjbioevrgfnqk` (organisation `tklcyalrbfgvnxpkogqf`).
+Aucune autre tentative n'a été faite, et surtout **aucune écriture** n'a été tentée.
+
+Pour débloquer : donner au compte Supabase connecté l'accès à l'organisation du projet
+`konpsvqdyqrbmcfefabu` (ou ajouter un jeton d'accès en secret de dépôt), puis lancer
+`python3 ci/deploy-migrations.py 45 48`.
+
+## 6. Validation locale (PostgreSQL 17)
+
+Voir `ci/local-pg/RESULTATS.md` : les migrations 45 et 48 ont été rejouées sur un schéma
+répliqué. La 45 fait passer 10 contrôles d'accès de l'échec au succès sans jamais autoriser un
+non-OWNER ; la 48 s'applique sans erreur et son durcissement a été corrigé (révocation de
+`PUBLIC`, pas seulement `anon`).
