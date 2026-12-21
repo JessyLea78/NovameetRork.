@@ -2,6 +2,7 @@
 -- Idempotent, sans effet sur les données existantes (les invitations créées restent).
 begin;
 
+drop function if exists public.founder_code_rate_limit(uuid);
 drop function if exists public.owner_founders_reward();
 drop function if exists public.founder_reward(uuid);
 drop function if exists public.refuse_founder_invitation(uuid, text);
@@ -12,6 +13,7 @@ drop function if exists public.claim_founder_code(text);
 drop function if exists public.create_founder_invitation_share(text);
 drop function if exists public.owner_founder_invitations();
 drop index if exists public.founder_invitations_short_code_idx;
+drop table if exists public.founder_code_attempts;
 
 -- Retour à la version 48 de la création d'invitation adressée (sans notification).
 create or replace function public.create_founder_invitation_for_user(

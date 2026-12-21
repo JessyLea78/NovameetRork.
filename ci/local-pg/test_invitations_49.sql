@@ -137,14 +137,10 @@ begin
   perform pg_temp.report('   statut visible par le OWNER', v.statut='en_attente', coalesce(v.statut,'null'));
 
   perform pg_temp.session('44444444-4444-4444-4444-444444444444');
-  begin
-    perform public.claim_founder_code('ZZZZZZZZ');
-    perform pg_temp.report('   code invalide refuse', false, 'accepte');
-  exception when others then
-    perform pg_temp.report('   code invalide refuse', sqlerrm='invalid_invitation', sqlerrm);
-  end;
+  res := public.claim_founder_code('ZZZZZZZZ');
+  perform pg_temp.report('   code invalide refuse', (res->>'ok')='false' and (res->>'reason')='invalid_invitation', res::text);
   res := public.claim_founder_code(code);
-  perform pg_temp.report('   code valide attribue le statut', res->>'role'='founder', res::text);
+  perform pg_temp.report('   code valide attribue le statut', (res->>'ok')='true' and res->>'role'='founder', res::text);
 end $$;
 
 do $$
@@ -195,4 +191,63 @@ begin
   perform pg_temp.session('11111111-1111-1111-1111-111111111111');
   select count(*) into nb from public.owner_founder_invitations();
   perform pg_temp.report('    le OWNER voit tous les statuts', nb >= 3, 'invitations=' || nb);
+end $$;
+
+-- Sécurité du code court : usage unique, expiration, limitation des tentatives
+do $$
+declare j jsonb; code text; i int; ok int := 0;
+begin
+  perform pg_temp.session('11111111-1111-1111-1111-111111111111');
+  j := public.create_founder_invitation_share(null);
+  code := j->>'code';
+
+  insert into auth.users(id, email, email_confirmed_at) values
+    ('77777777-7777-7777-7777-777777777777','brute@example.com', now()) on conflict do nothing;
+  insert into profiles(id, username) values ('77777777-7777-7777-7777-777777777777','brute')
+    on conflict (id) do nothing;
+  perform pg_temp.session('77777777-7777-7777-7777-777777777777');
+  for i in 1..5 loop
+    begin perform public.claim_founder_code('AAAA' || i || 'AAA');
+    exception when others then null; end;
+  end loop;
+  begin
+    perform public.claim_founder_code(code);
+    perform pg_temp.report('15. 5 echecs bloquent les tentatives (42901)', false, 'non bloque');
+  exception when others then
+    perform pg_temp.report('15. 5 echecs bloquent les tentatives (42901)',
+      sqlstate = '42901' or sqlerrm = 'too_many_attempts', sqlerrm);
+  end;
+end $$;
+
+do $$
+declare j jsonb; res jsonb; v record;
+begin
+  -- Nouvel utilisateur pour ne pas etre bloque par la limitation
+  insert into auth.users(id, email, email_confirmed_at) values
+    ('55555555-5555-5555-5555-555555555555','autre@example.com', now()) on conflict do nothing;
+  insert into profiles(id, username) values ('55555555-5555-5555-5555-555555555555','autre')
+    on conflict (id) do nothing;
+
+  perform pg_temp.session('11111111-1111-1111-1111-111111111111');
+  j := public.create_founder_invitation_share('usage unique');
+  perform pg_temp.session('55555555-5555-5555-5555-555555555555');
+  res := public.claim_founder_code(j->>'code');
+  perform pg_temp.report('16. code valide -> statut fondeur', (res->>'ok')='true' and res->>'role' = 'founder', res::text);
+  res := public.claim_founder_code(j->>'code');
+  perform pg_temp.report('    code a usage unique', (res->>'ok')='false', res::text);
+end $$;
+
+do $$
+declare j jsonb; res jsonb;
+begin
+  perform pg_temp.session('11111111-1111-1111-1111-111111111111');
+  j := public.create_founder_invitation_share('expire');
+  update founder_invitations set expires_at = now() - interval '1 day' where short_code = j->>'code';
+  insert into auth.users(id, email, email_confirmed_at) values
+    ('66666666-6666-6666-6666-666666666666','tardif@example.com', now()) on conflict do nothing;
+  insert into profiles(id, username) values ('66666666-6666-6666-6666-666666666666','tardif')
+    on conflict (id) do nothing;
+  perform pg_temp.session('66666666-6666-6666-6666-666666666666');
+  res := public.claim_founder_code(j->>'code');
+  perform pg_temp.report('17. code expire refuse', (res->>'ok')='false' and (res->>'reason')='invalid_invitation', res::text);
 end $$;

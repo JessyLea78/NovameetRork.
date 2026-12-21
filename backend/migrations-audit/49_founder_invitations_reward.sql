@@ -25,6 +25,32 @@ comment on column public.founder_invitations.short_code is
 create unique index if not exists founder_invitations_short_code_idx
   on public.founder_invitations (short_code) where short_code is not null;
 
+-- Limitation des tentatives de code : journal interne, inaccessible aux clients.
+create table if not exists public.founder_code_attempts (
+  id bigserial primary key,
+  user_id uuid not null,
+  attempted_at timestamptz not null default now(),
+  ok boolean not null default false
+);
+create index if not exists founder_code_attempts_idx
+  on public.founder_code_attempts (user_id, attempted_at desc);
+alter table public.founder_code_attempts enable row level security;
+revoke all on public.founder_code_attempts from anon, authenticated;
+comment on table public.founder_code_attempts is
+  'Journal des tentatives de code d''invitation, écrit uniquement par claim_founder_code(). Aucun accès client.';
+
+create or replace function public.founder_code_rate_limit(p_user uuid) returns void
+language plpgsql security definer set search_path to 'public' as $$
+declare n int;
+begin
+  select count(*) into n from founder_code_attempts
+   where user_id = p_user and ok = false and attempted_at > now() - interval '15 minutes';
+  if n >= 5 then
+    raise exception 'too_many_attempts' using errcode = '42901';
+  end if;
+end $$;
+revoke all on function public.founder_code_rate_limit(uuid) from public, anon, authenticated;
+
 -- =====================================================================
 -- 2) Création d'une invitation adressée : notification réelle à la personne
 --    (même signature qu'en 48 : uuid ; le comportement s'ajoute, il ne change pas)
@@ -86,20 +112,22 @@ declare
   alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   raw text;
   code text := '';
+  octets bytea;
   i int;
 begin
   perform assert_owner();
 
   -- Jeton long conservé (compatibilité) + code court de 8 caractères affichable.
   raw := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
-  for i in 1..8 loop
-    code := code || substr(alphabet, 1 + floor(random() * length(alphabet))::int, 1);
-  end loop;
-  while exists (select 1 from founder_invitations where short_code = code) loop
+  -- 8 caractères tirés de 16 octets cryptographiques (gen_random_uuid = pg_strong_random),
+  -- alphabet de 32 symboles sans I/O/0/1 : 32^8 = 1,1e12 combinaisons (40 bits).
+  loop
+    octets := uuid_send(gen_random_uuid());
     code := '';
-    for i in 1..8 loop
-      code := code || substr(alphabet, 1 + floor(random() * length(alphabet))::int, 1);
+    for i in 0..7 loop
+      code := code || substr(alphabet, 1 + (get_byte(octets, i) % 32), 1);
     end loop;
+    exit when not exists (select 1 from founder_invitations where short_code = code);
   end loop;
 
   insert into founder_invitations (created_by, token_hash, short_code, note, expires_at)
@@ -110,37 +138,53 @@ begin
 end $$;
 
 -- Réception d'un code court (ou d'un jeton long) par la personne invitée.
+-- Renvoie TOUJOURS un jsonb : un refus est une réponse métier (`{ok:false, reason}`), pas une
+-- exception, afin que le journal des tentatives soit conservé (une exception annulerait
+-- l'écriture et rendrait la limitation contournable).
 create or replace function public.claim_founder_code(p_code text) returns jsonb
 language plpgsql security definer set search_path to 'public' as $$
 declare inv founder_invitations%rowtype; n integer; cleaned text;
 begin
   if auth.uid() is null then raise exception 'forbidden' using errcode = '42501'; end if;
   if exists (select 1 from app_roles where user_id = auth.uid()) then
-    raise exception 'already_member';
+    return jsonb_build_object('ok', false, 'reason', 'already_member');
   end if;
+
   cleaned := upper(btrim(coalesce(p_code, '')));
-  if cleaned = '' then raise exception 'invalid_invitation'; end if;
+  if cleaned = '' then
+    insert into founder_code_attempts (user_id, ok) values (auth.uid(), false);
+    return jsonb_build_object('ok', false, 'reason', 'invalid_invitation');
+  end if;
+
+  perform founder_code_rate_limit(auth.uid());
 
   perform pg_advisory_xact_lock(100100);
   select * into inv from founder_invitations
    where (short_code is not null and short_code = cleaned)
       or token_hash = sha256(convert_to(p_code, 'UTF8'))
    for update;
+
   if not found or inv.used_at is not null or inv.refused_at is not null
      or inv.revoked_at is not null or inv.expires_at < now() then
-    raise exception 'invalid_invitation';
+    insert into founder_code_attempts (user_id, ok) values (auth.uid(), false);
+    return jsonb_build_object('ok', false, 'reason', 'invalid_invitation');
   end if;
   if inv.invited_user_id is not null and inv.invited_user_id <> auth.uid() then
-    raise exception 'invitation_reservee';
+    insert into founder_code_attempts (user_id, ok) values (auth.uid(), false);
+    return jsonb_build_object('ok', false, 'reason', 'invitation_reservee');
   end if;
 
   select min(g) into n from generate_series(3, 100) g
    where not exists (select 1 from app_roles where founder_number = g);
-  if n is null then raise exception 'founders_full'; end if;
+  if n is null then
+    return jsonb_build_object('ok', false, 'reason', 'founders_full');
+  end if;
 
   insert into app_roles (user_id, role, founder_number) values (auth.uid(), 'founder', n);
   update founder_invitations set used_by = auth.uid(), used_at = now() where id = inv.id;
-  return jsonb_build_object('role', 'founder', 'founder_number', n);
+  insert into founder_code_attempts (user_id, ok) values (auth.uid(), true);
+  delete from founder_code_attempts where user_id = auth.uid() and attempted_at < now() - interval '1 day';
+  return jsonb_build_object('ok', true, 'role', 'founder', 'founder_number', n);
 end $$;
 
 -- =====================================================================
@@ -404,6 +448,16 @@ begin
   select prosrc into corps from pg_proc where proname = 'accept_founder_invitation' limit 1;
   if corps not ilike '%invited_user_id is distinct from me%' then
     raise exception '49 : acceptation sans contrôle du destinataire';
+  end if;
+  select count(*) into n from pg_class c join pg_namespace ns on ns.oid = c.relnamespace
+   where ns.nspname = 'public' and c.relname = 'founder_code_attempts' and c.relrowsecurity;
+  if n = 0 then raise exception '49 : journal des tentatives sans RLS'; end if;
+  select prosrc into corps from pg_proc where proname = 'claim_founder_code' limit 1;
+  if corps not ilike '%founder_code_rate_limit%' then
+    raise exception '49 : code court sans limitation des tentatives';
+  end if;
+  if corps not ilike '%founder_code_attempts (user_id, ok) values (auth.uid(), false)%' then
+    raise exception '49 : tentatives échouées non journalisées';
   end if;
   select prosrc into corps from pg_proc where proname = 'founder_reward' limit 1;
   if corps not ilike '%target <> me and not public.is_owner%' then
