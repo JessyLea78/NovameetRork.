@@ -64,11 +64,11 @@ begin
   perform assert_owner();
   return query
     select r.founder_number, r.user_id, p.username, p.display_name,
-           count(v.id)::int,
-           count(v.id) filter (where u.email_confirmed_at is not null)::int,
-           count(v.id) filter (where v.status = 'pending')::int,
-           count(v.id) filter (where v.status = 'validated')::int,
-           count(v.id) filter (where v.status = 'rejected')::int
+           count(v.referred_id)::int,
+           count(v.referred_id) filter (where u.email_confirmed_at is not null)::int,
+           count(v.referred_id) filter (where v.status = 'pending')::int,
+           count(v.referred_id) filter (where v.status = 'validated')::int,
+           count(v.referred_id) filter (where v.status = 'rejected')::int
     from app_roles r
     left join profiles p on p.id = r.user_id
     left join referrals v on v.referrer_id = r.user_id
@@ -117,6 +117,25 @@ begin
   select prosrc into corps from pg_proc where proname = 'owner_referral_overview' limit 1;
   if corps not ilike '%assert_owner()%' then
     raise exception '50 : vue globale sans contrôle OWNER';
+  end if;
+
+  -- Les colonnes utilisées doivent exister dans le schéma réel : ce SELECT est
+  -- analysé par PostgreSQL à l'application de la migration (une colonne absente
+  -- fait échouer tout le bloc, donc rien n'est appliqué).
+  select count(v.referred_id) filter (where u.email_confirmed_at is not null) into n
+    from public.referrals v
+    left join auth.users u on u.id = v.referred_id
+   where v.status in ('pending','validated','rejected') and v.created_at is not null;
+
+  -- `referrals` n'a pas de colonne `id` en production : la vue globale doit
+  -- compter `referred_id`, sinon elle échouerait à la première lecture OWNER.
+  if not exists (select 1 from pg_attribute
+                  where attrelid = 'public.referrals'::regclass and attname = 'referred_id') then
+    raise exception '50 : colonne referrals.referred_id absente';
+  end if;
+  select prosrc into corps from pg_proc where proname = 'owner_referral_overview' limit 1;
+  if corps ~* 'count\(\s*v\.id\s*\)' then
+    raise exception '50 : owner_referral_overview compte v.id (colonne inexistante en production)';
   end if;
 
   -- Aucun privilège direct sur referrals pour les clients.

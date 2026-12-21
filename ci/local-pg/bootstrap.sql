@@ -39,9 +39,17 @@ grant select on app_roles to authenticated;
 create table if not exists notifications (id uuid primary key default gen_random_uuid(),
   user_id uuid, actor_id uuid, kind text, body text, read boolean default false,
   created_at timestamptz default now());
-create table if not exists referrals (id uuid primary key default gen_random_uuid(),
-  referrer_id uuid, referred_id uuid unique, status text default 'pending',
-  status_reason text, created_at timestamptz default now());
+-- Table identique à la production (migration 16 + 20) : clé primaire = referred_id,
+-- aucune colonne `id`. Un test local ne doit jamais valider du code qui dépend
+-- d'une colonne absente en production.
+create table if not exists referrals (
+  referred_id uuid primary key references auth.users(id) on delete cascade,
+  referrer_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  status text not null default 'pending' check (status in ('pending','validated','rejected')),
+  status_reason text check (char_length(status_reason) <= 300),
+  validated_at timestamptz, reviewed_by uuid, reviewed_at timestamptz,
+  check (referrer_id <> referred_id));
 create table if not exists posts (id uuid primary key default gen_random_uuid(), user_id uuid,
   kind text default 'photo', caption text, view_count int default 0, like_count int default 0,
   comment_count int default 0, created_at timestamptz default now());
