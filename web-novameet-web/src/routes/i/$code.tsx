@@ -4,7 +4,8 @@ import { useState } from "react";
 import { muted, NovaButton, NovaShell } from "@/components/NovaShell";
 import { seo } from "@/lib/seo";
 
-// Invitation / referral link. Shows the code so it can be typed in the app after installing it.
+// Founder tokens are case-sensitive 64-character hex strings.
+// Never uppercase or truncate them: claim_founder hashes the exact token.
 export const Route = createFileRoute("/i/$code")({
   head: (ctx) => ({
     meta: [
@@ -21,7 +22,8 @@ export const Route = createFileRoute("/i/$code")({
 
 function Invite() {
   const { code } = Route.useParams();
-  const clean = code.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40).toUpperCase();
+  const clean = code.trim();
+  const valid = /^[a-fA-F0-9]{64}$/.test(clean);
   const [copied, setCopied] = useState(false);
   return (
     <NovaShell>
@@ -31,18 +33,23 @@ function Invite() {
       </p>
       <button
         type="button"
+        disabled={!valid}
         onClick={() => {
           void navigator.clipboard?.writeText(clean).then(() => setCopied(true));
         }}
-        className="mt-5 w-full rounded-2xl border px-4 py-4 font-mono text-2xl font-bold tracking-[0.2em]"
+        className="mt-5 w-full rounded-2xl border px-4 py-4 font-mono text-2xl font-bold tracking-[0.12em] disabled:opacity-50"
         style={{ borderColor: "rgba(0,191,255,0.5)", color: "#00BFFF", background: "rgba(0,191,255,0.06)" }}
       >
-        {clean}
+        {valid ? clean : "Lien d’invitation invalide"}
       </button>
-      <p className="mt-2 text-xs" style={muted}>
-        {copied ? "Code copié ✅" : "Touchez le code pour le copier"}
-      </p>
-      <NovaButton href={`novameet://invite/${clean}`}>Ouvrir NovaMeet</NovaButton>
+      {valid && (
+        <>
+          <p className="mt-2 text-xs" style={muted}>
+            {copied ? "Code copié ✅" : "Touchez le code pour le copier"}
+          </p>
+          <NovaButton href={`novameet://invite/${encodeURIComponent(clean)}`}>Ouvrir NovaMeet</NovaButton>
+        </>
+      )}
       <a
         href="https://apps.apple.com/app/id6832345986"
         className="mt-3 inline-flex w-full items-center justify-center rounded-2xl border px-5 py-4 text-base font-semibold text-white"
