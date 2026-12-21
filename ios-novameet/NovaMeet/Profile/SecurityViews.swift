@@ -23,6 +23,9 @@ struct SecurityView: View {
     @State private var recovering = false
     @State private var recoverySheet = false
     @State private var available = false
+    /// Protection facultative de l'Espace fondateur par Face ID / code de l'iPhone.
+    @State private var ownerGuard = false
+    @State private var presenceLabel = "Face ID"
 
     private var verified: [Factor] { factors.filter { $0.status == .verified } }
 
@@ -101,6 +104,32 @@ struct SecurityView: View {
             } header: { Text("Vérification en deux étapes (2FA)") } footer: {
                 Text("La double authentification requiert une application d'authentification gratuite, incluse dans iOS via Mots de passe d'Apple (ou Google Authenticator, Microsoft Authenticator…). Aucun SMS n'est envoyé. L'e-mail confirmé n'est pas une double authentification : c'est une vérification complémentaire, déjà exigée pour la certification.")
             }
+            if roles.isOwner {
+                Section {
+                    Toggle(isOn: $ownerGuard) {
+                        Label("Déverrouiller l'Espace fondateur avec \(presenceLabel)", systemImage: "faceid")
+                            .foregroundStyle(.white)
+                    }
+                    .onChange(of: ownerGuard) { _, enabled in
+                        guard let id = session.userId else { return }
+                        if enabled {
+                            if OwnerBiometrics.bind(accountId: id) {
+                                toast.show("Protection activée : l'Espace fondateur demandera \(presenceLabel).")
+                            } else {
+                                ownerGuard = false
+                                toast.show("Impossible d'activer la protection : configurez Face ID et un code sur cet iPhone.", error: true)
+                            }
+                        } else {
+                            OwnerBiometrics.unbind(accountId: id)
+                            toast.show("Protection de l'Espace fondateur désactivée.")
+                        }
+                    }
+                } header: {
+                    Text("Accès à l'Espace fondateur")
+                } footer: {
+                    Text("Facultatif. Aucune double authentification n'est exigée pour ouvrir l'Espace fondateur : le serveur vérifie votre rôle OWNER. Si vous activez cette protection, votre iPhone confirme votre présence (\(presenceLabel)) avant d'afficher les écrans d'administration. La vérification est locale, liée à ce compte sur cet appareil, et se révoque à tout moment en désactivant l'interrupteur.")
+                }
+            }
             Color.clear.frame(height: 20).listRowBackground(Color.clear)
         }
         .scrollContentBackground(.hidden)
@@ -152,6 +181,8 @@ struct SecurityView: View {
             session.emailConfirmed = user.emailConfirmedAt != nil
         }
         loading = false
+        presenceLabel = OwnerBiometrics.userPresenceLabel()
+        ownerGuard = session.userId.map { OwnerBiometrics.isBound(accountId: $0) } ?? false
     }
 
     private func start() {

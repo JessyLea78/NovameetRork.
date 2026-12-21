@@ -87,4 +87,40 @@ struct NewLogicTests {
         #expect(message.contains("Bienvenue"))
         #expect(message.components(separatedBy: "abc123").count - 1 >= 1)
     }
+
+    // MARK: - Accès OWNER sans 2FA (Face ID facultatif)
+
+    @Test func unCompteOrdinaireNEntreJamaisDansLEspaceFondateur() {
+        for protection in [true, false] {
+            for available in [true, false] {
+                for unlocked in [true, false] {
+                    #expect(OwnerAccessPolicy.decide(isOwner: false, protectionEnabled: protection,
+                                                     userPresenceAvailable: available,
+                                                     unlocked: unlocked) == .forbidden)
+                }
+            }
+        }
+    }
+
+    @Test func aucuneObligationDe2FASansProtectionActive() {
+        #expect(OwnerAccessPolicy.decide(isOwner: true, protectionEnabled: false,
+                                         userPresenceAvailable: false, unlocked: false) == .allowed)
+        #expect(OwnerAccessPolicy.decide(isOwner: true, protectionEnabled: false,
+                                         userPresenceAvailable: true, unlocked: false) == .allowed)
+    }
+
+    @Test func protectionActiveDemandeLaPresenceUtilisateur() {
+        #expect(OwnerAccessPolicy.decide(isOwner: true, protectionEnabled: true,
+                                         userPresenceAvailable: true, unlocked: false) == .askUserPresence)
+    }
+
+    @Test func protectionActiveDejaDeverrouillee() {
+        #expect(OwnerAccessPolicy.decide(isOwner: true, protectionEnabled: true,
+                                         userPresenceAvailable: true, unlocked: true) == .allowed)
+    }
+
+    @Test func protectionActiveSansMoyenLocal() {
+        #expect(OwnerAccessPolicy.decide(isOwner: true, protectionEnabled: true,
+                                         userPresenceAvailable: false, unlocked: false) == .userPresenceUnavailable)
+    }
 }

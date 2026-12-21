@@ -229,8 +229,8 @@ extension View {
                 case .onlineMatch(let id): OnlineMatchView(matchId: id)
                 case .room(let id): RoomView(roomId: id)
                 case .security: SecurityView()
-                case .ownerAdmin: OwnerAdminView()
-                case .founderSpace: FounderSpaceView()
+                case .ownerAdmin: OwnerGuard { OwnerAdminView() }
+                case .founderSpace: OwnerGuard(gateOwnerOnly: true) { FounderSpaceView() }
                 case .rewards: NovaRewardsView()
                 case .referral: ReferralView()
                 case .live: LiveHubView()

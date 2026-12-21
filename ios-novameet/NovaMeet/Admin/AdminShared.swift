@@ -17,7 +17,7 @@ struct AdminMFABanner: View {
                     Text("Vérification en deux étapes requise")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(.white)
-                    Text("Le serveur de NovaMeet demande encore une session vérifiée en deux étapes pour les actions du compte OWNER : c'est une règle côté serveur (migration 45, non encore appliquée à la base de production). Deux issues : activer la 2FA ci-dessous, ce qui débloque immédiatement les invitations et le Centre OWNER, ou faire appliquer la migration 45 pour que la 2FA redevienne facultative.")
+                    Text("Le serveur refuse cette action : la base de production exige encore une session vérifiée en deux étapes pour les opérations OWNER (règle posée par la migration 16, retirée par la migration 45 — non appliquée). L'application, elle, n'impose aucune 2FA, et Face ID ne peut pas remplacer cette vérification côté serveur. Deux issues : activer la 2FA ci-dessous (déblocage immédiat), ou faire appliquer la migration 45 pour que la 2FA redevienne facultative.")
                         .font(.subheadline)
                         .foregroundStyle(Nova.secondary)
                         .fixedSize(horizontal: false, vertical: true)
