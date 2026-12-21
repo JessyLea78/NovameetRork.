@@ -3,8 +3,7 @@ import SwiftUI
 /// Shared building blocks for the OWNER admin center: MFA refusal banner,
 /// explicit loading / empty / error states, and the centered list style.
 
-/// Shown whenever the server refuses a call for a missing 2FA step
-/// (aal2 / mfa_required / forbidden). Links to the real Security screen.
+/// Shown only when the server explicitly asks for an MFA step. Generic authorization errors use the normal error banner.
 struct AdminMFABanner: View {
     @Environment(Router.self) private var router
 
@@ -17,7 +16,7 @@ struct AdminMFABanner: View {
                     Text("Vérification en deux étapes requise")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(.white)
-                    Text("Le serveur refuse cette action : la base de production exige encore une session vérifiée en deux étapes pour les opérations OWNER (règle posée par la migration 16, retirée par la migration 45 — non appliquée). L'application, elle, n'impose aucune 2FA, et Face ID ne peut pas remplacer cette vérification côté serveur. Deux issues : activer la 2FA ci-dessous (déblocage immédiat), ou faire appliquer la migration 45 pour que la 2FA redevienne facultative.")
+                    Text("Le serveur demande une vérification supplémentaire pour cette action précise. La double authentification reste facultative pour l'accès général à l'Espace fondateur. Tu peux consulter les réglages de sécurité si tu souhaites vérifier tes protections.")
                         .font(.subheadline)
                         .foregroundStyle(Nova.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -28,7 +27,7 @@ struct AdminMFABanner: View {
                 Haptics.tap()
                 router.push(.security)
             } label: {
-                Label("Activer la 2FA maintenant", systemImage: "key.fill")
+                Label("Voir les réglages de sécurité", systemImage: "key.fill")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(Nova.cyan)
             }
