@@ -16,7 +16,7 @@ struct AdminInvitationsView: View {
     @State private var pendingRevoke: FounderInvitationRow?
 
     private var createdURL: URL? {
-        createdToken.map { URL(string: "https://novameet-j8czgwt.rork.app/i/\($0)") ?? URL(string: "https://novameet-j8czgwt.rork.app")! }
+        createdToken.map { NovaLinks.invite($0) }
     }
 
     var body: some View {
