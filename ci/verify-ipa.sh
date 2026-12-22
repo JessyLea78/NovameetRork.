@@ -22,6 +22,19 @@ echo "== PREUVE IPA =="
 echo "fichier      : $(basename "$ipa") — ${taille} octets"
 echo "sha256       : ${empreinte}"
 echo "identifiant  : ${ident} — version ${version} (${build})"
+famille=$(python3 - "$app/Info.plist" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    info = plistlib.load(f)
+print(",".join(str(x) for x in info.get("UIDeviceFamily", [])))
+PY
+)
+echo "UIDeviceFamily : ${famille:-ABSENTE} (1=iPhone, 2=iPad)"
+if [ "$famille" != "1" ]; then
+  echo "[preuve] ECHEC : l'IPA doit cibler exclusivement iPhone (UIDeviceFamily=[1])"
+  rm -rf "$travail"
+  exit 1
+fi
 echo "-- signature (codesign) --"
 codesign -dv --verbose=2 "$app" 2>&1 | grep -E "^(Identifier|Format|Authority|TeamIdentifier|Timestamp)" || true
 echo "-- droits signes dans le binaire --"
