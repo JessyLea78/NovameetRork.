@@ -8,8 +8,7 @@ BEGIN;
 ALTER TABLE public.founder_invitations
   ADD COLUMN IF NOT EXISTS invited_user_id uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS viewed_at timestamptz,
-  ADD COLUMN IF NOT EXISTS refused_at timestamptz,
-  ADD COLUMN IF NOT EXISTS refusal_reason text;
+  ADD COLUMN IF NOT EXISTS refused_at timestamptz;
 CREATE INDEX IF NOT EXISTS founder_invitations_invited_user_id_idx
   ON public.founder_invitations(invited_user_id);
 
@@ -259,7 +258,7 @@ BEGIN
   IF invitation.expires_at <= clock_timestamp() THEN RAISE EXCEPTION 'invitation_expiree' USING ERRCODE = 'P0001'; END IF;
 
   UPDATE public.founder_invitations
-  SET refused_at = clock_timestamp(), refusal_reason = left(nullif(btrim(p_reason), ''), 300)
+  SET refused_at = clock_timestamp(), refused_reason = left(nullif(btrim(p_reason), ''), 300)
   WHERE id = p_id;
   INSERT INTO public.notifications(user_id, actor_id, kind, body, founder_invitation_id)
   VALUES (invitation.created_by, me, 'founder_refused', 'invitation_fondateur_refusee', p_id);
