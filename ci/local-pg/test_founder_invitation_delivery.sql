@@ -19,7 +19,8 @@ CREATE TABLE public.founder_invitations(
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), token_hash bytea NOT NULL UNIQUE,
   note text, created_by uuid NOT NULL REFERENCES auth.users(id), created_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NOT NULL DEFAULT now()+interval '30 days',
-  used_by uuid REFERENCES auth.users(id), used_at timestamptz, revoked_at timestamptz);
+  used_by uuid REFERENCES auth.users(id), used_at timestamptz, revoked_at timestamptz,
+  refused_reason text);
 ALTER TABLE public.notifications ADD CONSTRAINT notifications_kind_check CHECK(kind = ANY(ARRAY[
   'follow','like','comment','mention','message','story','live','invite','call','world','match',
   'founder_welcome','live_cohost','collab_invite','collab_response','channel_post']));
@@ -159,7 +160,9 @@ SELECT public.refuse_founder_invitation_v2(current_setting('test.invite_two')::u
 DO $test$
 BEGIN
   PERFORM pg_temp.expect('refusal is persisted and not marked used',
-    (SELECT refused_at IS NOT NULL AND used_at IS NULL FROM public.founder_invitations WHERE id=current_setting('test.invite_two')::uuid));
+    (SELECT refused_at IS NOT NULL AND used_at IS NULL
+       AND refused_reason = 'pas maintenant'
+     FROM public.founder_invitations WHERE id=current_setting('test.invite_two')::uuid));
   PERFORM pg_temp.expect('refusal notifies OWNER once and remains unrelated to referrals',
     (SELECT count(*)=1 FROM public.notifications WHERE user_id='11111111-1111-1111-1111-111111111111'
       AND kind='founder_refused' AND founder_invitation_id=current_setting('test.invite_two')::uuid)
