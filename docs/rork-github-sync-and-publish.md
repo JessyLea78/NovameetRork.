@@ -2,7 +2,7 @@
 
 ## État au 28 novembre 2026
 
-Le checkout local est sur `arena/build-48-founder-invitations`. L’hôte `novameet-j8czgwt.rork.app` sert encore une version antérieure : `/r/founder_2` retourne 404, `/i/` termine en 404, l’AASA ne déclare pas `/r/*`, et l’accueil dit encore « bientôt sur l’App Store ». Le build Web local, lui, contient les routes corrigées et la page App Store. Aucun accès au panneau du projet Rork n’est fourni dans cette session; aucune publication n’a été faite.
+Le commit `18dbd1b` est présent sur `origin/arena/build-48-founder-invitations`; le checkout local suit la même branche. L’hôte `novameet-j8czgwt.rork.app` sert encore une version antérieure : `/r/founder_2` retourne 404, `/i/` termine en 404, l’AASA ne déclare pas `/r/*`, et l’accueil dit encore « bientôt sur l’App Store ». Le build Web local, lui, contient les routes corrigées et la page App Store. Aucun accès au panneau du projet Rork n’est fourni dans cette session; aucune publication n’a été faite. L’étape GitHub (commit sur la branche) est terminée; il reste la liaison/synchronisation dans Rork et la publication Web.
 
 ## Voie concrète, sans changer d’hébergement ni de domaine
 

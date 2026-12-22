@@ -41,4 +41,4 @@ Universal Links iOS réels (application installée/signée, association Apple ca
 
 ## Commit
 
-Commit local final : `6319dd4` (`fix: deliver targeted founder invitations`) sur `arena/build-48-founder-invitations`. Le fichier local non suivi `.github/workflows/ios-tests-only.yml` est resté hors commit. Aucune publication vers Rork ni déploiement Supabase n’a été effectué.
+Commit de réparation : `18dbd1b` (`fix: deliver targeted founder invitations`), poussé sur `origin/arena/build-48-founder-invitations`. Le fichier local non suivi `.github/workflows/ios-tests-only.yml` est resté hors commit. Aucune publication vers Rork ni déploiement Supabase n’a été effectué.
