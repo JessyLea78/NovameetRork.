@@ -134,8 +134,20 @@ func friendlyMessage(_ error: Error) -> String {
     if lower.contains("mfa_factor_name_conflict") || lower.contains("friendly name") {
         return "Une configuration 2FA est déjà en cours. Réessayez."
     }
-    if lower.contains("profiles_username_key") || lower.contains("duplicate key") {
+    if lower.contains("profiles_username_key") {
         return "Ce nom d'utilisateur est déjà pris."
+    }
+    if lower.contains("already_founder") {
+        return "Ce membre possède déjà un rôle fondateur."
+    }
+    if lower.contains("founders_full") {
+        return "Tous les numéros fondateurs disponibles sont déjà attribués."
+    }
+    if lower.contains("profile_not_found") || lower.contains("user_not_found") {
+        return "Ce profil de membre n'est plus disponible. Actualisez la liste et réessayez."
+    }
+    if lower.contains("duplicate key") || lower.contains("23505") {
+        return "Conflit d'unicité côté serveur. L'opération n'a pas été effectuée."
     }
     if lower.contains("row-level security") || lower.contains("42501") {
         return "Action non autorisée."

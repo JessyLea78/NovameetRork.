@@ -1,25 +1,19 @@
 import SwiftUI
 import UIKit
 
-/// Tableau de parrainage d'un fondateur (option A : aucun traçage de clics).
-///
-/// Cinq compteurs **réels**, calculés par le serveur (`founder_referral_board`) :
-/// comptes attribués à son lien, inscriptions confirmées (e-mail confirmé, ou connexion
-/// Apple/Google réellement effectuée), en attente,
-/// validés, refusés. Le lien personnel est son identifiant : `novameet://r/<identifiant>`.
+/// Tableau de parrainage d'un fondateur : lien et QR personnels, compteur calculé côté serveur.
+/// Les lignes de referral correspondent à des comptes réellement créés, jamais à des clics.
+/// Le lien personnel utilise `/r/<identifiant>`, distinct de l'invitation fondateur `/i/<code>`.
 struct FounderReferralBoardView: View {
-    @Environment(AppSession.self) private var session
     @State private var board: FoundersAPI.ReferralBoard?
     @State private var error: String?
     @State private var loading = true
     @State private var copied = false
-    @State private var applied: String?
 
-    private var username: String { board?.code.isEmpty == false ? (board?.code ?? "") : (session.profile?.username ?? "") }
-    private var link: String { NovaLinks.referral(username).absoluteString }
-    private var shareText: String {
-        "Rejoignez-moi sur NovaMeet : \(link)\nCode de parrainage : @\(username)"
-    }
+    private var username: String { board?.code ?? "" }
+    private var link: String { username.isEmpty ? "" : NovaLinks.referral(username).absoluteString }
+    private var qrImage: UIImage? { username.isEmpty ? nil : QRCodeMaker.image(for: link) }
+    private var shareText: String { "Rejoignez-moi sur NovaMeet via mon lien personnel : \(link)" }
 
     var body: some View {
         ZStack {
@@ -32,9 +26,11 @@ struct FounderReferralBoardView: View {
                         Button("Réessayer") { Task { await load() } }
                             .font(.subheadline.weight(.bold)).foregroundStyle(Nova.founderGold)
                     }
-                    linkCard
-                    countersCard
-                    explanation
+                    if let board, !board.code.isEmpty {
+                        linkCard
+                        countersCard
+                        explanation
+                    }
                 }
                 .padding(20)
                 .frame(maxWidth: 680)
@@ -71,6 +67,15 @@ struct FounderReferralBoardView: View {
                 .font(.system(size: 14, weight: .semibold, design: .monospaced))
                 .foregroundStyle(.white)
                 .lineLimit(2).minimumScaleFactor(0.7)
+            if let qrImage {
+                Image(uiImage: qrImage)
+                    .interpolation(.none).resizable().scaledToFit()
+                    .frame(width: 192, height: 192)
+                    .padding(12)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel("QR code de votre lien de parrainage personnel")
+            }
             HStack(spacing: 10) {
                 Button {
                     UIPasteboard.general.string = link
@@ -92,9 +97,17 @@ struct FounderReferralBoardView: View {
                         .background(Nova.founderCard, in: Circle())
                         .overlay(Circle().strokeBorder(Nova.founderGold.opacity(0.35), lineWidth: 1))
                 }
+                if let qrImage {
+                    ShareLink(item: Image(uiImage: qrImage), subject: Text("Mon QR de parrainage NovaMeet")) {
+                        Image(systemName: "qrcode")
+                            .font(.system(size: 16, weight: .semibold)).foregroundStyle(Nova.founderGold)
+                            .frame(width: 46, height: 46)
+                            .background(Nova.founderCard, in: Circle())
+                            .overlay(Circle().strokeBorder(Nova.founderGold.opacity(0.35), lineWidth: 1))
+                    }
+                    .accessibilityLabel("Partager le QR code de parrainage")
+                }
             }
-            Text("Code à saisir si le lien ne s'ouvre pas : @\(username)")
-                .font(.caption).foregroundStyle(.white.opacity(0.6))
         }
         .padding(16)
         .background(Nova.founderCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -103,51 +116,29 @@ struct FounderReferralBoardView: View {
     }
 
     private var countersCard: some View {
-        VStack(spacing: 0) {
-            statRow("Personnes attribuées à votre lien", board?.attributed, icon: "person.2.fill", highlight: true)
-            divider
-            statRow("Inscriptions confirmées (e-mail, Apple ou Google)", board?.confirmed, icon: "checkmark.seal.fill", highlight: true)
-            divider
-            statRow("Parrainages en attente", board?.pending, icon: "clock.fill")
-            divider
-            statRow("Parrainages validés", board?.validated, icon: "checkmark.seal.fill")
-            divider
-            statRow("Parrainages refusés", board?.rejected, icon: "xmark.seal.fill")
+        VStack(spacing: 8) {
+            Text("\(board?.attributed ?? 0)")
+                .font(.system(size: 42, weight: .bold, design: .rounded))
+                .foregroundStyle(Nova.founderGold)
+            Text("personnes parrainées")
+                .font(.headline).foregroundStyle(.white)
+            Text("Chaque compte ne peut être attribué qu’une seule fois. Les clics, scans et téléchargements ne sont pas comptés.")
+                .font(.footnote).foregroundStyle(.white.opacity(0.65))
+                .multilineTextAlignment(.center)
         }
+        .frame(maxWidth: .infinity)
+        .padding(18)
         .background(Nova.founderCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
             .strokeBorder(Nova.founderGold.opacity(0.35), lineWidth: 1))
     }
 
-    private var divider: some View {
-        Rectangle().fill(Nova.founderGold.opacity(0.12)).frame(height: 1).padding(.leading, 52)
-    }
-
-    private func statRow(_ title: String, _ value: Int?, icon: String, highlight: Bool = false) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .foregroundStyle(highlight ? Nova.founderGold : .white.opacity(0.6))
-                .frame(width: 26)
-            Text(title)
-                .font(.subheadline).foregroundStyle(.white)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
-            Text(value.map(String.init) ?? "—")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
-                .foregroundStyle(highlight ? Nova.founderGold : .white)
-        }
-        .padding(.horizontal, 16).padding(.vertical, 14)
-    }
-
     private var explanation: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Comment sont comptés ces chiffres").font(.subheadline.weight(.bold)).foregroundStyle(.white)
-            Text("« Attribuées » compte les comptes inscrits avec votre lien. « Confirmées » ne retient que ceux dont l'e-mail est vérifié. « En attente » et « validés » suivent la vérification faite par NovaMeet. Aucun chiffre n'est estimé, et aucun clic n'est suivi.")
+            Text("Attribution sécurisée").font(.subheadline.weight(.bold)).foregroundStyle(.white)
+            Text("Le serveur attribue un compte uniquement à la création d’un nouvel utilisateur, si le lien a été ouvert avant cette création. Un compte existant ne peut pas réclamer ce parrainage après coup.")
                 .font(.footnote).foregroundStyle(.white.opacity(0.65))
                 .fixedSize(horizontal: false, vertical: true)
-            if let applied {
-                Text(applied).font(.footnote).foregroundStyle(Nova.founderGold)
-            }
         }
         .padding(16)
         .background(Nova.founderCard.opacity(0.6), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -168,11 +159,7 @@ struct OwnerReferralOverviewView: View {
     @State private var error: String?
     @State private var loading = true
 
-    private var totals: (attributed: Int, confirmed: Int, pending: Int, validated: Int, rejected: Int) {
-        (rows.reduce(0) { $0 + $1.attributed }, rows.reduce(0) { $0 + $1.confirmed },
-         rows.reduce(0) { $0 + $1.pending }, rows.reduce(0) { $0 + $1.validated },
-         rows.reduce(0) { $0 + $1.rejected })
-    }
+    private var totalReferred: Int { rows.reduce(0) { $0 + $1.attributed } }
 
     var body: some View {
         ZStack {
@@ -206,53 +193,38 @@ struct OwnerReferralOverviewView: View {
 
     private var summary: some View {
         VStack(spacing: 6) {
-            Text("Vue globale OWNER").font(.caption.weight(.semibold)).tracking(2)
+            Text("TABLEAU GLOBAL OWNER").font(.caption.weight(.semibold)).tracking(2)
                 .foregroundStyle(Nova.founderGold)
             Text("\(rows.count) fondateur\(rows.count > 1 ? "s" : "")")
-                .font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
-            HStack(spacing: 14) {
-                mini("Attribués", totals.attributed)
-                mini("Confirmés", totals.confirmed)
-                mini("En attente", totals.pending)
-                mini("Validés", totals.validated)
-                mini("Refusés", totals.rejected)
-            }
-            .padding(.top, 4)
+                .font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
+            Text("TOTAL · \(totalReferred)")
+                .font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(Nova.founderGold)
+            Text("personnes parrainées")
+                .font(.subheadline).foregroundStyle(.white.opacity(0.65))
         }
         .frame(maxWidth: .infinity)
-    }
-
-    private func mini(_ label: String, _ value: Int) -> some View {
-        VStack(spacing: 2) {
-            Text("\(value)").font(.system(size: 18, weight: .bold, design: .rounded))
-                .foregroundStyle(Nova.founderGold)
-            Text(label).font(.caption2).foregroundStyle(.white.opacity(0.6))
-        }
+        .padding(18)
+        .background(Nova.founderCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+            .strokeBorder(Nova.founderGold.opacity(0.35), lineWidth: 1))
     }
 
     private func founderCard(_ row: FoundersAPI.OwnerReferralRow) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Text("n° \(row.founder_number)")
-                    .font(.caption.weight(.bold)).foregroundStyle(Nova.founderBg)
-                    .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Nova.founderGold, in: Capsule())
-                Text(row.display_name ?? "@\(row.username ?? "—")")
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                Spacer()
-                if let username = row.username {
-                    Text("@\(username)").font(.caption).foregroundStyle(.white.opacity(0.55))
-                }
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(String(format: "Fondateur %03d", row.founder_number))
+                    .font(.subheadline.weight(.bold)).foregroundStyle(Nova.founderGold)
+                Text("@\(row.username ?? "—")")
+                    .font(.subheadline).foregroundStyle(.white)
             }
-            HStack(spacing: 14) {
-                mini("Attribués", row.attributed)
-                mini("Confirmés", row.confirmed)
-                mini("En attente", row.pending)
-                mini("Validés", row.validated)
-                mini("Refusés", row.rejected)
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text("\(row.attributed)")
+                    .font(.system(size: 25, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                Text("parrainés").font(.caption).foregroundStyle(.white.opacity(0.6))
             }
         }
-        .padding(14)
+        .padding(16)
         .background(Nova.founderCard, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
             .strokeBorder(Nova.founderGold.opacity(0.3), lineWidth: 1))

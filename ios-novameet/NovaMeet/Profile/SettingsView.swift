@@ -30,6 +30,9 @@ struct SettingsView: View {
                         NavigationLink(value: Route.live) { row("LIVE", "dot.radiowaves.left.and.right", Nova.pink) }
                     }
                     NavigationLink(value: Route.founderSpace) { row("Espace fondateur", "seal.fill", Nova.founderGold) }
+                    if roles.hasFounderReferral {
+                        NavigationLink(value: Route.referral) { row("Mon parrainage", "person.2.wave.2.fill", Nova.founderGold) }
+                    }
                     NavigationLink(value: Route.rewards) { row("Nova Rewards", "sparkles", Nova.founderGold) }
                 } header: { Text("Espace privé") } footer: {
                     Text("Visible uniquement par OWNER et les membres fondateurs.")
@@ -56,7 +59,6 @@ struct SettingsView: View {
                         }
                     }
                 }
-                NavigationLink(value: Route.referral) { row("Inviter des amis", "person.2.wave.2.fill", Nova.pink) }
                 Button { showInviteCode = true } label: { row("Saisir un code d'invitation", "key.fill", Nova.pink) }
                 NavigationLink(value: Route.certification) { row("Certification du compte", "checkmark.seal.fill", Nova.blue) }
                 LabeledContent {

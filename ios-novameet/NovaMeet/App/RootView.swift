@@ -41,10 +41,20 @@ struct RootView: View {
     private func route(_ url: URL) {
         if Supa.isAuthCallback(url) {
             Task { await session.handleAuthCallback(url) }
-        } else {
-            if let code = NovaLinks.inviteCode(from: url) { session.stageFounderInvite(code) }
-            session.pendingLink = url
+            return
         }
+        if let referral = NovaLinks.referralCode(from: url) {
+            if session.accountId == nil {
+                // Capture before the login/signup UI. The server intent is minted immediately
+                // before account creation and later bound to the new auth.users row.
+                session.stageReferral(referral)
+            } else {
+                session.authNotice = "Le parrainage ne peut être attribué qu’à un nouveau compte. Aucun compteur n’a été modifié."
+            }
+            return
+        }
+        if let code = NovaLinks.inviteCode(from: url) { session.stageFounderInvite(code) }
+        session.pendingLink = url
     }
 
     /// Session restore runs underneath the intro; hand over once it is ready (max ~2.5 s extra).
@@ -414,19 +424,11 @@ struct MainTabView: View {
 
     /// NovaMeet post links (Universal Links or the app's own scheme) open the post in the app.
     private func openLink(_ url: URL) {
-        // Parrainage d'abord : `novameet://r/<identifiant>` ne doit jamais être confondu
-        // avec une invitation fondateur (`/i/<code>`).
+        // Le parrainage /r/ est capturé à la racine avant l'authentification.
+        // Ce garde-fou ne navigue jamais vers une publication ou une invitation fondateur.
         if let referral = NovaLinks.referralCode(from: url) {
-            session.stageReferral(referral)
-            Task {
-                if let message = await session.applyPendingReferralIfNeeded() {
-                    session.authNotice = message.text
-                } else if session.accountId != nil {
-                    session.authNotice = "Votre code de parrainage @\(referral) a été enregistré."
-                } else {
-                    session.authNotice = "Code de parrainage @\(referral) mémorisé : il sera appliqué après votre inscription."
-                }
-            }
+            if session.accountId == nil { session.stageReferral(referral) }
+            else { session.authNotice = "Le parrainage ne peut être attribué qu’à un nouveau compte." }
             return
         }
         if let code = NovaLinks.inviteCode(from: url) {

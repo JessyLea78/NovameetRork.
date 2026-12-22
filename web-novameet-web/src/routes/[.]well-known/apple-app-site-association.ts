@@ -8,7 +8,8 @@ const AASA = {
         appIDs: ["RDJBD672X4.app.rork.vfshalqd7dzrrfyc7qzi1"],
         components: [
           { "/": "/p/*", comment: "Publications partagées" },
-          { "/": "/i/*", comment: "Invitations et parrainage" },
+          { "/": "/i/*", comment: "Invitations fondateur" },
+          { "/": "/r/*", comment: "Parrainages personnels" },
           { "/": "/auth/callback", comment: "Retour des e-mails de connexion" },
         ],
       },

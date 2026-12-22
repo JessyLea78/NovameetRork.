@@ -175,23 +175,25 @@ struct FounderSpaceView: View {
                     benefit("Aucune rémunération active", "Aucune rémunération n’est active actuellement. Un futur programme de monétisation pourra récompenser les créateurs éligibles lorsque celui-ci sera officiellement lancé.")
                 }
 
-                NavigationLink { FounderReferralBoardView() } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "person.2.badge.plus.fill").foregroundStyle(Nova.founderGold)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Mon parrainage").font(.headline).foregroundStyle(.white)
-                            Text("Votre lien personnel et vos résultats réels").font(.caption)
-                                .foregroundStyle(.white.opacity(0.6))
+                if roles.hasFounderReferral {
+                    NavigationLink { FounderReferralBoardView() } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "person.2.badge.plus.fill").foregroundStyle(Nova.founderGold)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Mon parrainage").font(.headline).foregroundStyle(.white)
+                                Text("Votre lien personnel et vos résultats réels").font(.caption)
+                                    .foregroundStyle(.white.opacity(0.6))
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(Nova.founderGold.opacity(0.7))
                         }
-                        Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(Nova.founderGold.opacity(0.7))
+                        .padding(16)
+                        .background(Nova.founderCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .strokeBorder(Nova.founderGold.opacity(0.35), lineWidth: 1))
                     }
-                    .padding(16)
-                    .background(Nova.founderCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .strokeBorder(Nova.founderGold.opacity(0.35), lineWidth: 1))
+                    .buttonStyle(PressableStyle())
                 }
-                .buttonStyle(PressableStyle())
 
                 NavigationLink(value: Route.myFounderInvitations) {
                     HStack(spacing: 12) {

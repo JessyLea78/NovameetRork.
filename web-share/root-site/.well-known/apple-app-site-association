@@ -7,7 +7,8 @@
           { "/": "/novameet-site/p/*", "comment": "Publications partagées" },
           { "/": "/novameet-site/p", "comment": "Même page sans barre finale" },
           { "/": "/novameet-site/i/*", "comment": "Invitations fondateur" },
-          { "/": "/novameet-site/i", "comment": "Invitation fondateur sans code dans le chemin" }
+          { "/": "/novameet-site/i", "comment": "Invitation fondateur sans code dans le chemin" },
+          { "/": "/novameet-site/r/*", "comment": "Parrainages personnels" }
         ]
       }
     ]

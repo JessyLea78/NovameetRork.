@@ -110,7 +110,15 @@ final class AppSession {
     /// Point d'entrée unique : après chaque chargement de profil réussi, on tente
     /// d'enregistrer un éventuel code de parrainage capté par lien.
     private func settleReferral() async {
-        _ = await applyPendingReferralIfNeeded()
+        guard accountId != nil else { return }
+        // A restored/existing account must never carry a pending link into a later account.
+        guard pendingReferralIntent != nil else {
+            pendingReferral = nil
+            return
+        }
+        if let message = await applyPendingReferralIfNeeded() {
+            authNotice = message.text
+        }
     }
 
     // MARK: - Email / password
@@ -137,21 +145,32 @@ final class AppSession {
         let df = DateFormatter()
         df.locale = Locale(identifier: "en_US_POSIX")
         df.dateFormat = "yyyy-MM-dd"
+        var userMetadata: [String: AnyJSON] = [
+            "first_name": .string(input.firstName),
+            "last_name": .string(input.lastName),
+            "username": .string(input.username.lowercased()),
+            "birth_date": .string(df.string(from: input.birthDate)),
+            "country": .string(input.country),
+            "city": .string(input.city),
+            "language": .string(input.language),
+            "timezone": .string(input.timezone),
+        ]
+        if pendingReferral != nil {
+            guard let intent = await prepareReferralIntentForAccountCreation() else {
+                throw NovaError("Impossible de sécuriser ce parrainage pour l’instant. Vérifiez votre connexion et réessayez.")
+            }
+            userMetadata["novameet_referral_intent"] = .string(intent.uuidString.lowercased())
+        }
         let response = try await Supa.auth.signUp(
             email: input.email.trimmingCharacters(in: .whitespaces).lowercased(),
             password: input.password,
-            data: [
-                "first_name": .string(input.firstName),
-                "last_name": .string(input.lastName),
-                "username": .string(input.username.lowercased()),
-                "birth_date": .string(df.string(from: input.birthDate)),
-                "country": .string(input.country),
-                "city": .string(input.city),
-                "language": .string(input.language),
-                "timezone": .string(input.timezone),
-            ],
+            data: userMetadata,
             redirectTo: Supa.emailRedirect("signup")
         )
+        // The auth.users trigger has already consumed the intent in the same
+        // transaction as a successful signup (also when email confirmation is required).
+        pendingReferral = nil
+        pendingReferralIntent = nil
         if case .session = response { return true }
         return false
     }
@@ -280,12 +299,11 @@ final class AppSession {
     // MARK: - Parrainage (attribution réelle, côté serveur)
 
     private static let pendingReferralKey = "novameet.pendingReferral"
-    private static let referralDonePrefix = "novameet.referralDone."
-    /// Empêche deux tentatives simultanées (lien ouvert pendant le chargement du profil).
-    /// Sans risque côté données, mais évite un message « déjà enregistré » trompeur.
+    private static let pendingReferralIntentKey = "novameet.pendingReferralIntent"
+    /// Empêche deux tentatives simultanées pendant le chargement de la session.
     @ObservationIgnored private var referralInFlight = false
 
-    /// Code de parrainage capté par un lien, en attente d'être appliqué au compte.
+    /// Pseudo capté depuis un lien /r/, en attente d'une création de compte.
     var pendingReferral: String? {
         get { UserDefaults.standard.string(forKey: Self.pendingReferralKey) }
         set {
@@ -297,31 +315,51 @@ final class AppSession {
         }
     }
 
-    /// Mémorise le code reçu par lien : il sera enregistré juste après la connexion
-    /// ou l'inscription, par `register_referral_by_username` (le serveur vérifie tout :
-    /// pas d'auto-parrainage, compte de moins de 2 jours, un seul parrainage).
-    func stageReferral(_ code: String) {
-        let clean = code.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !clean.isEmpty else { return }
-        pendingReferral = clean
+    /// UUID temporaire créé par le serveur avant l'authentification; il fixe le fondateur.
+    var pendingReferralIntent: UUID? {
+        get { UserDefaults.standard.string(forKey: Self.pendingReferralIntentKey).flatMap { UUID(uuidString: $0) } }
+        set {
+            if let newValue { UserDefaults.standard.set(newValue.uuidString, forKey: Self.pendingReferralIntentKey) }
+            else { UserDefaults.standard.removeObject(forKey: Self.pendingReferralIntentKey) }
+        }
     }
 
-    /// Applique le code mémorisé une seule fois par compte. Renvoie le message à afficher.
+    func stageReferral(_ code: String) {
+        let clean = code.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (2...40).contains(clean.count),
+              clean.utf8.allSatisfy({ (97...122).contains($0) || (48...57).contains($0) || $0 == 95 || $0 == 46 }) else { return }
+        pendingReferral = clean
+        pendingReferralIntent = nil
+    }
+
+    /// Gets a fresh server-bound intent before any flow that can create an auth user.
+    private func prepareReferralIntentForAccountCreation() async -> UUID? {
+        guard let code = pendingReferral else { return nil }
+        do {
+            let intent = try await FoundersAPI.startReferralIntent(username: code)
+            guard pendingReferral == code else { return nil }
+            pendingReferralIntent = intent
+            return intent
+        } catch {
+            return nil
+        }
+    }
+
+    /// For OAuth providers, the auth user already exists when the callback returns.
+    /// The server compares its creation time with the pre-auth intent and rejects old accounts.
     @discardableResult
     func applyPendingReferralIfNeeded() async -> (text: String, isError: Bool)? {
-        guard let accountId, let code = pendingReferral else { return nil }
-        let doneKey = Self.referralDonePrefix + accountId.uuidString.lowercased()
-        guard !UserDefaults.standard.bool(forKey: doneKey) else { return nil }
+        guard accountId != nil, let intent = pendingReferralIntent else { return nil }
         guard !referralInFlight else { return nil }
         referralInFlight = true
         defer { referralInFlight = false }
         do {
-            let outcome = try await FoundersAPI.registerReferral(username: code)
+            let outcome = try await FoundersAPI.claimReferralIntent(intent)
             pendingReferral = nil
-            UserDefaults.standard.set(true, forKey: doneKey)
+            pendingReferralIntent = nil
             return FoundersAPI.referralMessage(ok: outcome.ok, reason: outcome.reason)
         } catch {
-            // Un échec réseau ne consomme pas le code : il sera retenté à la prochaine connexion.
+            // Keep the intent after a network failure; the server redemption is idempotent.
             return (friendlyMessage(error), true)
         }
     }
@@ -358,6 +396,9 @@ final class AppSession {
         if await providerEnabled(name) == false {
             throw NovaError("La connexion avec \(name.capitalized) n'est pas encore activée pour NovaMeet. Utilisez votre e-mail en attendant.")
         }
+        if pendingReferral != nil, await prepareReferralIntentForAccountCreation() == nil {
+            throw NovaError("Impossible de sécuriser ce parrainage pour l’instant. Vérifiez votre connexion et réessayez.")
+        }
         _ = try await Supa.auth.signInWithOAuth(provider: provider, redirectTo: Supa.redirectURL)
     }
 
@@ -386,6 +427,9 @@ final class AppSession {
             if await providerEnabled("apple") == false {
                 throw NovaError("La connexion avec Apple n'est pas encore activée côté serveur NovaMeet.")
             }
+            if pendingReferral != nil, await prepareReferralIntentForAccountCreation() == nil {
+                throw NovaError("Impossible de sécuriser ce parrainage pour l’instant. Vérifiez votre connexion et réessayez.")
+            }
             _ = try await Supa.auth.signInWithIdToken(
                 credentials: OpenIDConnectCredentials(provider: .apple, idToken: idToken, nonce: nonce)
             )
@@ -401,6 +445,9 @@ final class AppSession {
     // MARK: - Sign out / delete
 
     func signOut(everywhere: Bool = false) async throws {
+        // Never carry a link intent into a different account on the same device.
+        pendingReferral = nil
+        pendingReferralIntent = nil
         await CallManager.shared.stop()
         await PushCenter.shared.signOut()
         if everywhere {

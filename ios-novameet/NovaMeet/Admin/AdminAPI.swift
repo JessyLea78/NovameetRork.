@@ -200,8 +200,10 @@ enum AdminAPI {
     static func founders() async throws -> [AdminFounder] {
         try await Supa.base.rpc("owner_founders").execute().value
     }
-    static func assignPersonalFounder(_ id: UUID) async throws {
-        _ = try await Supa.base.rpc("assign_personal_founder", params: ["p_user": id.uuidString]).execute()
+    /// Assigns the next free server-selected founder number to this existing account.
+    /// The scalar return is the number actually committed by the atomic server RPC.
+    static func assignPersonalFounder(_ id: UUID) async throws -> Int {
+        try await Supa.base.rpc("assign_personal_founder", params: ["p_user": id.uuidString]).execute().value
     }
     static func invitations() async throws -> [FounderInvitationRow] {
         try await Supa.base.rpc("owner_founder_invitations").execute().value

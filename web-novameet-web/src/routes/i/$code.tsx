@@ -4,13 +4,13 @@ import { useState } from "react";
 import { muted, NovaButton, NovaShell } from "@/components/NovaShell";
 import { seo } from "@/lib/seo";
 
-// Invitation / referral link. Shows the code so it can be typed in the app after installing it.
+// Founder invitation only. Personal referral links use the separate /r/$code route.
 export const Route = createFileRoute("/i/$code")({
   head: (ctx) => ({
     meta: [
       ...seo(ctx, {
         title: "Invitation NovaMeet",
-        description: "Tu es invité·e sur NovaMeet — Meet beyond borders.",
+        description: "Tu as reçu une invitation personnelle pour devenir membre fondateur de NovaMeet.",
         image: "/novameet-logo.png",
       }).meta,
       { name: "robots", content: "noindex" },
@@ -29,9 +29,9 @@ function Invite() {
   const [copied, setCopied] = useState(false);
   return (
     <NovaShell>
-      <h1 className="text-2xl font-bold">Tu es invité·e sur NovaMeet ✨</h1>
+      <h1 className="text-2xl font-bold">Invitation fondateur NovaMeet ✨</h1>
       <p className="mt-3" style={muted}>
-        Rejoins une communauté sans frontières. Ton code d’invitation :
+        Rejoins les membres fondateurs avec ce code d’invitation :
       </p>
       <button
         type="button"

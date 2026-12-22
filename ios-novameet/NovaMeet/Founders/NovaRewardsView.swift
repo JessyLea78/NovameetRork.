@@ -61,13 +61,15 @@ struct NovaRewardsView: View {
                     statSection("\(networkCount > 0 ? "\(networkCount)" : "13") profils officiels · depuis la création (cumul)", networkAll)
                 }
 
-                card("Parrainages") {
-                    if let r = referrals {
-                        row("Total", "\(r.total)")
-                        row("En attente de validation", "\(r.pending)")
-                        row("Validés", "\(r.validated)")
-                        row("Refusés", "\(r.rejected)")
-                    } else { row("Parrainages", "—") }
+                if roles.hasFounderReferral {
+                    card("Parrainages") {
+                        if let r = referrals {
+                            row("Total", "\(r.total)")
+                            row("En attente de validation", "\(r.pending)")
+                            row("Validés", "\(r.validated)")
+                            row("Refusés", "\(r.rejected)")
+                        } else { row("Parrainages", "—") }
+                    }
                 }
 
                 walletCard
@@ -169,7 +171,8 @@ struct NovaRewardsView: View {
         async let sAll = API.profileStats(statsId, days: 36500)
         last30 = try? await s30
         allTime = try? await sAll
-        referrals = try? await FoundersAPI.referralStats()
+        if roles.hasFounderReferral { referrals = try? await FoundersAPI.referralStats() }
+        else { referrals = nil }
         balance = await FoundersAPI.coinBalance()
         ledger = await FoundersAPI.coinLedger(accountId: session.accountId!)
         if roles.isOwner { await loadNetwork() }

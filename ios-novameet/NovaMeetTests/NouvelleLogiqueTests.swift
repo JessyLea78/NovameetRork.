@@ -54,6 +54,22 @@ struct NouvelleLogiqueTests {
         #expect(TOTPEnrollment.grouped("jbsw y3dp ehpk 3pxp") == "JBSW Y3DP EHPK 3PXP")
     }
 
+    // MARK: - Erreurs d'attribution fondateur
+
+    @Test func seulLeConflitUsernameEstTraduitCommeNomDejaPris() {
+        let usernameConflict = friendlyMessage(NovaError("duplicate key value violates unique constraint profiles_username_key"))
+        #expect(usernameConflict == "Ce nom d'utilisateur est déjà pris.")
+
+        let founderNumberConflict = friendlyMessage(NovaError("duplicate key value violates unique constraint app_roles_founder_number_key"))
+        #expect(founderNumberConflict != "Ce nom d'utilisateur est déjà pris.")
+        #expect(founderNumberConflict.contains("unicité"))
+    }
+
+    @Test func erreursFondateurOntDesMessagesDistincts() {
+        #expect(friendlyMessage(NovaError("already_founder")).contains("déjà un rôle fondateur"))
+        #expect(friendlyMessage(NovaError("founders_full")).contains("numéros fondateurs"))
+    }
+
     // MARK: - Invitation fondateur adressée à un profil
 
     @Test func marqueurDeCibleEnTeteDeNote() {
@@ -102,6 +118,29 @@ struct NouvelleLogiqueTests {
         let token = "aBcD" + String(repeating: "e", count: 60)
         let long = URL(string: "novameet://founder-invite?token=\(token)")!
         #expect(NovaLinks.inviteCode(from: long) == token)
+    }
+
+    @Test func parrainageUtiliseSaRouteWebEtNeConfondPasLeLienFondateur() {
+        let link = NovaLinks.referral(" Jessy_42 ")
+        #expect(link.absoluteString == "https://\(Supa.webHost)/r/jessy_42")
+        #expect(NovaLinks.referralCode(from: link) == "jessy_42")
+        #expect(NovaLinks.inviteCode(from: link) == nil)
+
+        let scheme = URL(string: "novameet://r/jessy_42")!
+        #expect(NovaLinks.referralCode(from: scheme) == "jessy_42")
+        let fallback = URL(string: "https://jessylea78.github.io/novameet-site/r/jessy_42")!
+        #expect(NovaLinks.referralCode(from: fallback) == "jessy_42")
+        let founder = URL(string: "https://\(Supa.webHost)/i/ABCD2345")!
+        #expect(NovaLinks.referralCode(from: founder) == nil)
+        #expect(NovaLinks.inviteCode(from: founder) == "ABCD2345")
+        #expect(NovaLinks.referralCode(from: URL(string: "https://\(Supa.webHost)/r/ab")!) == nil)
+        #expect(NovaLinks.referralCode(from: URL(string: "https://\(Supa.webHost)/r/\(String(repeating: "a", count: 31))")!) == nil)
+    }
+
+    @Test func compteExistantNePeutPasReclamerUnParrainageApresCoup() {
+        let message = FoundersAPI.referralMessage(ok: false, reason: "account_precedes_intent")
+        #expect(message.isError)
+        #expect(message.text.contains("aucun parrainage n’a été attribué"))
     }
 
     // MARK: - Accès OWNER sans 2FA (Face ID facultatif)

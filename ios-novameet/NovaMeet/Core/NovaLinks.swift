@@ -40,17 +40,16 @@ enum NovaLinks {
         return UUID(uuidString: raw)
     }
 
-    /// Lien de parrainage personnel d'un membre : `novameet://r/<identifiant>`.
-    /// Le schéma `novameet` est déjà déclaré dans Info.plist : aucun entitlement,
-    /// aucune nouvelle signature. Le code (l'identifiant public) est vérifié par le
-    /// serveur au moment de l'enregistrement du parrainage.
+    /// Universal Link personnel d'un compte fondateur. La route `/r/` est distincte
+    /// des invitations fondateur `/i/` et s'ouvre dans l'app quand elle est installée.
+    /// Après App Store, le destinataire doit rouvrir le même lien; aucun code à saisir.
     static func referral(_ username: String) -> URL {
         let clean = username.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-        return URL(string: "novameet://r/\(clean)") ?? URL(string: "novameet://r")!
+        return URL(string: "https://\(Supa.webHost)/r/\(clean)") ?? URL(string: "https://\(Supa.webHost)/r")!
     }
 
-    /// Extrait un identifiant de parrainage de `novameet://r/<u>` ou `https://<site>/r/<u>`.
-    /// Ne renvoie rien pour les invitations fondateur (`/i/…`) : les deux parcours restent distincts.
+    /// Extrait le pseudo du fondateur depuis `novameet://r/<u>` ou `https://<site>/r/<u>`.
+    /// Les invitations `/i/` ne sont jamais traitées comme des parrainages.
     static func referralCode(from url: URL) -> String? {
         let host = url.host?.lowercased() ?? ""
         let parts = url.pathComponents.filter { $0 != "/" }
@@ -60,9 +59,9 @@ enum NovaLinks {
         else if host == "jessylea78.github.io", parts.count == 3, parts[0] == "novameet-site", parts[1] == "r" {
             raw = parts[2]
         } else { raw = nil }
-        guard let raw, raw.count >= 2, raw.count <= 40,
-              raw.allSatisfy({ $0.isLetter || $0.isNumber || "_.".contains($0) }) else { return nil }
-        return raw
+        guard let raw,
+              raw.range(of: "^[A-Za-z0-9_.]{3,30}$", options: .regularExpression) != nil else { return nil }
+        return raw.lowercased()
     }
 
     /// Extracts either the canonical founder-invite query, the legacy custom scheme,

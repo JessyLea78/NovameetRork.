@@ -67,6 +67,10 @@ nonisolated struct ReferralOutcome: Decodable, Sendable {
     let reason: String?
 }
 
+nonisolated struct ReferralIntentResult: Decodable, Sendable {
+    let intent_id: UUID
+}
+
 nonisolated struct CoinLedgerRow: Decodable, Sendable, Identifiable {
     let id: Int64
     let delta: Int
@@ -139,12 +143,21 @@ enum FoundersAPI {
         try await Supa.base.rpc("referral_stats").execute().value
     }
 
-    static func registerReferral(username: String) async throws -> ReferralOutcome {
+    /// Creates a short-lived server intent bound to an actual founder account.
+    /// It is not a statistic; it is consumed only if a newer auth.users account is created.
+    static func startReferralIntent(username: String) async throws -> UUID {
         struct P: Encodable, Sendable { let p_username: String }
-        return try await Supa.base.rpc("register_referral_by_username", params: P(p_username: username)).execute().value
+        let result: ReferralIntentResult = try await Supa.base
+            .rpc("start_referral_intent", params: P(p_username: username)).execute().value
+        return result.intent_id
     }
 
-    // MARK: - Tableau de parrainage (option A : aucun traçage de clics)
+    static func claimReferralIntent(_ id: UUID) async throws -> ReferralOutcome {
+        struct P: Encodable, Sendable { let p_intent: String }
+        return try await Supa.base.rpc("claim_referral_intent", params: P(p_intent: id.uuidString)).execute().value
+    }
+
+    // MARK: - Tableau de parrainage (aucun clic n'est comptabilisé)
 
     nonisolated struct ReferralBoard: Decodable, Sendable {
         let code: String
@@ -156,9 +169,8 @@ enum FoundersAPI {
         let last_at: Date?
     }
 
-    /// Ses cinq compteurs réels : comptes attribués, inscriptions confirmées (e-mail
-    /// vérifié), en attente, validés, refusés. Le serveur n'accepte que le fondateur
-    /// lui-même (ou le OWNER) : `founder_required` sinon.
+    /// Compteurs personnels calculés côté serveur. Seul un compte ayant réellement
+    /// le rôle `founder` peut lire son propre tableau; l'OWNER utilise la vue globale.
     static func referralBoard() async throws -> ReferralBoard {
         try await Supa.base.rpc("founder_referral_board").execute().value
     }
@@ -176,7 +188,7 @@ enum FoundersAPI {
         var id: UUID { user_id }
     }
 
-    /// Vue globale OWNER (chaque fondateur et ses résultats). `assert_owner()` côté serveur.
+    /// Vue globale OWNER (chaque fondateur et ses résultats), filtrée et autorisée côté serveur.
     static func ownerReferralOverview() async throws -> [OwnerReferralRow] {
         try await Supa.base.rpc("owner_referral_overview").execute().value
     }
@@ -194,22 +206,26 @@ enum FoundersAPI {
             .execute().value) ?? []
     }
 
-    /// French explanation for every `register_referral_by_username` reason.
+    /// French explanation for server-side intent redemption results.
     static func referralMessage(ok: Bool, reason: String?) -> (text: String, isError: Bool) {
-        if ok { return ("Parrainage enregistré. Il sera validé après vérification.", false) }
+        if ok { return ("Parrainage attribué au fondateur qui a partagé ce lien.", false) }
         switch reason {
         case "own_code":
-            return ("C’est votre propre code : vous ne pouvez pas vous parrainer vous-même.", true)
-        case "already_registered":
-            return ("Ce parrainage est déjà enregistré pour votre compte.", true)
-        case "not_found":
-            return ("Aucun compte NovaMeet ne correspond à ce code.", true)
-        case "account_too_old":
-            return ("Votre compte est trop ancien pour enregistrer un parrainage. Seuls les comptes créés il y a moins de 2 jours peuvent être parrainés.", true)
+            return ("Un fondateur ne peut pas se parrainer lui-même.", true)
+        case "already_registered", "already_claimed":
+            return ("Cette inscription possède déjà son attribution; elle ne sera pas recomptée.", true)
+        case "account_precedes_intent":
+            return ("Ce compte existait avant l’ouverture du lien : aucun parrainage n’a été attribué.", true)
+        case "referrer_not_founder":
+            return ("Ce lien ne correspond pas à un compte fondateur.", true)
+        case "intent_expired", "invalid_intent", "intent_already_used":
+            return ("Le lien de parrainage a expiré ou a déjà été utilisé. Demandez au fondateur de le partager à nouveau.", true)
+        case "signup_intent_required":
+            return ("Ouvrez le lien de parrainage avant de créer votre compte.", true)
         case "not_signed_in":
-            return ("Connectez-vous à NovaMeet pour enregistrer ce parrainage.", true)
+            return ("Connectez-vous ou créez votre compte pour appliquer ce parrainage.", true)
         default:
-            return ("Impossible d’enregistrer ce parrainage pour le moment. Réessayez plus tard.", true)
+            return ("Impossible d’attribuer ce parrainage pour le moment. Aucun compteur n’a été modifié.", true)
         }
     }
 

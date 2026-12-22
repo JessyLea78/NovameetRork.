@@ -2763,7 +2763,7 @@ export type Database = {
       admin_unsuspend_user: { Args: { p_user: string }; Returns: undefined }
       are_friends: { Args: { a: string; b: string }; Returns: boolean }
       assert_owner: { Args: Record<PropertyKey, never>; Returns: undefined }
-      assign_personal_founder: { Args: { p_user: string }; Returns: undefined }
+      assign_personal_founder: { Args: { p_user: string }; Returns: number }
       badge_of: { Args: { p_user: string }; Returns: Json }
       c4_run: {
         Args: {
