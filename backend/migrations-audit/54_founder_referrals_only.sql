@@ -1,6 +1,7 @@
 -- 54 : parrainage personnel réservé aux fondateurs et lié à une création réelle de compte.
 -- Aucun clic ni téléchargement n'entre dans les compteurs. Un intent temporaire est
--- créé à l'ouverture du lien; il est consommé seulement par un auth.users réellement créé.
+-- créé côté serveur juste avant une création de compte; il est consommé seulement par
+-- un auth.users réellement créé. La création d'intents est limitée par sous-réseau.
 -- Pour une installation App Store, iOS ne transmet pas le lien : il faut le rouvrir après
 -- installation; aucun rapprochement probabiliste n'est utilisé.
 -- Migration additive : les referrals et comptes existants ne sont ni supprimés ni modifiés.
@@ -22,8 +23,23 @@ CREATE INDEX IF NOT EXISTS referral_intents_expiry_idx
 ALTER TABLE public.referral_intents ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.referral_intents FROM PUBLIC, anon, authenticated;
 
--- Called by the app as soon as it receives /r/<username>. The UUID binds the
--- selected founder on the server; callers cannot change referrer_id at redemption.
+-- Anonymous link opens need an abuse bound too. Store only a masked client subnet
+-- and a short-lived counter (24h cleanup), never the full address or referral code.
+-- Rate limiting trusts only the edge-provided cf-connecting-ip (not caller-controlled XFF).
+CREATE TABLE IF NOT EXISTS public.referral_intent_rate_limits (
+  client_subnet inet NOT NULL,
+  referrer_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  bucket_start timestamptz NOT NULL,
+  request_count integer NOT NULL CHECK (request_count > 0),
+  PRIMARY KEY (client_subnet, referrer_id, bucket_start)
+);
+CREATE INDEX IF NOT EXISTS referral_intent_rate_limits_bucket_idx
+  ON public.referral_intent_rate_limits (bucket_start);
+ALTER TABLE public.referral_intent_rate_limits ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.referral_intent_rate_limits FROM PUBLIC, anon, authenticated;
+
+-- Called just before signup/OAuth for a previously staged /r/<username>. The UUID
+-- binds the selected founder on the server; callers cannot change referrer_id at redemption.
 CREATE OR REPLACE FUNCTION public.start_referral_intent(p_username text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $$
 DECLARE
@@ -31,6 +47,11 @@ DECLARE
   intent_id uuid;
   started_at timestamptz := clock_timestamp();
   v_username text := lower(ltrim(btrim(coalesce(p_username, '')), '@'));
+  request_headers jsonb;
+  client_ip inet;
+  v_client_subnet inet;
+  bucket timestamptz;
+  attempt_count integer;
 BEGIN
   IF v_username !~ '^[a-z0-9_.]{3,30}$' THEN
     RAISE EXCEPTION 'invalid_referrer' USING ERRCODE = '22023';
@@ -46,9 +67,43 @@ BEGIN
     RAISE EXCEPTION 'own_referral' USING ERRCODE = '22023';
   END IF;
 
-  -- Remove only expired intent records; this is not a click counter and never
-  -- affects referrals or any user/profile/founder data.
-  DELETE FROM public.referral_intents WHERE expires_at <= started_at;
+  -- Use the edge client address (masked to /24 or /64) for a 12-per-10-minute
+  -- per-founder limit. If request context is missing/invalid, fail closed instead
+  -- of creating unbounded anonymous rows. The Supabase edge must supply this header.
+  request_headers := coalesce(
+    nullif(current_setting('request.headers', true), '')::jsonb,
+    '{}'::jsonb
+  );
+  BEGIN
+    client_ip := nullif(btrim(request_headers ->> 'cf-connecting-ip'), '')::inet;
+  EXCEPTION WHEN invalid_text_representation THEN
+    RAISE EXCEPTION 'intent_rate_limit_unavailable' USING ERRCODE = '42501';
+  END;
+  IF client_ip IS NULL THEN
+    RAISE EXCEPTION 'intent_rate_limit_unavailable' USING ERRCODE = '42501';
+  END IF;
+  v_client_subnet := network(set_masklen(client_ip, CASE family(client_ip) WHEN 4 THEN 24 ELSE 64 END));
+  bucket := to_timestamp(floor(extract(epoch FROM started_at) / 600) * 600);
+
+  INSERT INTO public.referral_intent_rate_limits(client_subnet, referrer_id, bucket_start, request_count)
+  VALUES (v_client_subnet, ref, bucket, 1)
+  ON CONFLICT (client_subnet, referrer_id, bucket_start)
+  DO UPDATE SET request_count = public.referral_intent_rate_limits.request_count + 1
+  RETURNING request_count INTO attempt_count;
+  IF attempt_count > 12 THEN
+    RAISE EXCEPTION 'too_many_intent_requests' USING ERRCODE = 'P0001';
+  END IF;
+
+  -- Bounded cleanup avoids a full-table delete on every link open.
+  DELETE FROM public.referral_intents
+  WHERE id IN (
+    SELECT id FROM public.referral_intents
+    WHERE expires_at <= started_at
+    ORDER BY expires_at
+    LIMIT 100
+  );
+  DELETE FROM public.referral_intent_rate_limits
+  WHERE bucket_start < started_at - interval '24 hours';
 
   INSERT INTO public.referral_intents(referrer_id, created_at, expires_at)
   VALUES (ref, started_at, started_at + interval '7 days')
@@ -152,8 +207,7 @@ BEGIN
   RETURN NEW;
 END $$;
 
-DROP TRIGGER IF EXISTS novameet_attribute_referral_on_auth_signup ON auth.users;
-CREATE TRIGGER novameet_attribute_referral_on_auth_signup
+CREATE TRIGGER novameet_attribute_referral_on_auth_signup_v54
 AFTER INSERT ON auth.users
 FOR EACH ROW EXECUTE FUNCTION public.attribute_referral_on_auth_user_insert();
 

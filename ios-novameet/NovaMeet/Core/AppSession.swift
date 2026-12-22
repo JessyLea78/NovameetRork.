@@ -326,7 +326,7 @@ final class AppSession {
 
     func stageReferral(_ code: String) {
         let clean = code.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-        guard (2...40).contains(clean.count),
+        guard (3...30).contains(clean.count),
               clean.utf8.allSatisfy({ (97...122).contains($0) || (48...57).contains($0) || $0 == 95 || $0 == 46 }) else { return }
         pendingReferral = clean
         pendingReferralIntent = nil
@@ -335,6 +335,9 @@ final class AppSession {
     /// Gets a fresh server-bound intent before any flow that can create an auth user.
     private func prepareReferralIntentForAccountCreation() async -> UUID? {
         guard let code = pendingReferral else { return nil }
+        // Reuse the server capability across retries/double taps for this staged link.
+        // stageReferral() clears it only when the user opens a different referral URL.
+        if let existingIntent = pendingReferralIntent { return existingIntent }
         do {
             let intent = try await FoundersAPI.startReferralIntent(username: code)
             guard pendingReferral == code else { return nil }

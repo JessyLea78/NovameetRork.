@@ -24,5 +24,6 @@ psql -X -h "$SOCK" -p "$PORT" -U postgres -d novameet_referral_test \
   -v ON_ERROR_STOP=1 -f ci/local-pg/bootstrap.sql >/dev/null
 psql -X -h "$SOCK" -p "$PORT" -U postgres -d novameet_referral_test \
   -v ON_ERROR_STOP=1 -f ci/local-pg/test_referral_founder_only.sql
+python3 ci/local-pg/test_ios_referral_wiring.py
 
-echo "PASS: all founder-only referral checks ran on a disposable local cluster"
+echo "PASS: founder-only database and iOS referral wiring checks completed locally"

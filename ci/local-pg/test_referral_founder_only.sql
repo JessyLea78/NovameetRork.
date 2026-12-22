@@ -1,11 +1,20 @@
 -- Local-only regression tests for migration 54. Run on a disposable PostgreSQL cluster.
 ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS raw_user_meta_data jsonb NOT NULL DEFAULT '{}'::jsonb;
 
--- Minimal legacy RPC signature so migration 54 can revoke its client privilege.
+-- Legacy migration-16 RPC and its pre-54 ACL, so the rollback can prove it restores them.
 CREATE OR REPLACE FUNCTION public.register_referral(p_referrer uuid) RETURNS void
-LANGUAGE plpgsql AS $$ BEGIN RETURN; END $$;
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+BEGIN
+  IF auth.uid() IS NULL OR p_referrer = auth.uid() THEN RETURN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM profiles WHERE id = p_referrer) THEN RETURN; END IF;
+  IF (SELECT created_at FROM auth.users WHERE id = auth.uid()) < now() - interval '2 days' THEN RETURN; END IF;
+  INSERT INTO referrals(referred_id, referrer_id) VALUES (auth.uid(), p_referrer) ON CONFLICT DO NOTHING;
+END $$;
+REVOKE ALL ON FUNCTION public.register_referral(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.register_referral(uuid) TO authenticated;
 
--- Existing server-owned tables/functions used by the new policy.
+-- Recreate the exact pre-54 function definitions and ACLs before applying 54.
+\i backend/migrations-audit/20_referral_stats.sql
 \i backend/migrations-audit/50_founder_referral_board.sql
 \i backend/migrations-audit/54_founder_referrals_only.sql
 
@@ -35,6 +44,9 @@ LANGUAGE plpgsql AS $$ BEGIN
   RAISE NOTICE 'PASS: % %', label, detail;
 END $$;
 
+-- Simulate the Supabase/PostgREST request context used by the rate limiter.
+SELECT set_config('request.headers','{"cf-connecting-ip":"192.0.2.10"}',false);
+
 DO $$
 DECLARE
   intent_signup uuid;
@@ -47,6 +59,9 @@ DECLARE
   denied boolean;
   founder_total integer;
   owner_total integer;
+  intent_count_before integer;
+  rate_denied boolean;
+  i integer;
 BEGIN
   -- Link owner is resolved to an app_roles founder; ordinary and OWNER-only identities are rejected.
   intent_signup := (public.start_referral_intent('@Founder002')->>'intent_id')::uuid;
@@ -54,6 +69,37 @@ BEGIN
     (SELECT referrer_id='22222222-2222-2222-2222-222222222222' FROM public.referral_intents WHERE id=intent_signup));
   PERFORM pg_temp.assert_true('02. opening a link creates no referral count',
     NOT EXISTS(SELECT 1 FROM public.referrals));
+
+  -- Anonymous repeated RPCs are capped by founder + edge client subnet + 10-minute bucket.
+  PERFORM set_config('request.headers','{"cf-connecting-ip":"198.51.100.77"}',true);
+  SELECT count(*) INTO intent_count_before FROM public.referral_intents;
+  FOR i IN 1..12 LOOP
+    PERFORM public.start_referral_intent('founder003');
+  END LOOP;
+  rate_denied := false;
+  BEGIN
+    PERFORM public.start_referral_intent('founder003');
+  EXCEPTION WHEN OTHERS THEN rate_denied := SQLERRM='too_many_intent_requests';
+  END;
+  PERFORM pg_temp.assert_true('02a. repeated intent creation is rate-limited at 12 per 10 minutes',
+    rate_denied AND (SELECT count(*) FROM public.referral_intents)=intent_count_before+12);
+  PERFORM set_config('request.headers','{"cf-connecting-ip":"198.51.100.23"}',true);
+  rate_denied := false;
+  BEGIN
+    PERFORM public.start_referral_intent('founder003');
+  EXCEPTION WHEN OTHERS THEN rate_denied := SQLERRM='too_many_intent_requests';
+  END;
+  PERFORM pg_temp.assert_true('02aa. changing host inside the same /24 does not evade the cap',rate_denied);
+  PERFORM set_config('request.headers','{"cf-connecting-ip":"192.0.2.10"}',true);
+
+  PERFORM set_config('request.headers','{"x-forwarded-for":"203.0.113.9"}',true);
+  rate_denied := false;
+  BEGIN
+    PERFORM public.start_referral_intent('founder003');
+  EXCEPTION WHEN OTHERS THEN rate_denied := SQLERRM='intent_rate_limit_unavailable';
+  END;
+  PERFORM pg_temp.assert_true('02b. untrusted X-Forwarded-For alone fails closed',rate_denied);
+  PERFORM set_config('request.headers','{"cf-connecting-ip":"192.0.2.10"}',true);
 
   denied := false;
   BEGIN
@@ -122,27 +168,37 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub','',true);
   intent_a := (public.start_referral_intent('founder002')->>'intent_id')::uuid;
   intent_b := (public.start_referral_intent('founder003')->>'intent_id')::uuid;
-  INSERT INTO auth.users(id,email,created_at,raw_user_meta_data)
-  SELECT '77777777-7777-7777-7777-777777777777','oauth-new@example.test',max(i.created_at)+interval '1 second','{}'
+  INSERT INTO auth.users(id,email,created_at,raw_user_meta_data,last_sign_in_at)
+  SELECT '77777777-7777-7777-7777-777777777777','google-new@example.test',max(i.created_at)+interval '1 second','{}',now()
   FROM public.referral_intents i WHERE i.id IN (intent_a,intent_b);
+  INSERT INTO auth.identities(user_id,provider,provider_id,last_sign_in_at)
+  VALUES ('77777777-7777-7777-7777-777777777777','google','google-subject-777',now());
   PERFORM set_config('request.jwt.claim.sub','77777777-7777-7777-7777-777777777777',true);
   result := public.claim_referral_intent(intent_a);
-  PERFORM pg_temp.assert_true('11. new OAuth account can redeem pre-auth intent',result->>'ok'='true',result::text);
+  PERFORM pg_temp.assert_true('11. new Google account redeems pre-auth intent',result->>'ok'='true',result::text);
+  result := public.claim_referral_intent(intent_a);
+  PERFORM pg_temp.assert_true('11a. duplicate claim of the same intent is idempotent',result->>'reason'='already_claimed',result::text);
   result := public.claim_referral_intent(intent_b);
-  PERFORM pg_temp.assert_true('12. same account cannot switch its founder',result->>'reason'='already_registered',result::text);
-  PERFORM pg_temp.assert_true('13. first link owner remains unchanged',
+  PERFORM pg_temp.assert_true('12. same Google account cannot switch its founder',result->>'reason'='already_registered',result::text);
+  PERFORM pg_temp.assert_true('13. first Google link owner remains unchanged',
     (SELECT referrer_id='22222222-2222-2222-2222-222222222222' FROM public.referrals WHERE referred_id='77777777-7777-7777-7777-777777777777'));
+  PERFORM pg_temp.assert_true('13a. Google identity is counted as a confirmed signup',
+    public.referral_signup_confirmed('77777777-7777-7777-7777-777777777777'));
 
-  -- A third new account belongs exclusively to Founder 003.
+  -- Apple signup follows the same post-auth intent redemption path.
   PERFORM set_config('request.jwt.claim.sub','',true);
   intent_f3 := (public.start_referral_intent('founder003')->>'intent_id')::uuid;
-  INSERT INTO auth.users(id,email,created_at,raw_user_meta_data)
-  SELECT '88888888-8888-8888-8888-888888888888','third-new@example.test',i.created_at+interval '1 second','{}'
+  INSERT INTO auth.users(id,email,created_at,raw_user_meta_data,last_sign_in_at)
+  SELECT '88888888-8888-8888-8888-888888888888','apple-new@example.test',i.created_at+interval '1 second','{}',now()
   FROM public.referral_intents i WHERE i.id=intent_f3;
+  INSERT INTO auth.identities(user_id,provider,provider_id,last_sign_in_at)
+  VALUES ('88888888-8888-8888-8888-888888888888','apple','apple-subject-888',now());
   PERFORM set_config('request.jwt.claim.sub','88888888-8888-8888-8888-888888888888',true);
   result := public.claim_referral_intent(intent_f3);
-  PERFORM pg_temp.assert_true('14. separate founder receives only their own new registration',
+  PERFORM pg_temp.assert_true('14. new Apple account is attributed to its exact link owner',
     result->>'ok'='true' AND (SELECT referrer_id='33333333-3333-3333-3333-333333333333' FROM public.referrals WHERE referred_id='88888888-8888-8888-8888-888888888888'),result::text);
+  PERFORM pg_temp.assert_true('14a. Apple identity is counted as a confirmed signup',
+    public.referral_signup_confirmed('88888888-8888-8888-8888-888888888888'));
 
   PERFORM set_config('request.jwt.claim.sub','22222222-2222-2222-2222-222222222222',true);
   result := public.referral_stats();
@@ -203,9 +259,36 @@ END $$;
 -- Roll back only the intent machinery; prove existing referral rows remain untouched.
 \i backend/migrations-audit/54_founder_referrals_only.rollback.sql
 DO $$
-DECLARE n integer;
+DECLARE n integer; fn_source text; fn_config text;
 BEGIN
   SELECT count(*) INTO n FROM public.referrals;
   PERFORM pg_temp.assert_true('29. rollback preserves all 3 referral rows',n=3,n::text);
   PERFORM pg_temp.assert_true('30. rollback removes referral intent table',to_regclass('public.referral_intents') IS NULL);
+  PERFORM pg_temp.assert_true('30a. rollback removes rate-limit state',to_regclass('public.referral_intent_rate_limits') IS NULL);
+  PERFORM pg_temp.assert_true('30b. rollback removes only the v54 auth trigger',
+    NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='auth.users'::regclass
+      AND tgname='novameet_attribute_referral_on_auth_signup_v54' AND NOT tgisinternal));
+
+  SELECT p.prosrc, p.proconfig::text INTO fn_source, fn_config
+  FROM pg_proc p JOIN pg_namespace ns ON ns.oid=p.pronamespace
+  WHERE ns.nspname='public' AND p.proname='register_referral_by_username';
+  PERFORM pg_temp.assert_true('31. rollback restores legacy username RPC body and search_path',
+    fn_source ILIKE '%account_too_old%' AND fn_source ILIKE '%INSERT INTO referrals%' AND
+    fn_config ILIKE '%search_path=public%');
+  SELECT p.prosrc, p.proconfig::text INTO fn_source, fn_config
+  FROM pg_proc p JOIN pg_namespace ns ON ns.oid=p.pronamespace
+  WHERE ns.nspname='public' AND p.proname='referral_stats';
+  PERFORM pg_temp.assert_true('32. rollback restores pre-54 referral_stats and its search_path',
+    fn_source NOT ILIKE '%founder_required%' AND fn_config ILIKE '%search_path=public%');
+  SELECT p.prosrc, p.proconfig::text INTO fn_source, fn_config
+  FROM pg_proc p JOIN pg_namespace ns ON ns.oid=p.pronamespace
+  WHERE ns.nspname='public' AND p.proname='founder_referral_board';
+  PERFORM pg_temp.assert_true('33. rollback restores OWNER access and pg_temp-last board config',
+    fn_source ILIKE '%role IN (''owner'',''founder'')%' AND fn_config ILIKE '%pg_temp%');
+  PERFORM pg_temp.assert_true('34. rollback restores pre-54 client EXECUTE ACLs',
+    has_function_privilege('authenticated','public.register_referral(uuid)','EXECUTE') AND
+    has_function_privilege('authenticated','public.register_referral_by_username(text)','EXECUTE') AND
+    has_function_privilege('authenticated','public.referral_stats()','EXECUTE') AND
+    has_function_privilege('authenticated','public.founder_referral_board()','EXECUTE') AND
+    NOT has_function_privilege('anon','public.register_referral_by_username(text)','EXECUTE'));
 END $$;
