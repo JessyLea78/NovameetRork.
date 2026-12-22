@@ -649,7 +649,8 @@ enum API {
     /// Tap push sans `notification_id` (payload ancien ou lookup serveur sans résultat) :
     /// marque lues les non-lues du compte courant correspondant au type + contenu visés.
     static func markNotificationsRead(kind: String, postId: UUID? = nil, conversationId: UUID? = nil,
-                                      channelId: UUID? = nil, matchId: UUID? = nil, roomId: UUID? = nil, liveId: UUID? = nil) async throws {
+                                      channelId: UUID? = nil, matchId: UUID? = nil, roomId: UUID? = nil,
+                                      liveId: UUID? = nil, founderInvitationId: UUID? = nil) async throws {
         let uid = try me().uuidString
         var q = try db.from("notifications").update(ReadFlag(read: true))
             .eq("user_id", value: uid).eq("read", value: false).eq("kind", value: kind)
@@ -659,6 +660,7 @@ enum API {
         if let matchId { q = q.eq("match_id", value: matchId.uuidString) }
         if let roomId { q = q.eq("room_id", value: roomId.uuidString) }
         if let liveId { q = q.eq("live_id", value: liveId.uuidString) }
+        if let founderInvitationId { q = q.eq("founder_invitation_id", value: founderInvitationId.uuidString) }
         try await q.execute()
     }
 

@@ -134,6 +134,15 @@ func friendlyMessage(_ error: Error) -> String {
     if lower.contains("mfa_factor_name_conflict") || lower.contains("friendly name") {
         return "Une configuration 2FA est déjà en cours. Réessayez."
     }
+    if lower.contains("create_founder_invitation_for_user") && (lower.contains("pgrst202") || lower.contains("could not find the function")) {
+        return "Les invitations par profil ne sont pas configurées côté serveur. Aucune invitation n’a été créée. Contactez l’administrateur."
+    }
+    if lower.contains("founder_notification_missing") {
+        return "L’invitation n’a pas été confirmée dans l’inbox du destinataire. Aucune réussite n’est annoncée."
+    }
+    if lower.contains("invitation_deja_active") {
+        return "Une invitation fondateur est déjà en attente pour ce profil."
+    }
     if lower.contains("profiles_username_key") {
         return "Ce nom d'utilisateur est déjà pris."
     }

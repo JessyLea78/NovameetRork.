@@ -1,4 +1,5 @@
 import SwiftUI
+import Supabase
 
 /// Screen 3 — founders (`owner_founders`): real counter x/100, n°001 OWNER,
 /// and direct assignment of the next number (`assign_personal_founder`)
@@ -155,6 +156,7 @@ struct AdminFoundersView: View {
         .novaNavBar()
         .refreshable { await load() }
         .task { await load() }
+        .task { await listenForFounderUpdates() }
         .alert("Attribuer un numéro de fondateur ?", isPresented: Binding(
             get: { pendingAssign != nil },
             set: { if !$0 { pendingAssign = nil } }
@@ -189,6 +191,16 @@ struct AdminFoundersView: View {
         loading = false
     }
 
+    private func listenForFounderUpdates() async {
+        guard let uid = Supa.base.auth.currentUser?.id else { return }
+        let channel = Supa.base.channel("owner-founders-\(UUID().uuidString.prefix(8))")
+        let inserts = channel.postgresChange(InsertAction.self, schema: "public", table: "notifications",
+            filter: "user_id=eq.\(uid.uuidString.lowercased())")
+        do { try await channel.subscribeWithError() } catch { return }
+        for await _ in inserts { await load() }
+        await channel.unsubscribe()
+    }
+
     private func searchUsers() async {
         searching = true
         searched = true
@@ -213,7 +225,15 @@ struct AdminFoundersView: View {
             searched = false
             await load()
         } catch {
-            toast.show(AdminAPI.isMFAError(error) ? "Vérification en deux étapes requise pour attribuer un numéro de fondateur." : friendlyMessage(error), error: true)
+            // Reconcile after any server/decoder error: legacy RPCs may have committed
+            // but returned no scalar, and the founder list is the authoritative state.
+            await load()
+            if let committed = founders.first(where: { $0.user_id == candidate.id }),
+               let number = committed.founder_number {
+                toast.show("@\(candidate.username) est maintenant fondateur N°\(String(format: "%03d", number)).")
+            } else {
+                toast.show(AdminAPI.isMFAError(error) ? "Vérification en deux étapes requise pour attribuer un numéro de fondateur." : friendlyMessage(error), error: true)
+            }
         }
     }
 }

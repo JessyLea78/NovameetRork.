@@ -93,20 +93,31 @@ enum FoundersAPI {
     }
 
     static func myFounderInvitations() async throws -> [FounderInvitationMessage] {
-        try await Supa.base.rpc("my_founder_invitations").execute().value
+        try await Supa.base.rpc("my_founder_invitations_v2").execute().value
     }
 
     static func markFounderInvitationSeen(id: UUID) async throws {
-        _ = try await Supa.base.rpc("mark_founder_invitation_seen", params: ["p_id": id.uuidString]).execute()
+        _ = try await Supa.base.rpc("mark_founder_invitation_seen_v2", params: ["p_id": id.uuidString]).execute()
     }
 
     static func acceptFounderInvitation(id: UUID) async throws -> FounderClaimResult {
-        try await Supa.base.rpc("accept_founder_invitation", params: ["p_id": id.uuidString]).execute().value
+        try await Supa.base.rpc("accept_founder_invitation_v2", params: ["p_id": id.uuidString]).execute().value
     }
 
     static func refuseFounderInvitation(id: UUID, reason: String?) async throws {
         struct P: Encodable, Sendable { let p_id: String; let p_reason: String? }
-        _ = try await Supa.base.rpc("refuse_founder_invitation", params: P(p_id: id.uuidString, p_reason: reason)).execute()
+        _ = try await Supa.base.rpc("refuse_founder_invitation_v2", params: P(p_id: id.uuidString, p_reason: reason)).execute()
+    }
+
+    /// Best-effort APNs transport after the authoritative lifecycle RPC has committed.
+    /// In-app notifications are persisted transactionally; APNs delivery is never inferred here.
+    static func pushFounderInvitation(id: UUID) async {
+        struct P: Encodable, Sendable { let founder_invitation_id: String }
+        _ = try? await Supa.base.functions.invoke(
+            "push",
+            options: FunctionInvokeOptions(method: .post,
+                body: P(founder_invitation_id: id.uuidString.lowercased()))
+        )
     }
 
     static func createFounderInvitationShare(note: String?) async throws -> FounderShareResult {

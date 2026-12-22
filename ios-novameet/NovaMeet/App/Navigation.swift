@@ -73,6 +73,7 @@ nonisolated struct PendingDeepLink: Hashable, Sendable {
     let matchId: UUID?
     let roomId: UUID?
     let liveId: UUID?
+    let founderInvitationId: UUID?
     let actorId: UUID?
     let notificationId: UUID?
     /// Compte destinataire annoncé par le serveur ; ignoré si différent du compte courant.

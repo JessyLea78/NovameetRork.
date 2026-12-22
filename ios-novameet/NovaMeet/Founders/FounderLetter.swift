@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Invitation letter shown only to the signed-in recipient returned by
-/// `my_founder_invitations()`. The server is authoritative for sender and status.
+/// `my_founder_invitations_v2()`. The server is authoritative for sender and status.
 struct FounderLetter: View {
     let invitation: FounderInvitationMessage
 

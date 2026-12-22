@@ -15,6 +15,14 @@ struct NovaMeetTests {
         // Write your test here and use APIs like `#expect(...)` to check expected conditions.
     }
 
+    @Test func founderInvitationDeliveryRequiresPersistedInboxIds() throws {
+        let payload = #"{"invitation_id":"11111111-1111-1111-1111-111111111111","notification_id":"22222222-2222-2222-2222-222222222222","in_app_notification_created":true}"#.data(using: .utf8)!
+        let response = try JSONDecoder().decode(AdminAPI.FounderInvitationDelivery.self, from: payload)
+        #expect(response.in_app_notification_created)
+        #expect(response.invitation_id == UUID(uuidString: "11111111-1111-1111-1111-111111111111"))
+        #expect(response.notification_id == UUID(uuidString: "22222222-2222-2222-2222-222222222222"))
+    }
+
     // MARK: Réponses aux stories — même règle que la contrainte SQL (migration 46)
 
     @Test func reponseVideRefusee() {

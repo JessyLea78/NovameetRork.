@@ -1,13 +1,8 @@
 import Foundation
 
-/// Invitation fondateur adressée à une personne précise, sans dépendre d'une colonne
-/// serveur encore absente en production (`founder_invitations.invited_user_id`,
-/// migration 47, vérifiée absente le 2026-11-28 par `ci/schema-audit.py`).
-///
-/// La cible est donc inscrite en tête de la note de l'invitation, sous une forme courte
-/// et lisible par l'application seule : `[u:<uuid>] note libre`. Le jeton reste celui du
-/// mécanisme existant (`create_founder_invitation`), donc rien n'est cassé, et le jour où
-/// la migration 47 est appliquée la colonne dédiée prend le relais sans migration de données.
+/// Legacy note-marker parser retained only for compatibility/tests. This helper is no
+/// longer used to create or deliver invitations; the OWNER path requires the dedicated
+/// recipient-bound RPC and never falls back to a shareable token or direct message.
 nonisolated enum FounderInviteTarget {
     static let markerPrefix = "[u:"
     static let markerSuffix = "]"

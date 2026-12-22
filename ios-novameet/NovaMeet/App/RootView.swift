@@ -328,25 +328,27 @@ struct MainTabView: View {
             if let nid = link.notificationId {
                 _ = try? await API.markNotificationRead(id: nid)
             } else {
-                let (kind, post, conv, chan, match, room, live) = Self.notifKeys(for: link)
+                let (kind, post, conv, chan, match, room, live, founderInvitation) = Self.notifKeys(for: link)
                 _ = try? await API.markNotificationsRead(kind: kind, postId: post, conversationId: conv,
-                                                         channelId: chan, matchId: match, roomId: room, liveId: live)
+                    channelId: chan, matchId: match, roomId: room, liveId: live, founderInvitationId: founderInvitation)
             }
             if let uid = session.accountId { await badges.refresh(userId: uid) }
             await openDeepLink(link)
         }
     }
 
-    private static func notifKeys(for link: PendingDeepLink) -> (String, UUID?, UUID?, UUID?, UUID?, UUID?, UUID?) {
+    private static func notifKeys(for link: PendingDeepLink) -> (String, UUID?, UUID?, UUID?, UUID?, UUID?, UUID?, UUID?) {
         switch link.kind {
-        case "match": return ("invite", nil, nil, nil, link.matchId, nil, nil)
-        case "room": return ("invite", nil, nil, nil, nil, link.roomId, nil)
-        case "live", "live_cohost": return (link.kind ?? "live", nil, nil, nil, nil, nil, link.liveId)
-        case "call": return ("call", nil, link.conversationId, nil, nil, nil, nil)
+        case "match": return ("invite", nil, nil, nil, link.matchId, nil, nil, nil)
+        case "room": return ("invite", nil, nil, nil, nil, link.roomId, nil, nil)
+        case "live", "live_cohost": return (link.kind ?? "live", nil, nil, nil, nil, nil, link.liveId, nil)
+        case "call": return ("call", nil, link.conversationId, nil, nil, nil, nil, nil)
+        case "founder_invitation", "founder_accepted", "founder_refused":
+            return (link.kind ?? "founder_invitation", nil, nil, nil, nil, nil, nil, link.founderInvitationId)
         default:
-            if link.matchId != nil { return ("invite", nil, nil, nil, link.matchId, nil, nil) }
-            if link.roomId != nil { return ("invite", nil, nil, nil, nil, link.roomId, nil) }
-            return ("message", link.postId, link.conversationId, link.channelId, nil, nil, link.liveId)
+            if link.matchId != nil { return ("invite", nil, nil, nil, link.matchId, nil, nil, nil) }
+            if link.roomId != nil { return ("invite", nil, nil, nil, nil, link.roomId, nil, nil) }
+            return ("message", link.postId, link.conversationId, link.channelId, nil, nil, link.liveId, nil)
         }
     }
 
@@ -366,6 +368,14 @@ struct MainTabView: View {
             router.home.append(.liveRoom(id))
         case "call":
             await openChatLink(link)
+        case "founder_invitation":
+            router.tab = .home
+            router.popToRoot(.home)
+            router.home.append(.myFounderInvitations)
+        case "founder_accepted", "founder_refused":
+            router.tab = .home
+            router.popToRoot(.home)
+            router.home.append(.ownerFounderInvitations)
         case "message":
             await openChatLink(link)
         default:

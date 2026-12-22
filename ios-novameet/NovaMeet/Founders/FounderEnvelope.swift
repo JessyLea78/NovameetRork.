@@ -1,4 +1,5 @@
 import SwiftUI
+import Supabase
 
 /// Compact envelope card for the recipient's own profile. It never requests
 /// another user's invitations; the RPC itself is scoped to auth.uid().
@@ -67,7 +68,9 @@ struct FounderEnvelopeCard: View {
             message = nil
         } catch {
             invitations = []
-            if !ServerFeature.isMissingServerObject(String(describing: error)) { message = "Vos invitations sont momentanément indisponibles." }
+            message = ServerFeature.isMissingServerObject(String(describing: error))
+                ? ServerFeature.inviteUnavailableMessage
+                : "Vos invitations sont momentanément indisponibles."
         }
     }
 }
@@ -123,6 +126,7 @@ struct MyFounderInvitationsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .novaNavBar()
         .task(id: session.accountId) { await load() }
+        .task(id: session.accountId) { await listenForInvitationUpdates() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load() } } }
         .sheet(item: $selected) { invitation in
             FounderInvitationActionSheet(invitation: invitation) { Task { await load() } }
@@ -137,9 +141,23 @@ struct MyFounderInvitationsView: View {
         defer { loading = false }
         do { invitations = try await FoundersAPI.myFounderInvitations() }
         catch {
-            if ServerFeature.isMissingServerObject(String(describing: error)) { invitations = [] }
-            else { self.error = friendlyMessage(error) }
+            if ServerFeature.isMissingServerObject(String(describing: error)) {
+                invitations = []
+                self.error = ServerFeature.inviteUnavailableMessage
+            } else {
+                self.error = friendlyMessage(error)
+            }
         }
+    }
+
+    private func listenForInvitationUpdates() async {
+        guard let uid = session.accountId else { return }
+        let channel = Supa.base.channel("my-founder-invites-\(UUID().uuidString.prefix(8))")
+        let inserts = channel.postgresChange(InsertAction.self, schema: "public", table: "notifications",
+            filter: "user_id=eq.\(uid.uuidString.lowercased())")
+        do { try await channel.subscribeWithError() } catch { return }
+        for await _ in inserts { await load() }
+        await channel.unsubscribe()
     }
 }
 
@@ -227,6 +245,7 @@ private struct FounderInvitationActionSheet: View {
             }
             status = "acceptee"
             founderNumber = result.founder_number
+            await FoundersAPI.pushFounderInvitation(id: invitation.id)
             await RoleCenter.shared.refresh(accountId: session.accountId)
             Haptics.success()
             onChanged()
@@ -245,6 +264,7 @@ private struct FounderInvitationActionSheet: View {
         do {
             try await FoundersAPI.refuseFounderInvitation(id: invitation.id, reason: refusalReason)
             status = "refusee"
+            await FoundersAPI.pushFounderInvitation(id: invitation.id)
             Haptics.success()
             onChanged()
         } catch {

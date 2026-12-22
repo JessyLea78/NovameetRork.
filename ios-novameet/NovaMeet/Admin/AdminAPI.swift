@@ -203,10 +203,22 @@ enum AdminAPI {
     /// Assigns the next free server-selected founder number to this existing account.
     /// The scalar return is the number actually committed by the atomic server RPC.
     static func assignPersonalFounder(_ id: UUID) async throws -> Int {
-        try await Supa.base.rpc("assign_personal_founder", params: ["p_user": id.uuidString]).execute().value
+        do {
+            return try await Supa.base.rpc("assign_personal_founder", params: ["p_user": id.uuidString.lowercased()]).execute().value
+        } catch {
+            // Older deployed signatures returned void. The call may have committed even
+            // if decoding that legacy response failed; reconcile against the authoritative
+            // founder list before showing an error or inviting a duplicate retry.
+            if let current = try? await founders(),
+               let existing = current.first(where: { $0.user_id == id }),
+               let number = existing.founder_number {
+                return number
+            }
+            throw error
+        }
     }
     static func invitations() async throws -> [FounderInvitationRow] {
-        try await Supa.base.rpc("owner_founder_invitations").execute().value
+        try await Supa.base.rpc("owner_founder_invitations_v2").execute().value
     }
     static func createInvitation(note: String?) async throws -> String {
         struct P: Encodable, Sendable { let p_note: String? }
@@ -219,34 +231,34 @@ enum AdminAPI {
         _ = try await Supa.base.rpc("revoke_founder_invitation", params: ["p_id": id.uuidString]).execute()
     }
 
-    /// Lot 4 — invite une personne précise trouvée par nom ou identifiant.
-    ///
-    /// 1. RPC dédiée `create_founder_invitation_for_user` quand la migration 47 est déployée ;
-    /// 2. sinon — état vérifié de la production au 2026-11-28 — le jeton du mécanisme
-    ///    existant (`create_founder_invitation`) est créé avec la cible inscrite dans la note
-    ///    (`FounderInviteTarget`), puis envoyé en message privé à la personne invitée, avec
-    ///    sa notification. L'invitation reste donc liée à un compte, sans adresse e-mail
-    ///    saisie à la main et sans exiger une relation d'amitié.
+    nonisolated struct FounderInvitationDelivery: Decodable, Sendable {
+        let invitation_id: UUID
+        let notification_id: UUID
+        let in_app_notification_created: Bool
+    }
+
+    /// Invite le compte exact sélectionné par l'OWNER. Cette voie ne retombe jamais
+    /// sur une invitation partageable ou un DM : si la RPC/lifecycle serveur manque,
+    /// l'opération échoue sans créer un doublon. Le wrapper vérifie la ligne d'inbox.
     @discardableResult
     static func createInvitationForProfile(userId: UUID, note: String?) async throws -> String {
         struct P: Encodable, Sendable { let p_user_id: String; let p_note: String? }
-        do {
-            _ = try await Supa.base
-                .rpc("create_founder_invitation_for_user", params: P(p_user_id: userId.uuidString, p_note: note))
-                .execute()
-            return "Invitation fondateur créée pour ce profil."
-        } catch {
-            guard ServerFeature.isMissingServerObject(String(describing: error)) else { throw error }
+        let result: FounderInvitationDelivery = try await Supa.base
+            .rpc("create_founder_invitation_for_user_v2", params: P(p_user_id: userId.uuidString.lowercased(), p_note: note))
+            .execute().value
+        guard result.in_app_notification_created else {
+            throw NovaError("founder_notification_missing : aucune notification n’a été ajoutée à l’inbox.")
         }
 
-        let token = try await createInvitation(note: FounderInviteTarget.note(for: userId, text: note))
-        let conversation = try await API.directConversation(with: userId)
-        let inviter = try? await API.profile(try API.me())
-        try await API.send(conversation, body: FounderInviteTarget.message(
-            token: token, inviter: inviter?.name, note: note ?? ""
-        ))
-        await API.pushConversation(conversation)
-        return "Invitation créée et envoyée en message privé à la personne invitée."
+        // APNs is separate and best-effort. The text below confirms persisted in-app
+        // inbox state only and explicitly does not claim that a push reached a device.
+        struct PushRequest: Encodable, Sendable { let founder_invitation_id: String }
+        _ = try? await Supa.base.functions.invoke(
+            "push",
+            options: FunctionInvokeOptions(method: .post,
+                body: PushRequest(founder_invitation_id: result.invitation_id.uuidString.lowercased()))
+        )
+        return "Invitation liée à ce compte; notification enregistrée dans son inbox. Push non confirmé."
     }
     static func certifications() async throws -> [AdminCertRequest] {
         try await Supa.base.rpc("owner_certification_requests").execute().value

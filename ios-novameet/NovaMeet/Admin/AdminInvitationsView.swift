@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import CoreImage
+import Supabase
 
 /// Screen 4 — founder invitations. `create_founder_invitation` returns the
 /// raw token ONCE: it is shown here with its link, a QR code and a share
@@ -26,7 +27,7 @@ struct AdminInvitationsView: View {
 
     var body: some View {
         List {
-            AdminInviteTargetSection()
+            AdminInviteTargetSection { Task { await load() } }
             if let error {
                 Section { AdminErrorSection(error: error) { Task { await load() } } }
                     .adminRow()
@@ -218,6 +219,7 @@ struct AdminInvitationsView: View {
         .novaNavBar()
         .refreshable { await load() }
         .task { await load() }
+        .task { await listenForInvitationUpdates() }
         .alert("Révoquer cette invitation ?", isPresented: Binding(
             get: { pendingRevoke != nil },
             set: { if !$0 { pendingRevoke = nil } }
@@ -244,6 +246,16 @@ struct AdminInvitationsView: View {
             if AdminAPI.isMFAError(error) { invitations = [] }
         }
         loading = false
+    }
+
+    private func listenForInvitationUpdates() async {
+        guard let uid = Supa.base.auth.currentUser?.id else { return }
+        let channel = Supa.base.channel("owner-founder-invites-\(UUID().uuidString.prefix(8))")
+        let inserts = channel.postgresChange(InsertAction.self, schema: "public", table: "notifications",
+            filter: "user_id=eq.\(uid.uuidString.lowercased())")
+        do { try await channel.subscribeWithError() } catch { return }
+        for await _ in inserts { await load() }
+        await channel.unsubscribe()
     }
 
     private func create() async {
