@@ -47,12 +47,12 @@ fi
 echo "PASS: concurrent calls serialized; distinct numbers $NUMBERS"
 
 FINAL=$(${PSQL[@]} -At -d founder_assignment_test -c \
-  "SELECT count(*) FROM public.app_roles WHERE user_id IN ('66666666-6666-6666-6666-666666666666','77777777-7777-7777-7777-777777777777') AND role='founder'; SELECT array_agg(founder_number ORDER BY founder_number) FROM public.app_roles WHERE user_id IN ('66666666-6666-6666-6666-666666666666','77777777-7777-7777-7777-777777777777');")
-if ! printf '%s\n' "$FINAL" | grep -qx '2' || ! printf '%s\n' "$FINAL" | grep -qx '{2,3}'; then
-  echo "FAIL: concurrent assignments missing from table: $FINAL"
+  "SELECT count(*) FILTER (WHERE user_id IN ('66666666-6666-6666-6666-666666666666','77777777-7777-7777-7777-777777777777') AND role='founder') = 2 AND array_agg(founder_number ORDER BY founder_number) FILTER (WHERE user_id IN ('66666666-6666-6666-6666-666666666666','77777777-7777-7777-7777-777777777777') AND role='founder') = ARRAY[2,3]::integer[] FROM public.app_roles;")
+if [ "$FINAL" != 't' ]; then
+  echo "FAIL: concurrent assignments missing from table; assertion result: $FINAL"
   exit 1
 fi
-echo "PASS: both concurrently selected members are immediately present in app_roles ($FINAL)"
+echo "PASS: both concurrently selected members are immediately present in app_roles with numbers 002/003"
 
 # Verify the paired rollback parses/applies in the disposable database only.
 "${PSQL[@]}" -d founder_assignment_test -f "$ROOT/backend/migrations-audit/53_direct_founder_assignment.rollback.sql" >/dev/null
