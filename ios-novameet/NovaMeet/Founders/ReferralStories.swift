@@ -22,6 +22,25 @@ enum QRCodeMaker {
     }
 }
 
+/// Native iOS share sheet for generated image assets. `Image` itself is not a
+/// Transferable item on the deployment SDK, so share the original UIImage.
+@MainActor
+struct NativeShareSheet: UIViewControllerRepresentable {
+    let activityItems: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let controller = UIActivityViewController(activityItems: activityItems, applicationActivities: nil)
+        if let popover = controller.popoverPresentationController {
+            popover.sourceView = controller.view
+            popover.sourceRect = CGRect(x: controller.view.bounds.midX, y: controller.view.bounds.midY, width: 1, height: 1)
+            popover.permittedArrowDirections = []
+        }
+        return controller
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
 // MARK: - Story models (1080 × 1920 when rendered)
 
 enum StoryModel: String, CaseIterable, Identifiable {
@@ -172,6 +191,7 @@ struct ReferralStoriesSheet: View {
     @State private var hook = "Rejoins-moi sur NovaMeet !"
     @State private var accentChoice: Color?
     @State private var rendered: UIImage?
+    @State private var isSharingImage = false
     @State private var busy = false
     @State private var savedMessage = ""
 
@@ -227,7 +247,7 @@ struct ReferralStoriesSheet: View {
                                         .frame(maxWidth: .infinity).frame(height: 50)
                                 }
                                 .buttonStyle(.borderedProminent).tint(Nova.blue)
-                                ShareLink(item: Image(uiImage: rendered), subject: Text("Mon invitation NovaMeet"), message: Text("Rejoins-moi sur NovaMeet : \(link)"), preview: SharePreview("Mon invitation NovaMeet", image: Image(uiImage: rendered))) {
+                                Button { isSharingImage = true } label: {
                                     Label("Partager", systemImage: "square.and.arrow.up")
                                         .frame(maxWidth: .infinity).frame(height: 50)
                                 }
@@ -248,6 +268,11 @@ struct ReferralStoriesSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Fermer") { dismiss() }.foregroundStyle(.white)
+                }
+            }
+            .sheet(isPresented: $isSharingImage) {
+                if let rendered {
+                    NativeShareSheet(activityItems: [rendered, "Rejoins-moi sur NovaMeet : \(link)"])
                 }
             }
         }

@@ -9,6 +9,7 @@ struct FounderReferralBoardView: View {
     @State private var error: String?
     @State private var loading = true
     @State private var copied = false
+    @State private var isSharingQR = false
 
     private var username: String { board?.code ?? "" }
     private var link: String { username.isEmpty ? "" : NovaLinks.referral(username).absoluteString }
@@ -98,13 +99,14 @@ struct FounderReferralBoardView: View {
                         .overlay(Circle().strokeBorder(Nova.founderGold.opacity(0.35), lineWidth: 1))
                 }
                 if let qrImage {
-                    ShareLink(item: Image(uiImage: qrImage), subject: Text("Mon QR de parrainage NovaMeet")) {
+                    Button { isSharingQR = true } label: {
                         Image(systemName: "qrcode")
                             .font(.system(size: 16, weight: .semibold)).foregroundStyle(Nova.founderGold)
                             .frame(width: 46, height: 46)
                             .background(Nova.founderCard, in: Circle())
                             .overlay(Circle().strokeBorder(Nova.founderGold.opacity(0.35), lineWidth: 1))
                     }
+                    .buttonStyle(.plain)
                     .accessibilityLabel("Partager le QR code de parrainage")
                 }
             }
@@ -113,6 +115,11 @@ struct FounderReferralBoardView: View {
         .background(Nova.founderCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
             .strokeBorder(Nova.founderGold.opacity(0.35), lineWidth: 1))
+        .sheet(isPresented: $isSharingQR) {
+            if let qrImage {
+                NativeShareSheet(activityItems: [qrImage, "Mon QR de parrainage NovaMeet : \(link)"])
+            }
+        }
     }
 
     private var countersCard: some View {
