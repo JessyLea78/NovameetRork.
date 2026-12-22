@@ -7,7 +7,7 @@
 - **État accessible de `konps…` :** le endpoint GoTrue `/auth/v1/health` répond HTTP 200 avec la clé publishable de l’app. PostgREST répond aux requêtes sans ligne sur des permissions (42501); l’endpoint de documentation OpenAPI refuse cette clé comme « Secret API key required ». L’API `referral_intents` répond `PGRST205` (non présente dans son cache de schéma). Ces faits prouvent une réponse des endpoints, pas la santé complète de PostgreSQL ni le statut des migrations.
 - **Liens publics :** le domaine `novameet-j8czgwt.rork.app` publie actuellement une AASA sans `/r/*` et la route `/r/founder_2` est HTTP 404. La route/AASA locale n’est pas publiée.
 - **iOS :** pas de Xcode dans ce Linux. Le workflow manuel « tests only » ne fait ni archive, ni upload, ni push. Il reste local : GitHub a refusé son push parce que l’application OAuth manque le scope `workflow`. Aucun Xcode run n’a été lancé, conformément à la consigne de ne lancer aucun build.
-- Aucun build 49, commit/push, déploiement, migration, restauration de projet ou écriture/suppression Supabase n’a été effectué.
+- Le feature branch a été synchronisé fast-forward avec le remote puis le commit `5b3e94d` (39 fichiers : SQL 53/54, rollbacks, tests et code) a été poussé sur `arena/build-48-founder-invitations`. Le workflow GitHub reste local car le push de ce fichier exige le scope OAuth `workflow`. Aucun build, TestFlight, déploiement, migration ou écriture/suppression Supabase n’a été effectué.
 
 ## 1. Identification Supabase
 
@@ -47,7 +47,7 @@ Le fichier `diagnostics/production_schema_readonly.sql` est une inspection catal
   - `/.well-known/apple-app-site-association` → **200**, appID `RDJBD672X4.app.rork.vfshalqd7dzrrfyc7qzi1`, chemins `/p/*`, `/i/*`, `/auth/callback`, **pas `/r/*`**.
   - `/r/founder_2` → **404**.
 - Les réponses portent `x-rork-route-source: kv` et `x-rork-target-kind: r2`; la réponse courante est servie par l’infrastructure gérée Rork. Le slug visible de l’application dans le host est `novameet-j8czgwt`.
-- La branche locale `arena/build-48-founder-invitations` a des changements non commis. Le remote GitHub possède des références de branches distinctes. `web-novameet-web` contient une config Worker Cloudflare, mais pas de workflow web de publication dans ce dépôt; elle ne prouve pas que ce Worker alimente l’hôte Rork.
+- Le commit de correction `5b3e94d` est sur la branche locale et le remote `arena/build-48-founder-invitations`; le workflow iOS tests-only est un fichier non suivi localement en raison du scope OAuth manquant. `web-novameet-web` contient une config Worker Cloudflare, mais pas de workflow web de publication dans ce dépôt; elle ne prouve pas que ce Worker alimente l’hôte Rork.
 - `web-share/root-site/.well-known/apple-app-site-association` répond 404 aux URL GitHub Pages racine et sous-chemin testées. Aucun lien DNS/Pages ne prouve que ce fichier est réellement publié. L’hôte GitHub est aussi dans les entitlements, mais l’AASA publique correspondante n’a pas été trouvée.
 
 ### Cause et prochaine publication (non effectuée)
