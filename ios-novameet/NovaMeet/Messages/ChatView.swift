@@ -130,8 +130,7 @@ struct ChatView: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .defaultScrollAnchor(.bottom)
-                .onChange(of: messages.count + callLog.count + outbox.items.count + (typing.otherTyping ? 1 : 0)) { _, _ in
-                    guard !prepending else { return } // prepending older pages must not jump to the bottom
+                .onChange(of: chatScrollTrigger) { _, _ in
                     scrollChatToBottom(proxy)
                 }
             }
@@ -295,6 +294,10 @@ struct ChatView: View {
         return all.sorted { $0.date < $1.date }
     }
 
+    private var chatScrollTrigger: Int {
+        messages.count + callLog.count + outbox.items.count + (typing.otherTyping ? 1 : 0)
+    }
+
     /// Precompute timestamp boundaries outside the SwiftUI result-builder expression.
     private var timelineRows: [TimelineRow] {
         let items = timeline
@@ -315,6 +318,7 @@ struct ChatView: View {
     }
 
     private func scrollChatToBottom(_ proxy: ScrollViewProxy) {
+        guard !prepending else { return } // prepending older pages must not jump to the bottom
         withAnimation(.default) {
             proxy.scrollTo("bottom", anchor: UnitPoint.bottom)
         }
