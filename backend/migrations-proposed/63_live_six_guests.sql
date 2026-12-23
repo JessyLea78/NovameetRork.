@@ -1,4 +1,4 @@
--- Build 52 / 62: allow one host plus six invited co-hosts in NovaMeet Live.
+-- Build 52 / 63: allow one host plus six invited co-hosts in NovaMeet Live.
 -- Additive function replacement only; preserves age, feature flag, and host protections.
 BEGIN;
 CREATE OR REPLACE FUNCTION public.start_live(p_title text, p_kind text, p_cohost_ids uuid[])

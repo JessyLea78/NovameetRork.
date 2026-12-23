@@ -128,23 +128,6 @@ struct LiveHubView: View {
                 .listRowBackground(Nova.surface)
             }
 
-            if !directInvitations.isEmpty {
-                Section("Invitations LIVE") {
-                    ForEach(directInvitations) { inv in
-                        HStack {
-                            Text(inv.role == "cohost" ? "Invitation à co-animer" : "Invitation à rejoindre le LIVE")
-                                .font(.subheadline).foregroundStyle(.white)
-                            Spacer()
-                            Button("Ignorer") { Task { await answerDirect(inv, accept: false) } }
-                                .buttonStyle(.borderless).foregroundStyle(Nova.secondary)
-                            Button("Rejoindre") { Task { await answerDirect(inv, accept: true) } }
-                                .buttonStyle(.borderless).foregroundStyle(Nova.cyan)
-                        }
-                    }
-                }
-                .listRowBackground(Nova.surface)
-            }
-
             Section("En direct maintenant") {
                 if loading {
                     ProgressView().tint(.white).frame(maxWidth: .infinity)

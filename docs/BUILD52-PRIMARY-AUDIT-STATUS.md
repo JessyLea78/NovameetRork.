@@ -26,7 +26,7 @@ Ces sondes ne lisent aucune ligne utilisateur et ne vérifient ni le catalogue P
 
 ## Conséquence pour les migrations
 
-Les sondes ne concordent pas avec l'hypothèse qu'aucun objet des propositions 57–59 n'existe : plusieurs de leurs tables/colonnes sont déjà reconnus par PostgREST malgré l'historique déclaré jusqu'à 55. Leurs préflights locaux refuseraient certains doublons. **Ne pas appliquer 56–63 en production sur la base de l'historique seul.** Il faut réconcilier les définitions/catalogues et la migration ledger sur le Primary avant de préparer une migration qui préserve cet état.
+Les sondes ne concordent pas avec l'hypothèse qu'aucun objet des propositions 57–59 n'existe : plusieurs de leurs tables/colonnes sont déjà reconnus par PostgREST malgré l'historique déclaré jusqu'à 55. Leurs préflights locaux refuseraient certains doublons. **Ne pas appliquer 56–64 en production sur la base de l'historique seul.** Il faut réconcilier les définitions/catalogues et la migration ledger sur le Primary avant de préparer une migration qui préserve cet état.
 
 ## Inventaire médias non destructif
 
@@ -38,7 +38,7 @@ La branche de travail contient maintenant :
 
 - régénération des URLs publiques Storage depuis le chemin extrait, pour éviter qu'une ancienne URL signée expirée ne masque un média;
 - pagination incrémentale des publications de profil et des publications collaboratives au-delà de l'ancien plafond de 60, sans contourner les règles RLS ou `show_on_profile` des autres comptes;
-- invitations LIVE en cours et avant démarrage, notification push/in-app et réponse volontaire dans le hub;
-- proposition additive `63_live_seven_broadcasters.sql` (hôte + six co-animateurs vidéo; les spectateurs restent séparés) avec rollback conservateur.
+- invitations LIVE au lancement et pendant le direct, notification push/in-app et réponse volontaire dans le hub;
+- propositions `63_live_six_guests.sql` (hôte + six co-animateurs au lancement) et `64_live_invitations_six_guests.sql` (invitations en direct). Les numéros ont été décalés pour éviter la collision avec la proposition 62 de nettoyage des rétractations de messages.
 
-Ces modifications locales ne sont pas encore validées par le run Xcode suivant. Les tests PostgreSQL des propositions 56–62 utilisent un fixture local, pas le Primary. Aucun changement de données ou schéma hébergé n'a été appliqué.
+Ces modifications locales ne sont pas encore validées par un run Xcode frais. Les tests PostgreSQL des propositions 56–62 utilisent un fixture local, pas le Primary; les propositions LIVE 63–64 ne sont pas exercées par ce harness. Aucun changement de données ou schéma hébergé n'a été appliqué.

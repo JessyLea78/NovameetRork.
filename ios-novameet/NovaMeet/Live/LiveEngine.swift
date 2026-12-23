@@ -52,38 +52,6 @@ nonisolated struct LiveParticipantRow: Codable, Identifiable, Hashable, Sendable
     var isJoined: Bool { status == "joined" }
 }
 
-nonisolated struct LiveInvitationRow: Codable, Identifiable, Hashable, Sendable {
-    let id: UUID
-    let liveId: UUID
-    let role: String
-    let createdAt: Date
-    enum CodingKeys: String, CodingKey {
-        case id, role
-        case liveId = "live_id"
-        case createdAt = "created_at"
-    }
-}
-
-nonisolated struct LiveInvitationCreateParams: Encodable, Sendable {
-    let live: UUID
-    let user: UUID
-    let role: String
-    enum CodingKeys: String, CodingKey {
-        case live = "p_live"
-        case user = "p_user"
-        case role = "p_role"
-    }
-}
-
-nonisolated struct LiveInvitationResponseParams: Encodable, Sendable {
-    let id: UUID
-    let accept: Bool
-    enum CodingKeys: String, CodingKey {
-        case id = "p_id"
-        case accept = "p_accept"
-    }
-}
-
 nonisolated struct LiveCommentRow: Codable, Identifiable, Hashable, Sendable {
     let id: UUID
     let liveId: UUID
@@ -350,26 +318,6 @@ extension API {
         try await db.from("live_participants")
             .update(LiveParticipantStatusUpdate(status: accept ? "joined" : "declined"))
             .eq("live_id", value: live.uuidString).eq("user_id", value: me.uuidString).execute()
-    }
-
-    /// Invitations directes reçues pendant un LIVE (spectateur ou co-animateur).
-    static func pendingLiveInvitations() async throws -> [LiveInvitationRow] {
-        let me = try me()
-        return try await db.from("live_invitations")
-            .select("id,live_id,role,created_at")
-            .eq("invitee_id", value: me.uuidString)
-            .eq("status", value: "pending")
-            .gt("expires_at", value: iso(Date()))
-            .order("created_at", ascending: false)
-            .limit(30).execute().value
-    }
-
-    static func inviteToLive(_ live: UUID, user: UUID, role: String = "viewer") async throws {
-        try await db.rpc("invite_to_live", params: LiveInvitationCreateParams(live: live, user: user, role: role)).execute()
-    }
-
-    static func respondToLiveInvitation(_ id: UUID, accept: Bool) async throws {
-        try await db.rpc("respond_live_invitation", params: LiveInvitationResponseParams(id: id, accept: accept)).execute()
     }
 
     static func liveComments(_ id: UUID, limit: Int = 100) async throws -> [LiveCommentRow] {

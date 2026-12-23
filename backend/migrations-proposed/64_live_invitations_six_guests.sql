@@ -1,84 +1,97 @@
--- Migration 63 (proposed): expand the broadcast stage to seven broadcasters total.
--- The host + at most six cohosts are on-camera broadcasters; ordinary viewers remain
--- governed by lives.max_viewers. Replaces only RPC definitions from migrations 37/44.
--- No user rows, posts, comments, invitations, media paths, or Storage objects are changed.
--- Apply only after production audit confirms baseline through 55 and reviewed migrations 56-62.
-BEGIN;
-DO $preflight$
-BEGIN
-  IF to_regclass('public.lives') IS NULL OR to_regclass('public.live_participants') IS NULL
-     OR to_regclass('public.live_invitations') IS NULL
-     OR to_regclass('public.private_profiles') IS NULL
-     OR to_regprocedure('public.start_live(text,text,uuid[])') IS NULL
-     OR to_regprocedure('public.invite_to_live(uuid,uuid,text)') IS NULL
-     OR to_regprocedure('public.respond_live_invitation(uuid,boolean)') IS NULL
-     OR to_regprocedure('public.live_cohost_count(uuid,uuid)') IS NULL THEN
-    RAISE EXCEPTION 'migration 63 preflight: LIVE schema does not match the reviewed migration 44 baseline';
-  END IF;
-  IF position('>= 3' IN pg_get_functiondef('public.invite_to_live(uuid,uuid,text)'::regprocedure)) = 0
-     OR position('>= 3' IN pg_get_functiondef('public.respond_live_invitation(uuid,boolean)'::regprocedure)) = 0
-     OR position('> 3' IN pg_get_functiondef('public.start_live(text,text,uuid[])'::regprocedure)) = 0 THEN
-    RAISE EXCEPTION 'migration 63 preflight: LIVE limits differ from reviewed three-cohost definitions; inspect before applying';
-  END IF;
-END;
-$preflight$;
+-- Build 52 / 64 — Invitations LIVE en cours de diffusion (spectateur ou co-animateur).
+-- Adds invited viewers/co-hosts based on the earlier migration-44 design, after proposals 63 capacity.
+-- Additif uniquement : nouvelle table + RPC SECURITY DEFINER, nouveau kind de
+-- notification 'live_invite'. Aucune table existante modifiée dans son schéma
+-- (seule la contrainte CHECK de notifications.kind est étendue, comme en 29/39).
+-- L'existant reste inchangé : start_live/join_live (les spectateurs peuvent
+-- toujours rejoindre spontanément), invitations co-hôte au lancement
+-- (live_participants 'invited' + notification 'live_cohost', migration 41).
+-- ROLLBACK (commenté, à exécuter manuellement si besoin) :
+--   DROP TABLE IF EXISTS public.live_invitations;
+--   DROP FUNCTION IF EXISTS public.invite_to_live(uuid, uuid, text);
+--   DROP FUNCTION IF EXISTS public.cancel_live_invitation(uuid);
+--   DROP FUNCTION IF EXISTS public.respond_live_invitation(uuid, boolean);
+--   (restaurer notifications_kind_check sans 'live_invite' — voir migration 39)
 
-CREATE OR REPLACE FUNCTION public.start_live(p_title text, p_kind text, p_cohost_ids uuid[])
- RETURNS lives
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-DECLARE
-  me uuid := auth.uid();
-  r public.lives;
-  c uuid;
-  n int := 0;
-BEGIN
-  IF me IS NULL THEN RAISE EXCEPTION 'not authenticated'; END IF;
-  IF NOT public.is_owner(me) AND NOT coalesce((SELECT enabled FROM feature_flags WHERE key = 'live'), false) THEN
-    RAISE EXCEPTION 'live_not_enabled' USING ERRCODE = '42501';
-  END IF;
-  -- Protection des mineurs : diffuser (ou co-animer) un LIVE est réservé aux 18 ans et plus.
-  IF NOT public.is_owner(me) AND coalesce((SELECT birth_date FROM private_profiles WHERE id = me) > (current_date - interval '18 years'), true) THEN
-    RAISE EXCEPTION 'live_adults_only' USING ERRCODE = '42501';
-  END IF;
-  IF p_kind NOT IN ('individual','collective') THEN RAISE EXCEPTION 'invalid live kind'; END IF;
-  -- Les identités éditoriales (managées) ne peuvent pas passer en LIVE.
-  IF coalesce((SELECT is_editorial FROM profiles WHERE id = me), true) THEN
-    RAISE EXCEPTION 'editorial_cannot_go_live' USING ERRCODE = '42501';
-  END IF;
-  IF EXISTS (SELECT 1 FROM lives WHERE host_id = me AND status = 'live') THEN
-    RAISE EXCEPTION 'already_live';
-  END IF;
-  IF (SELECT count(*) FROM lives WHERE host_id = me AND started_at > now() - interval '1 hour') >= 5 THEN
-    RAISE EXCEPTION 'too many lives, try again later';
-  END IF;
-  IF p_kind = 'collective' THEN
-    IF coalesce(array_length(p_cohost_ids, 1), 0) > 6 THEN RAISE EXCEPTION 'too_many_cohosts'; END IF;
-    IF cardinality(ARRAY(SELECT DISTINCT member_id FROM unnest(coalesce(p_cohost_ids, '{}'::uuid[])) AS ids(member_id)))
-       <> cardinality(coalesce(p_cohost_ids, '{}'::uuid[])) THEN
-      RAISE EXCEPTION 'invalid_cohost' USING ERRCODE = '42501';
-    END IF;
-    FOREACH c IN ARRAY coalesce(p_cohost_ids, '{}'::uuid[]) LOOP
-      n := n + 1;
-      IF c = me OR coalesce((SELECT is_editorial FROM profiles WHERE id = c), true)
-         OR coalesce((SELECT birth_date FROM private_profiles WHERE id = c) > (current_date - interval '18 years'), true) THEN
-        RAISE EXCEPTION 'invalid_cohost' USING ERRCODE = '42501';
-      END IF;
-    END LOOP;
-  END IF;
-  INSERT INTO lives(host_id, title, kind) VALUES (me, btrim(p_title), p_kind) RETURNING * INTO r;
-  INSERT INTO live_participants(live_id, user_id, role, status) VALUES (r.id, me, 'host', 'joined');
-  IF p_kind = 'collective' THEN
-    FOREACH c IN ARRAY coalesce(p_cohost_ids, '{}'::uuid[]) LOOP
-      INSERT INTO live_participants(live_id, user_id, role, status) VALUES (r.id, c, 'cohost', 'invited')
-      ON CONFLICT (live_id, user_id) DO NOTHING;
-    END LOOP;
-  END IF;
-  RETURN r;
-END $function$;
+CREATE TABLE IF NOT EXISTS public.live_invitations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  live_id uuid NOT NULL REFERENCES public.lives(id) ON DELETE CASCADE,
+  inviter_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  invitee_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  role text NOT NULL DEFAULT 'viewer' CHECK (role IN ('viewer', 'cohost')),
+  status text NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'accepted', 'declined', 'expired', 'cancelled')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  responded_at timestamptz,
+  expires_at timestamptz NOT NULL DEFAULT (now() + interval '2 hours'),
+  CHECK (inviter_id <> invitee_id)
+);
+-- Une seule invitation en attente par (live, invité) : le doublon est impossible en base.
+CREATE UNIQUE INDEX IF NOT EXISTS live_invitations_one_pending
+  ON public.live_invitations (live_id, invitee_id) WHERE status = 'pending';
+CREATE INDEX IF NOT EXISTS live_invitations_invitee_idx
+  ON public.live_invitations (invitee_id, created_at DESC) WHERE status = 'pending';
+CREATE INDEX IF NOT EXISTS live_invitations_live_idx
+  ON public.live_invitations (live_id, created_at DESC);
 
+ALTER TABLE public.live_invitations ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.live_invitations FROM anon, authenticated;
+GRANT SELECT ON public.live_invitations TO authenticated;
+-- Aucun INSERT/UPDATE/DELETE direct : écriture uniquement via les RPC ci-dessous.
+
+-- Lecture : l'invité, l'inviteur, et l'hôte du LIVE (pour suivre les envois des co-animateurs).
+DROP POLICY IF EXISTS live_invitations_select ON public.live_invitations;
+CREATE POLICY live_invitations_select ON public.live_invitations FOR SELECT TO authenticated
+  USING (
+    invitee_id = auth.uid()
+    OR inviter_id = auth.uid()
+    OR EXISTS (SELECT 1 FROM public.lives l WHERE l.id = live_id AND l.host_id = auth.uid())
+  );
+
+-- Le kind 'live_invite' doit passer la contrainte existante (étendue, liste live de 39).
+ALTER TABLE public.notifications
+  DROP CONSTRAINT IF EXISTS notifications_kind_check;
+ALTER TABLE public.notifications
+  ADD CONSTRAINT notifications_kind_check CHECK (kind = ANY (ARRAY[
+    'call','channel_post','collab_invite','collab_response','comment','follow',
+    'founder_accepted','founder_invitation','founder_refused','founder_welcome',
+    'invite','like','live','live_cohost','live_invite','match','mention','message',
+    'story','story_comment','world']));
+
+-- ---------------------------------------------------------------------------
+-- Helpers internes (même règle 18+ que start_live, migration 37 : date NULL refusée).
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.live_invitee_is_adult(p_user uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  SELECT NOT coalesce(
+    (SELECT birth_date FROM public.private_profiles WHERE id = p_user)
+      > (current_date - interval '18 years'), true);
+$$;
+REVOKE ALL ON FUNCTION public.live_invitee_is_adult(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.live_invitee_is_adult(uuid) TO authenticated;
+
+-- Nombre de co-animateurs déjà comptés pour le plafond de 6 (hors p_exclude) :
+-- participants cohost invités/présents + invitations cohost en attente non expirées.
+CREATE OR REPLACE FUNCTION public.live_cohost_count(p_live uuid, p_exclude uuid)
+RETURNS int LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  SELECT
+    (SELECT count(*)::int FROM public.live_participants
+      WHERE live_id = p_live AND role = 'cohost' AND status IN ('invited', 'joined')
+        AND user_id <> p_exclude)
+    +
+    (SELECT count(*)::int FROM public.live_invitations
+      WHERE live_id = p_live AND role = 'cohost' AND status = 'pending'
+        AND expires_at > now() AND invitee_id <> p_exclude
+        AND NOT EXISTS (SELECT 1 FROM public.live_participants cp
+          WHERE cp.live_id = live_invitations.live_id AND cp.user_id = live_invitations.invitee_id
+            AND cp.role = 'cohost' AND cp.status IN ('invited', 'joined')));
+$$;
+REVOKE ALL ON FUNCTION public.live_cohost_count(uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.live_cohost_count(uuid, uuid) TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- invite_to_live : hôte ou co-animateur déjà présent only.
+-- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.invite_to_live(p_live uuid, p_user uuid, p_role text)
 RETURNS public.live_invitations
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
@@ -165,7 +178,45 @@ BEGIN
 
   RETURN r;
 END $$;
+REVOKE ALL ON FUNCTION public.invite_to_live(uuid, uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.invite_to_live(uuid, uuid, text) TO authenticated;
 
+-- ---------------------------------------------------------------------------
+-- cancel_live_invitation : l'inviteur (ou l'hôte) annule une invitation en attente.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.cancel_live_invitation(p_id uuid)
+RETURNS public.live_invitations
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE
+  me uuid := auth.uid();
+  r public.live_invitations;
+  h uuid;
+BEGIN
+  IF me IS NULL THEN RAISE EXCEPTION 'not authenticated'; END IF;
+  SELECT * INTO r FROM public.live_invitations WHERE id = p_id FOR UPDATE;
+  IF r.id IS NULL THEN RAISE EXCEPTION 'invitation_not_found' USING ERRCODE = '42501'; END IF;
+  SELECT host_id INTO h FROM public.lives WHERE id = r.live_id;
+  IF r.inviter_id <> me AND h <> me THEN
+    RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
+  END IF;
+  IF r.status = 'cancelled' THEN RETURN r; END IF;
+  IF r.status <> 'pending' THEN RAISE EXCEPTION 'invitation_not_pending'; END IF;
+  IF r.expires_at <= now() THEN
+    UPDATE public.live_invitations SET status = 'expired', responded_at = now()
+    WHERE id = p_id RETURNING * INTO r;
+    RAISE EXCEPTION 'invitation_expired';
+  END IF;
+  UPDATE public.live_invitations SET status = 'cancelled', responded_at = now()
+  WHERE id = p_id RETURNING * INTO r;
+  RETURN r;
+END $$;
+REVOKE ALL ON FUNCTION public.cancel_live_invitation(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.cancel_live_invitation(uuid) TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- respond_live_invitation : l'invité accepte (participant créé/activé, sans doublon)
+-- ou refuse. Accepter revérifie LIVE en cours, 18+, blocages, bannissement et plafonds.
+-- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.respond_live_invitation(p_id uuid, p_accept boolean)
 RETURNS public.live_invitations
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
@@ -251,10 +302,17 @@ BEGIN
   WHERE id = p_id RETURNING * INTO r;
   RETURN r;
 END $$;
-REVOKE ALL ON FUNCTION public.start_live(text,text,uuid[]) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.start_live(text,text,uuid[]) TO authenticated;
-REVOKE ALL ON FUNCTION public.invite_to_live(uuid,uuid,text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.invite_to_live(uuid,uuid,text) TO authenticated;
-REVOKE ALL ON FUNCTION public.respond_live_invitation(uuid,boolean) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.respond_live_invitation(uuid,boolean) TO authenticated;
-COMMIT;
+REVOKE ALL ON FUNCTION public.respond_live_invitation(uuid, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.respond_live_invitation(uuid, boolean) TO authenticated;
+
+-- Realtime : même publication que les autres tables LIVE (rafraîchissement du hub/feuille).
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables
+                 WHERE pubname = 'supabase_realtime' AND tablename = 'live_invitations') THEN
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.live_invitations;
+    EXCEPTION WHEN OTHERS THEN NULL;
+    END;
+  END IF;
+END $$;

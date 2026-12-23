@@ -20,21 +20,21 @@ Sequence:
 6. `61_game_history.sql` — additive `game_history`, participant RLS, solo RPC, and match/room archive
    triggers. Rollback refuses to drop non-empty history.
 7. `62_message_retraction_cleanup.sql` — additive cleanup helper for retracted-message media.
-8. `63_live_seven_broadcasters.sql` — replaces only the reviewed LIVE RPCs from 37/44 to allow a
-   seven-broadcaster stage (host + six cohosts); ordinary viewers still follow `lives.max_viewers`.
-   It changes no existing LIVE/comment/invitation rows or media. Its preflight refuses unexpected
-   LIVE function definitions; the rollback restores the reviewed three-cohost RPCs without deleting data.
+8. `63_live_six_guests.sql` — raises the start-time collective capacity to host + six invited
+   co-hosts (seven broadcasters total); ordinary viewers remain governed separately.
+9. `64_live_invitations_six_guests.sql` — adds voluntary invitations during a LIVE for viewers or
+   co-hosts, with notification handling and a six-cohost cap. This was previously numbered 63 in a
+   parallel branch; it is renumbered here to avoid colliding with this sequence's existing 62 cleanup.
+   Its notification constraint replacement and schema assumptions still require real-Primary review.
 
 ## Local verification
 
 `bash ci/local-pg/test_build52_migrations.sh` starts a disposable PostgreSQL 17 cluster, builds the
 repository fixture, applies proposals 56–62 in order, runs their SQL/RLS regressions, confirms
 repeat-apply preflights fail closed, and runs guarded rollback checks. The suite does not contact
-Supabase or App Store Connect. Migration 63 is a separate additive replacement of the reviewed
-LIVE RPCs; it requires the actual migration-37/44 baseline and is not exercised by that generic
-fixture. Source-level checks cover its seven-broadcaster caps and guarded rollback, but this is not
-runtime proof against the Primary project. No local fixture proves that its migration ledger or
-LIVE object definitions match production.
+Supabase or App Store Connect. Proposals 63–64 are LIVE-specific and are not exercised by that
+generic fixture; source-level checks are not runtime proof. No local fixture proves that the Primary
+migration ledger, notification constraint, or LIVE object definitions match production.
 
 Before any production use, compare the exact Primary migration ledger and object definitions,
 inspect grants/RLS/storage policies and existing data, review each SQL/rollback pair, then request
