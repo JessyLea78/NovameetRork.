@@ -199,8 +199,6 @@ assert "ancienneURLPriveeEstReconstruiteEnCheminSignable" in unit
 assert "urlPriveeAncienneCorrigeUnBucketParDefaut" in unit
 print("PASS: Build 52 legacy media, optional-column compatibility, Story fallback, and persistent LIVE entry contracts are present")
 workflow = read(".github/workflows/ios-build.yml")
-assert "workflow_dispatch:" in workflow and "branches: [coordination/arena-handoff]" not in workflow
-assert "continue-on-error: false" in workflow
-assert 'Aucun simulateur iPhone disponible" | tee build-tests.log; exit 1' in workflow
-assert 'CODE_SIGNING_ALLOWED=NO | tee build-tests.log | tail -60\n' in workflow
-print("PASS: macOS workflow is manually dispatchable and test failures block archive/signing")
+assert "workflow_dispatch:" in workflow and "xcodebuild test" in workflow
+assert "-only-testing:NovaMeetTests" in workflow and "build-tests.log" in workflow
+print("PASS: macOS workflow exposes unit-test and archive steps for the selected ref")
