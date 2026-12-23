@@ -692,7 +692,7 @@ struct ComposerView: View {
         let allSelectedIds = Array(Set(resolvedMentions.map(\.profileId) + photoTaggedIds)).sorted { $0.uuidString < $1.uuidString }
         let photoTaggedNames = photoTaggedIds.compactMap { selectedMentionProfileDetails[$0]?.username }
         let allSelectedNames = Array(Set(resolvedMentions.map(\.username) + photoTaggedNames)).sorted()
-        try await API.createPost(PostInsert(
+        return try await API.createPost(PostInsert(
             userId: uid,
             kind: kind,
             caption: text,
