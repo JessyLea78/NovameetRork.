@@ -1,3 +1,9 @@
+-- HISTORICAL BUILD 51 DRAFT — SUPERSEDED; DO NOT APPLY.
+-- It assumed posts.photo_tags was jsonb. The verified target contract is text[].
+-- Canonical corrected proposal and paired rollback: backend/migrations-proposed/56_selected_mentions.sql
+-- and backend/migrations-proposed/56_selected_mentions.rollback.sql.
+-- The historical body below is retained for audit/history only.
+
 -- ROLLBACK for unnumbered build51_selected_mentions.sql.
 -- Restores the exact legacy caption-parsing behavior from migrations-audit/28_social_v4.sql.
 -- This is intentionally unsafe relative to the fix; only use if reverting the app/schema.
@@ -7,8 +13,7 @@ DO $safe_drop$
 BEGIN
   IF EXISTS (
     SELECT 1 FROM public.posts
-     WHERE photo_tags <> '[]'::jsonb
-        OR tagged_profile_ids <> '{}'::uuid[]
+     WHERE tagged_profile_ids <> '{}'::uuid[]
   ) THEN
     RAISE EXCEPTION 'posts contain photo-position tags or selected-profile IDs; export/retain them before rollback';
   END IF;
@@ -55,9 +60,8 @@ CREATE TRIGGER posts_mentions_trg
   AFTER INSERT OR UPDATE OF caption ON public.posts
   FOR EACH ROW EXECUTE FUNCTION public.posts_mentions_trg();
 
-REVOKE INSERT (tagged_profile_ids, photo_tags) ON public.posts FROM authenticated;
-REVOKE UPDATE (tagged_profile_ids, photo_tags) ON public.posts FROM authenticated;
-ALTER TABLE public.posts DROP COLUMN IF EXISTS photo_tags;
+REVOKE INSERT (tagged_profile_ids) ON public.posts FROM authenticated;
+REVOKE UPDATE (tagged_profile_ids) ON public.posts FROM authenticated;
 ALTER TABLE public.posts DROP COLUMN IF EXISTS tagged_profile_ids;
 
 COMMIT;

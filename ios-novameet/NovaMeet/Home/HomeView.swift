@@ -381,32 +381,49 @@ extension Notification.Name {
 }
 
 
-/// Diffusions en cours (table `lives`, status = live) : visible seulement s'il y en a.
+enum LiveEntryCopy {
+    static func title(liveCount: Int) -> String { liveCount == 0 ? "LIVE" : "En direct maintenant" }
+    static func subtitle(liveTitles: [String]) -> String {
+        switch liveTitles.count {
+        case 0: "Découvrir les directs et lancer le vôtre"
+        case 1: liveTitles[0]
+        default: "\(liveTitles.count) LIVE en cours"
+        }
+    }
+    static func accessibilityLabel(liveCount: Int) -> String {
+        liveCount == 0 ? "LIVE, découvrir les directs" : "LIVE, \(liveCount) diffusion(s) en cours"
+    }
+}
+
+/// Always-visible LIVE entry point on iPhone; running broadcasts are shown only when the server reports them.
 struct LiveNowStrip: View {
     @State private var lives: [LiveRow] = []
     var body: some View {
-        Group {
-            if !lives.isEmpty {
-                NavigationLink(value: Route.live) {
-                    HStack(spacing: 12) {
-                        Circle().fill(Nova.pink).frame(width: 10, height: 10)
-                            .shadow(color: Nova.pink, radius: 6)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("En direct maintenant").font(.headline).foregroundStyle(.white)
-                            Text(lives.count == 1 ? lives[0].title : "\(lives.count) LIVE en cours")
-                                .font(.subheadline).foregroundStyle(Nova.secondary).lineLimit(1)
-                        }
-                        Spacer(minLength: 8)
-                        Image(systemName: "chevron.right").foregroundStyle(Nova.secondary)
+        NavigationLink(value: Route.live) {
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle().fill(Nova.pink.opacity(lives.isEmpty ? 0.18 : 1)).frame(width: 10, height: 10)
+                    if !lives.isEmpty {
+                        Circle().stroke(Nova.pink.opacity(0.45), lineWidth: 4).frame(width: 18, height: 18)
                     }
-                    .padding(14)
-                    .background(RoundedRectangle(cornerRadius: 18).fill(Nova.pink.opacity(0.14)))
-                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(Nova.pink.opacity(0.4), lineWidth: 1))
                 }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 20)
+                .shadow(color: lives.isEmpty ? .clear : Nova.pink, radius: 6)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(LiveEntryCopy.title(liveCount: lives.count))
+                        .font(.headline).foregroundStyle(.white)
+                    Text(LiveEntryCopy.subtitle(liveTitles: lives.map(\.title)))
+                        .font(.subheadline).foregroundStyle(Nova.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right").foregroundStyle(Nova.secondary)
             }
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 18).fill(Nova.pink.opacity(lives.isEmpty ? 0.08 : 0.14)))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(Nova.pink.opacity(lives.isEmpty ? 0.22 : 0.4), lineWidth: 1))
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(LiveEntryCopy.accessibilityLabel(liveCount: lives.count))
+        .padding(.horizontal, 20)
         .task {
             while !Task.isCancelled {
                 lives = (try? await API.runningLives()) ?? lives

@@ -11,6 +11,42 @@ nonisolated struct MediaRef: Hashable, Sendable {
 
     var isPrivate: Bool { bucket == "private-media" }
     var isEmpty: Bool { path == nil && publicURL == nil }
+
+    /// Builds a reference from current columns or a legacy Storage URL. Expired signed URLs
+    /// still carry the bucket/object path, so private objects can be re-signed without making
+    /// the bucket public or changing any stored row.
+    private static func storageURLParts(_ url: String?) -> (bucket: String, path: String)? {
+        guard let url, let parsed = URL(string: url) else { return nil }
+        let parts = parsed.path.split(separator: "/").map { String($0).removingPercentEncoding ?? String($0) }
+        guard let storage = parts.firstIndex(of: "storage"),
+              parts.dropFirst(storage + 1).prefix(2).elementsEqual(["v1", "object"]),
+              parts.count > storage + 4 else { return nil }
+        let bucketIndex = storage + 4 // storage/v1/object/{public|sign|authenticated}/<bucket>/<path>
+        guard bucketIndex < parts.count else { return nil }
+        let bucket = parts[bucketIndex]
+        let objectPath = parts.dropFirst(bucketIndex + 1).joined(separator: "/")
+        guard (bucket == "media" || bucket == "private-media"),
+              !objectPath.isEmpty, !objectPath.split(separator: "/").contains("..") else { return nil }
+        return (bucket, objectPath)
+    }
+
+    static func legacy(bucket: String?, path: String?, url: String?) -> MediaRef? {
+        let encoded = storageURLParts(url)
+        if let path, !path.isEmpty {
+            // A signed legacy URL is authoritative when old rows have a stale/default bucket.
+            return MediaRef(bucket: encoded?.bucket ?? bucket ?? "media", path: path, publicURL: url)
+        }
+        guard let url, let parsed = URL(string: url) else { return nil }
+        guard let encoded else { return MediaRef(bucket: bucket ?? "media", path: nil, publicURL: url) }
+        // A legacy row's defaulted media_bucket may not match the bucket encoded by its URL.
+        let resolvedBucket = encoded.bucket
+        let objectPath = encoded.path
+        if resolvedBucket == "private-media" {
+            return MediaRef(bucket: resolvedBucket, path: objectPath, publicURL: url)
+        }
+        // Public media remains on its existing public URL; private URLs are re-signed above.
+        return MediaRef(bucket: resolvedBucket, path: path, publicURL: url)
+    }
 }
 
 /// Resolves media references into playable / displayable URLs, caching signed URLs.
@@ -24,11 +60,17 @@ final class MediaURLStore {
     private let lifetime = 3600
 
     func url(for ref: MediaRef) async throws -> URL {
-        if !ref.isPrivate || ref.path == nil {
-            guard let s = ref.publicURL, let url = URL(string: s) else { throw NovaError("Média introuvable.") }
-            return url
+        if !ref.isPrivate {
+            if let s = ref.publicURL, let url = URL(string: s) { return url }
+            if let path = ref.path {
+                return try Supa.client.storage.from(ref.bucket).getPublicURL(path: path)
+            }
+            throw NovaError("Média introuvable.")
         }
-        let path = ref.path!
+        guard let path = ref.path else {
+            if let s = ref.publicURL, let url = URL(string: s) { return url }
+            throw NovaError("Média introuvable.")
+        }
         let key = ref.bucket + "/" + path
         if let hit = cache[key], hit.expires > Date() { return hit.url }
         if let running = inFlight[key] { return try await running.value }

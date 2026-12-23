@@ -9,6 +9,7 @@ DECLARE
   stranger_id uuid := gen_random_uuid();
   v_story_id uuid;
   draft_story_id uuid;
+  legacy_only_story_id uuid;
   v_conversation_id uuid;
   unrelated_conversation_id uuid;
   reply_id uuid;
@@ -22,6 +23,8 @@ BEGIN
   VALUES (owner_id, 'photo', 'public', 'https://example.test/story.jpg') RETURNING id INTO v_story_id;
   INSERT INTO public.stories(user_id, kind, visibility, media_url)
   VALUES (owner_id, 'photo', 'public', 'https://example.test/draft-story.jpg') RETURNING id INTO draft_story_id;
+  INSERT INTO public.stories(user_id, kind, visibility, media_url)
+  VALUES (owner_id, 'photo', 'public', 'https://example.test/legacy-only-story.jpg') RETURNING id INTO legacy_only_story_id;
 
   INSERT INTO public.conversations(kind, created_by) VALUES ('direct', owner_id) RETURNING id INTO v_conversation_id;
   INSERT INTO public.conversation_members(conversation_id, user_id, role) VALUES
@@ -34,6 +37,8 @@ BEGIN
   PERFORM set_config('request.jwt.claims', json_build_object('sub', replier_id, 'role', 'authenticated', 'aal', 'aal1')::text, true);
   INSERT INTO public.story_replies(story_id, user_id, body)
   VALUES (v_story_id, replier_id, 'ancienne réponse');
+  INSERT INTO public.story_replies(story_id, user_id, body)
+  VALUES (legacy_only_story_id, replier_id, 'réponse historique sans message lié');
   INSERT INTO public.story_reply_drafts(user_id, story_id, body)
   VALUES (replier_id, v_story_id, 'brouillon supprimé à l’envoi');
   INSERT INTO public.story_reply_drafts(user_id, story_id, body)
@@ -61,14 +66,18 @@ BEGIN
   END;
 
   RESET ROLE;
-  UPDATE public.stories SET expires_at = now() - interval '1 minute' WHERE id = v_story_id;
+  UPDATE public.stories SET expires_at = now() - interval '1 minute' WHERE id IN (v_story_id, legacy_only_story_id);
   SET LOCAL ROLE authenticated;
   PERFORM set_config('request.jwt.claims', json_build_object('sub', replier_id, 'role', 'authenticated', 'aal', 'aal1')::text, true);
   SELECT count(*) INTO n FROM public.stories WHERE id = v_story_id;
   IF n <> 1 THEN RAISE EXCEPTION 'linked conversation participant cannot read expired Story preview'; END IF;
+  SELECT count(*) INTO n FROM public.stories WHERE id = legacy_only_story_id;
+  IF n <> 1 THEN RAISE EXCEPTION 'legacy reply DM participants cannot read its expired Story preview'; END IF;
   PERFORM set_config('request.jwt.claims', json_build_object('sub', stranger_id, 'role', 'authenticated', 'aal', 'aal1')::text, true);
   SELECT count(*) INTO n FROM public.stories WHERE id = v_story_id;
   IF n <> 0 THEN RAISE EXCEPTION 'unrelated account can read expired Story preview'; END IF;
+  SELECT count(*) INTO n FROM public.stories WHERE id = legacy_only_story_id;
+  IF n <> 0 THEN RAISE EXCEPTION 'unrelated account can read legacy-linked expired Story preview'; END IF;
   PERFORM set_config('request.jwt.claims', json_build_object('sub', owner_id, 'role', 'authenticated', 'aal', 'aal1')::text, true);
   SELECT count(*) INTO n FROM public.story_replies WHERE id = reply_id AND story_owner_id = owner_id;
   IF n <> 1 THEN RAISE EXCEPTION 'Story owner cannot read legacy replies after expiry'; END IF;

@@ -159,14 +159,14 @@ struct MainTabView: View {
             .tabItem { Label("Profil", systemImage: "person") }
             .tag(AppTab.profile)
 
-            if hSize == .regular {
-                NavigationStack(path: $router.live) {
-                    LiveHubView().novaDestinations()
-                }
-                .novaTabBarVisibility(hSize)
-                .tabItem { Label("LIVE", systemImage: "dot.radiowaves.left.and.right") }
-                .tag(AppTab.live)
+            NavigationStack(path: $router.live) {
+                LiveHubView().novaDestinations()
+            }
+            .novaTabBarVisibility(hSize)
+            .tabItem { Label("LIVE", systemImage: "dot.radiowaves.left.and.right") }
+            .tag(AppTab.live)
 
+            if hSize == .regular {
                 NavigationStack(path: $router.games) {
                     GamesHubView().novaDestinations()
                 }
@@ -462,6 +462,7 @@ struct NovaTabBar: View {
         HStack(alignment: .center, spacing: 0) {
             item(.home, title: "Accueil", icon: "house", filled: "house.fill")
             item(.videos, title: "Vidéos", icon: "play", filled: "play.fill")
+            item(.live, title: "LIVE", icon: "dot.radiowaves.left.and.right", filled: "dot.radiowaves.left.and.right")
             createButton
             item(.messages, title: "Messages", icon: "bubble.left", filled: "bubble.left.fill", badge: badges.unreadMessages)
             item(.profile, title: "Profil", icon: "person", filled: "person.fill")

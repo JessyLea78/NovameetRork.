@@ -9,7 +9,7 @@ def read(path: str) -> str:
 
 composer = read("ios-novameet/NovaMeet/Create/ComposerView.swift")
 models = read("ios-novameet/NovaMeet/Core/Models.swift")
-mentions_sql = read("backend/migrations-drafts/build51_selected_mentions.sql")
+mentions_sql = read("backend/migrations-proposed/56_selected_mentions.sql")
 mentions_test = read("backend/tests/build51_selected_mentions.sql")
 assert "API.searchProfiles(query)" in composer
 assert "selectedMentionProfiles[profile.username.lowercased()] = profile.id" in composer
@@ -21,20 +21,27 @@ assert "regexp_matches(" in mentions_sql and "ON CONFLICT (post_id, mentioned_us
 assert "similar but unselected profile was linked" in mentions_test
 assert "selected account; got %" in mentions_test
 assert "posts_photo_tags_guard" in mentions_sql and "photo_tags" in mentions_sql
-assert "column_name IN ('photo_tags', 'tagged_profile_ids')" in mentions_sql
-assert "GRANT UPDATE (tagged_profile_ids, photo_tags)" in mentions_sql
+assert "column_name='tagged_profile_ids'" in mentions_sql and "photo_tags is an existing production column" in mentions_sql
+assert "udt_name='_text'" in mentions_sql and "is_nullable='NO'" in mentions_sql
+assert "try_parse_photo_tag_text(text)" in mentions_sql and "FOREACH raw_tag IN ARRAY" in mentions_sql
+assert "GRANT UPDATE (tagged_profile_ids)" in mentions_sql
+assert "jsonb_typeof(NEW.photo_tags)" not in mentions_sql and "jsonb_array_elements(NEW.photo_tags)" not in mentions_sql
+assert "GRANT INSERT (tagged_profile_ids)" in mentions_sql
 assert "owner could not reposition a published photo tag" in mentions_test
+assert "opaque historical text[] entry" in mentions_test and "legacy-kept" in mentions_test
 assert "removing a published photo tag" in mentions_test
 assert "EditPhotoTagsSheet" in read("ios-novameet/NovaMeet/Shared/PostCard.swift")
 assert "Modifier les marquages photo" in read("ios-novameet/NovaMeet/Shared/PostCard.swift")
 assert "updatePhotoTags" in read("ios-novameet/NovaMeet/Core/API.swift")
+assert "PostPhotoTagTextArray" in models and "PostPhotoTagTextArray(tags: [valid]" in read("ios-novameet/NovaMeetTests/NovaMeetTests.swift")
+assert "photoTags = \"photo_tags\"" in models
 assert "pid IS NULL OR x IS NULL OR y IS NULL" in mentions_sql
-assert "tagged_profile_ids <> '{}'::uuid[]" in read("backend/migrations-drafts/build51_selected_mentions.rollback.sql")
+assert "tagged_profile_ids <> '{}'::uuid[]" in read("backend/migrations-proposed/56_selected_mentions.rollback.sql")
 assert "photo-position tag was not linked" in mentions_test and "video post must not accept direct photo-position tags" in mentions_test
 assert "missing coordinate must be rejected" in mentions_test and "unselected profile must be rejected" in mentions_test
 composer = read("ios-novameet/NovaMeet/Create/ComposerView.swift")
 post_card = read("ios-novameet/NovaMeet/Shared/PostCard.swift")
-assert "photoTaggingSection" in composer and "placePhotoTag" in composer and "photoTags: kind ==" in composer
+assert "photoTaggingSection" in composer and "placePhotoTag" in composer and "photoTags: PostPhotoTagTextArray(tags: kind ==" in composer
 assert "PhotoTagPlacement.coordinates" in composer and "PhotoTagPlacement.point" in post_card and "router.push(.profile(profile.id))" in post_card
 assert "marquagePositionneValideUniquementSurUnePhotoClassique" in read("ios-novameet/NovaMeetTests/NovaMeetTests.swift")
 assert "photoTagCoordinatesRespectFitAndFillCropping" in read("ios-novameet/NovaMeetTests/NovaMeetTests.swift")
@@ -58,7 +65,7 @@ assert "upsertTexteEffaceExplicitementUnAncienCheminAudio" in unit and "containe
 private_storage = read("backend/migrations-audit/03_private_media.sql")
 assert 'CREATE POLICY "private media read authorized"' in private_storage
 assert "(storage.foldername(name))[1] = auth.uid()::text" in private_storage
-assert "split_part(audio_path, '/', 1) = user_id::text" in read("backend/migrations-drafts/build51_story_conversation_replies.sql")
+assert "split_part(audio_path, '/', 1) = user_id::text" in read("backend/migrations-proposed/57_story_conversation_replies.sql")
 assert "completeUntilFirstUserAuthentication" in store
 assert "brouillonsStoryPersistesParCompteEtEffacablesApresEnvoi" in unit
 assert "brouillonVocalStoryEstCopieEtSupprimeParStory" in unit
@@ -67,12 +74,13 @@ print("PASS: local text/audio drafts persist per account; text sync client path 
 reply_api = read("ios-novameet/NovaMeet/Core/API.swift")
 chat = read("ios-novameet/NovaMeet/Messages/ChatView.swift")
 preview = read("ios-novameet/NovaMeet/Messages/StoryReplyPreview.swift")
-reply_migration = read("backend/migrations-drafts/build51_story_conversation_replies.sql")
+reply_migration = read("backend/migrations-proposed/57_story_conversation_replies.sql")
 reply_sql_test = read("backend/tests/build51_story_conversation_replies.sql")
 assert "storyReplies(storyOwner: UUID, replier: UUID)" in reply_api
 assert "replyWithAudioToStory" in reply_api and "storyId: story" in reply_api
-assert "La réponse vocale ne peut pas être liée à la story" in reply_api
-assert "La réponse ne peut pas être liée à la story" in reply_api
+assert 'ServerFeature.isMissingColumn(detail, column: "story_id")' in reply_api
+assert 'Réponse à une story :' in reply_api
+assert 'Réponse vocale à une story' in reply_api
 assert "Réponse à votre story :" not in reply_api
 assert "Réponse vocale à votre story\", mediaPath" not in reply_api
 assert "retractStoryVoiceReply" in reply_api and "retract_message" in reply_api
@@ -90,6 +98,8 @@ assert "canonical messages row" in reply_migration
 assert "story_owner_id" in reply_migration and "guard_message_story_context" in reply_migration
 assert "story_reply_drafts" in reply_migration and "own update" in reply_migration
 assert "story linked DM participants read" in reply_migration and "linked conversation participant cannot read expired Story preview" in reply_sql_test
+assert "legacy reply DM participants cannot read its expired Story preview" in reply_sql_test and "legacy-linked expired Story preview" in reply_sql_test
+assert "Migration-46 replies have no canonical message row" in reply_migration
 assert "listenLegacyStoryReplies" in chat and "story_replies" in chat
 assert "deduplicatedLegacyStoryReplies" in chat and "StoryReplyDeduplication.legacyOnly" in chat
 assert "timeIntervalSince(reply.createdAt)) <= tolerance" in draft_logic
@@ -99,15 +109,15 @@ print("PASS: new Story text/voice replies use direct messages; legacy rows have 
 
 comments_api = read("ios-novameet/NovaMeet/Core/API.swift")
 comments_ui = read("ios-novameet/NovaMeet/Shared/CommentsSheet.swift")
-comments_migration = read("backend/migrations-drafts/build51_post_voice_comments.sql")
+comments_migration = read("backend/migrations-proposed/58_post_voice_comments.sql")
 comments_sql_test = read("backend/tests/build51_post_voice_comments.sql")
 assert "addVoiceComment" in comments_api and "media_path,media_bucket,media_duration" in comments_api
 assert "VoiceCommentPlayer" in comments_ui and "sendVoiceComment" in comments_ui
 assert "addVoiceStoryComment" in read("ios-novameet/NovaMeet/Core/API.swift")
 assert "StoryCommentsSheet" in read("ios-novameet/NovaMeet/Home/StoryViewer.swift")
 assert "StoryCommentsSheet" in read("ios-novameet/NovaMeet/App/Navigation.swift")
-assert "story_comments" in read("backend/migrations-drafts/build51_story_comments.sql")
-assert "story_comment_id" in read("backend/migrations-drafts/build51_story_comments.sql")
+assert "story_comments" in read("backend/migrations-proposed/59_story_comments.sql")
+assert "story_comment_id" in read("backend/migrations-proposed/59_story_comments.sql")
 assert "return .storyComments(storyId)" in read("ios-novameet/NovaMeet/Discover/NotificationsView.swift")
 assert "removeRequired" in read("ios-novameet/NovaMeet/Core/Media.swift")
 retract_start = reply_api.index("static func retractMessage(_ message: Message)")
@@ -126,33 +136,39 @@ print("PASS: post voice comment UI/API, owner-only upload path, media read polic
 duration = read("ios-novameet/NovaMeet/Shared/StoryReplyDraft.swift")
 panel = read("ios-novameet/NovaMeet/Camera/StoryMusic.swift")
 publisher = read("ios-novameet/NovaMeet/Camera/StoryPublisher.swift")
-duration_sql = read("backend/migrations-drafts/build51_story_photo_duration.sql")
+duration_sql = read("backend/migrations-proposed/60_story_photo_duration.sql")
 duration_test = read("backend/tests/build51_story_photo_duration.sql")
 assert "static let choices: [Double] = [0, 5, 10, 15]" in duration
 assert "StoryPhotoDurationPolicy.isManual(kind: story.kind, duration: duration)" in viewer
 assert 'Text(seconds == 0 ? "Manuel"' in panel
 assert "StoryPhotoDurationPolicy.normalized(extras.photoSeconds)" in publisher
-assert "NOT VALID" in duration_sql and "kind = 'photo' AND duration_seconds BETWEEN 0 AND 15" in duration_sql
-assert "kind <> 'photo' AND duration_seconds BETWEEN 1 AND 60" in duration_sql
-assert "photo duration 16 should have failed" in duration_test and "video duration 0 should have failed" in duration_test
+# This draft adds a separate photo_display_seconds check and deliberately leaves
+# the existing duration_seconds / stories_music_check constraint untouched.
+assert "ADD CONSTRAINT stories_photo_display_seconds_check" in duration_sql
+assert "kind='photo' AND photo_display_seconds BETWEEN 0 AND 15" in duration_sql
+assert "stories_music_check" in duration_sql and "duration_seconds" in duration_sql
+assert "ALTER COLUMN duration_seconds" not in duration_sql
+photo_check = duration_sql.split("ADD CONSTRAINT stories_photo_display_seconds_check", 1)[1].split("GRANT INSERT", 1)[0]
+assert "duration_seconds" not in photo_check
+assert "photo_display_seconds 16 should have failed" in duration_test and "legacy video duration_seconds 0 should have failed" in duration_test
 assert "dureePhotoBorneesEtModeManuelDistinctDeLaVideo" in unit
 print("PASS: photo-only manual duration path is wired; video range preserved; SQL and XCTest regressions are present")
 
-history_sql = read("backend/migrations-drafts/build51_game_history.sql")
-history_rollback = read("backend/migrations-drafts/build51_game_history.rollback.sql")
+history_sql = read("backend/migrations-proposed/61_game_history.sql")
+history_rollback = read("backend/migrations-proposed/61_game_history.rollback.sql")
 history_test = read("backend/tests/build51_game_history.sql")
 history_api = read("ios-novameet/NovaMeet/Games/OnlineGames.swift")
 history_ui = read("ios-novameet/NovaMeet/Games/GameHistoryView.swift")
-assert "CREATE TABLE public.game_history" in history_sql and "auth.uid() = ANY(participants)" in history_sql
+assert "CREATE TABLE public.game_history" in history_sql and "(SELECT auth.uid()) = ANY(participants)" in history_sql
 assert "record_solo_game_history" in history_sql and "recordSoloGame" in history_api
 assert "quizQuestionsHistory" in read("ios-novameet/NovaMeet/Games/QuizGame.swift") and "categoryKey" in read("ios-novameet/NovaMeet/Games/GameData.swift")
 assert "archive_game_match_history" in history_sql and "archive_game_room_history" in history_sql
-assert "capture_classic_game_move" in history_sql and "'quiz', secret_data" in history_sql
+assert "capture_classic_game_move" in history_sql and "detail_data := '{}'::jsonb" in history_sql
 assert "ON CONFLICT (source_kind, source_id, sequence) DO NOTHING" in history_sql
 assert "contains archived rows" in history_rollback and "DROP TABLE public.game_history" in history_rollback
 assert "CREATE FUNCTION public.capture_classic_game_move" in history_sql and "game history trigger collision" in history_sql
 assert "media_duration IS NOT NULL AND media_duration BETWEEN 0.5 AND 60" in comments_migration
-story_comments_sql = read("backend/migrations-drafts/build51_story_comments.sql")
+story_comments_sql = read("backend/migrations-proposed/59_story_comments.sql")
 assert "media_duration IS NOT NULL AND media_duration BETWEEN 0.5 AND 60" in story_comments_sql
 assert "Story voice comment with NULL duration should be rejected" in read("backend/tests/build51_story_comments.sql")
 assert "voice comment with NULL duration should be rejected" in comments_sql_test
@@ -163,7 +179,7 @@ assert '      story_comments: {' in backend_types and 'foreignKeyName: "story_co
 assert "static func gameHistory(game: String? = nil" in history_api and "game_history" in history_api
 assert "Historique des parties" in history_ui and "Bonne réponse" in history_ui and "quizDifficulty" in history_ui
 assert "historiqueJeuDecodeResultatEtDetailQuiz" in unit
-assert "unrelated player can read game history" in history_test and "classic match result" in history_test
+assert "unrelated account can read game history" in history_test and "classic match result/move archive incorrect" in history_test
 assert "solo result was not persisted" in history_test and "record_solo_game_history" in history_test
 print("PASS: per-participant game history persistence, RLS, Quiz details, and iOS history presentation contracts are present")
 
@@ -172,3 +188,25 @@ rtc = read("ios-novameet/NovaMeet/Calls/WebRTCClient.swift")
 assert "scheduleIceRestartIfNeeded" in calls and "iceRestartAttempts < 2" in calls
 assert "makeIceRestartOffer" in rtc and '"IceRestart": kRTCMediaConstraintsValueTrue' in rtc
 print("PASS: outgoing call ICE reconnection gets bounded restart attempts before the existing disconnect timeout")
+
+# Build 52 compatibility regressions: legacy Storage URLs, optional server columns, and LIVE entry.
+media = read("ios-novameet/NovaMeet/Core/PrivateMedia.swift")
+api = read("ios-novameet/NovaMeet/Core/API.swift")
+models = read("ios-novameet/NovaMeet/Core/Models.swift")
+root = read("ios-novameet/NovaMeet/App/RootView.swift")
+live = read("ios-novameet/NovaMeet/Live/LiveHubView.swift")
+assert "storageURLParts" in media and "createSignedURL(path: path" in media
+assert "urlBucket" not in media and "encoded?.bucket ?? bucket" in media
+assert "tagged_profile_ids" not in api.split("static let postColumns =", 1)[1].split("\n", 1)[0]
+assert "ServerFeature.isMissingColumn(detail, column: \"tagged_profile_ids\")" in api
+assert "photo_display_seconds" in api and "story_owner_id" in api
+assert "story_replies_story_id_fkey!inner(user_id)" in api
+assert "MediaRef.legacy(bucket: mediaBucket, path: mediaPath, url: mediaUrl)" in models
+assert "item(.live, title: \"LIVE\"" in root and 'Text("Aucun live disponible")' in live
+assert "ancienneURLPriveeEstReconstruiteEnCheminSignable" in unit
+assert "urlPriveeAncienneCorrigeUnBucketParDefaut" in unit
+print("PASS: Build 52 legacy media, optional-column compatibility, Story fallback, and persistent LIVE entry contracts are present")
+workflow = read(".github/workflows/ios-build.yml")
+assert "workflow_dispatch:" in workflow and "xcodebuild test" in workflow
+assert "-only-testing:NovaMeetTests" in workflow and "build-tests.log" in workflow
+print("PASS: macOS workflow exposes unit-test and archive steps for the selected ref")

@@ -1,4 +1,4 @@
--- Transactional regression test for migrations-drafts/build51_selected_mentions.sql.
+-- Transactional Build 52 regression for proposed migration 56 and the real posts.photo_tags text[] type.
 -- Run only in an isolated local schema with the normal Supabase migrations installed.
 -- All fixture rows are rolled back. Requires Postgres/auth.users; not a production script.
 BEGIN;
@@ -36,6 +36,12 @@ BEGIN
     'public', '{}', ARRAY[selected_name, similar_name, missing_name], ARRAY[selected_id]
   ) RETURNING id INTO v_post_id;
 
+  IF NOT has_column_privilege('authenticated','public.posts','photo_tags','INSERT')
+     OR NOT has_column_privilege('authenticated','public.posts','photo_tags','UPDATE')
+     OR NOT has_column_privilege('authenticated','public.posts','tagged_profile_ids','INSERT')
+     OR NOT has_column_privilege('authenticated','public.posts','tagged_profile_ids','UPDATE') THEN
+    RAISE EXCEPTION 'authenticated column grants do not match the iOS contract';
+  END IF;
   SELECT count(*) INTO n FROM public.mentions m WHERE m.post_id = v_post_id;
   IF n <> 1 THEN RAISE EXCEPTION 'expected exactly one relation for an explicitly selected profile; got %', n; END IF;
   SELECT count(*) INTO n FROM public.mentions WHERE public.mentions.post_id = v_post_id AND mentioned_user_id = selected_id;
@@ -45,37 +51,41 @@ BEGIN
 
   INSERT INTO public.posts(user_id, kind, caption, visibility, hashtags, tagged_usernames, tagged_profile_ids, photo_tags)
   VALUES (actor_id, 'photo', 'photo-only position tag', 'public', '{}', '{}', ARRAY[selected_id],
-          jsonb_build_array(jsonb_build_object('profile_id', selected_id, 'x', 0.25, 'y', 0.75)))
+          ARRAY['legacy-kept', jsonb_build_object('profile_id', selected_id, 'x', 0.25, 'y', 0.75)::text])
   RETURNING id INTO v_photo_post_id;
   SELECT count(*) INTO n FROM public.mentions WHERE post_id = v_photo_post_id AND mentioned_user_id = selected_id;
   IF n <> 1 THEN RAISE EXCEPTION 'photo-position tag was not linked to selected profile'; END IF;
   UPDATE public.posts
-     SET photo_tags=jsonb_build_array(jsonb_build_object('profile_id',selected_id,'x',0.85,'y',0.2))
+     SET photo_tags=ARRAY['legacy-kept', jsonb_build_object('profile_id',selected_id,'x',0.85,'y',0.2)::text]
    WHERE id=v_photo_post_id;
-  IF (SELECT (photo_tags->0->>'x')::numeric FROM public.posts WHERE id=v_photo_post_id)<>0.85 THEN
+  IF (SELECT (photo_tags[2]::jsonb->>'x')::numeric FROM public.posts WHERE id=v_photo_post_id)<>0.85
+     OR (SELECT photo_tags[1] FROM public.posts WHERE id=v_photo_post_id)<>'legacy-kept' THEN
     RAISE EXCEPTION 'owner could not reposition a published photo tag';
   END IF;
-  UPDATE public.posts SET photo_tags='[]'::jsonb, tagged_profile_ids='{}'::uuid[] WHERE id=v_photo_post_id;
+  UPDATE public.posts SET photo_tags=ARRAY['legacy-kept']::text[], tagged_profile_ids='{}'::uuid[] WHERE id=v_photo_post_id;
+  IF (SELECT photo_tags FROM public.posts WHERE id=v_photo_post_id)<>ARRAY['legacy-kept']::text[] THEN
+    RAISE EXCEPTION 'removing a positioned tag rewrote an opaque historical text[] entry';
+  END IF;
   SELECT count(*) INTO n FROM public.mentions WHERE post_id=v_photo_post_id AND mentioned_user_id=selected_id;
   IF n<>0 THEN RAISE EXCEPTION 'removing a published photo tag did not remove its active mention relation'; END IF;
   BEGIN
     INSERT INTO public.posts(user_id, kind, caption, visibility, tagged_profile_ids, photo_tags)
     VALUES (actor_id, 'video', 'invalid video tag', 'public', ARRAY[selected_id],
-            jsonb_build_array(jsonb_build_object('profile_id', selected_id, 'x', 0.5, 'y', 0.5)));
+            ARRAY[jsonb_build_object('profile_id', selected_id, 'x', 0.5, 'y', 0.5)::text]);
     RAISE EXCEPTION 'video post must not accept direct photo-position tags';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
   BEGIN
     INSERT INTO public.posts(user_id, kind, caption, visibility, tagged_profile_ids, photo_tags)
     VALUES (actor_id, 'photo', 'missing coordinate', 'public', ARRAY[selected_id],
-            jsonb_build_array(jsonb_build_object('profile_id', selected_id, 'x', 0.5)));
+            ARRAY[jsonb_build_object('profile_id', selected_id, 'x', 0.5)::text]);
     RAISE EXCEPTION 'photo tag with a missing coordinate must be rejected';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
   BEGIN
     INSERT INTO public.posts(user_id, kind, caption, visibility, tagged_profile_ids, photo_tags)
     VALUES (actor_id, 'photo', 'unselected profile', 'public', ARRAY[selected_id],
-            jsonb_build_array(jsonb_build_object('profile_id', similar_id, 'x', 0.5, 'y', 0.5)));
+            ARRAY[jsonb_build_object('profile_id', similar_id, 'x', 0.5, 'y', 0.5)::text]);
     RAISE EXCEPTION 'photo tag for an unselected profile must be rejected';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;

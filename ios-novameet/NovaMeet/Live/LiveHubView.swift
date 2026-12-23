@@ -112,7 +112,7 @@ struct LiveHubView: View {
                     VStack(spacing: 8) {
                         Image(systemName: "antenna.radiowaves.left.and.right.slash")
                             .font(.system(size: 28)).foregroundStyle(Nova.secondary)
-                        Text("Aucun LIVE en cours")
+                        Text("Aucun live disponible")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
                         Text("Les diffusions apparaîtront ici dès qu'elles commenceront.")
                             .font(.caption).foregroundStyle(Nova.secondary)
