@@ -23,7 +23,7 @@ concurrency:
 jobs:
   build:
     # Runner macOS fourni par GitHub : Xcode préinstallé, aucun Mac requis.
-    runs-on: macos-26
+    runs-on: macos-26-intel
     # Empêche la boucle : le rapport renvoyé par le robot ne redéclenche pas la CI.
     if: github.actor != 'github-actions[bot]'
     timeout-minutes: 45
@@ -246,7 +246,7 @@ jobs:
       # Envoi vers TestFlight UNIQUEMENT : aucune soumission à la revue App Store,
       # aucune création de version App Store. Le canal App Store ne sera jamais soumis ici.
       - name: Envoyer sur TestFlight (aucune soumission App Store)
-        if: env.HAS_SIGNING == 'true' && github.event_name == 'workflow_dispatch' && inputs.submit_testflight
+        if: env.HAS_SIGNING == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.submit_testflight) || (github.event_name == 'push' && github.ref == 'refs/heads/build/52-correction'))
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
