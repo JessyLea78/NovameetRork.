@@ -21,7 +21,7 @@ struct EditPhotoTagsSheet: View {
     init(post: Post, onSaved: @escaping ([PostPhotoTag], [UUID]) -> Void) {
         self.post = post
         self.onSaved = onSaved
-        _tags = State(initialValue: post.photoTags ?? [])
+        _tags = State(initialValue: post.photoTags?.positionedTags ?? [])
     }
 
     private var selectedIds: [UUID] { Array(Set((post.taggedProfileIds ?? []) + tags.map(\.profileId))) }
@@ -191,7 +191,8 @@ struct EditPhotoTagsSheet: View {
                 let selectedProfiles = Dictionary(uniqueKeysWithValues: profiles.values.map { ($0.username.lowercased(), $0.id) })
                 let captionMentions = MentionSelection.resolve(post.caption, selectedProfiles: selectedProfiles).map(\.profileId)
                 let ids = Array(Set(captionMentions + tags.map(\.profileId)))
-                try await API.updatePhotoTags(post: post.id, taggedProfileIds: ids, photoTags: tags)
+                let storedTags = (post.photoTags ?? PostPhotoTagTextArray()).replacingPositionedTags(with: tags)
+                try await API.updatePhotoTags(post: post.id, taggedProfileIds: ids, photoTags: storedTags)
                 onSaved(tags, ids)
                 Haptics.success()
                 toast.show("Marquages photo mis à jour.")

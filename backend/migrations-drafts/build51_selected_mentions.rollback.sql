@@ -1,3 +1,9 @@
+-- HISTORICAL BUILD 51 DRAFT — SUPERSEDED; DO NOT APPLY.
+-- It assumed posts.photo_tags was jsonb. The verified target contract is text[].
+-- Canonical corrected proposal and paired rollback: backend/migrations-proposed/56_selected_mentions.sql
+-- and backend/migrations-proposed/56_selected_mentions.rollback.sql.
+-- The historical body below is retained for audit/history only.
+
 -- ROLLBACK for unnumbered build51_selected_mentions.sql.
 -- Restores the exact legacy caption-parsing behavior from migrations-audit/28_social_v4.sql.
 -- This is intentionally unsafe relative to the fix; only use if reverting the app/schema.

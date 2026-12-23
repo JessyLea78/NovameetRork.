@@ -2,17 +2,15 @@
 
 These files are a proposed sequence based on the repository's audited local migration set
 through `55_founder_invitation_delivery.sql`. They have **not** been applied to Supabase.
-The Supabase connector currently exposes only the inactive `xhievcvwjbioevrgfnqk` project;
-this proposal targets only the user's stated Primary project `konpsvqdyqrbmcfefabu`, but its
-live schema/history could not be read here (connector 403 / Primary absent from `list_projects`).
+The user reports an independent Primary audit through migration 55 for project `konpsvqdyqrbmcfefabu`; the current Supabase connector in this session still exposes only inactive `xhievcvwjbioevrgfnqk`, so no authenticated live schema query has been performed here.
 Never point the tests or a migration runner at another Supabase project.
 
 Sequence:
 
-1. `56_selected_mentions.sql` — adds only `posts.tagged_profile_ids`; requires the already-existing
-   `posts.photo_tags` JSONB column and its INSERT/UPDATE grants, and fails closed if that baseline,
-   the audited mention trigger, or any target object differs. It does not create, rewrite, or drop
-   `photo_tags` or any existing media rows.
+1. `56_selected_mentions.sql` — adds only `posts.tagged_profile_ids`; requires the existing
+   `posts.photo_tags text[] NOT NULL DEFAULT '{}'::text[]` column and its existing authenticated
+   INSERT/UPDATE grants. New position tags are JSON-encoded text[] entries; unknown legacy entries
+   remain opaque. It does not create, convert, rewrite, or drop `photo_tags` or media rows.
 2. `57_story_conversation_replies.sql` — additive Story-to-DM linkage, legacy reply owner backfill,
    and owner-scoped drafts/RLS.
 3. `58_post_voice_comments.sql` — additive voice-comment fields and owner-safe access rules.

@@ -23,7 +23,7 @@ run_sql "$HERE/build51_fixture.sql"
 INSERT INTO public.posts(id,user_id,kind,caption,visibility,media_url,photo_tags)
 VALUES ('54000000-0000-4000-8000-000000000001','51000000-0000-4000-8000-000000000011',
         'photo',NULL,'public','https://fixture.invalid/legacy-photo.jpg',
-        '[{"profile_id":"51000000-0000-4000-8000-000000000012","x":0.3,"y":0.7}]'::jsonb);
+        ARRAY['{"profile_id":"51000000-0000-4000-8000-000000000012","x":0.3,"y":0.7}'::text, 'legacy-opaque-photo-tag']);
 SQL
 echo '--- audited baseline: message deletion migration 43 ---'
 run_sql "$ROOT/backend/migrations-audit/43_message_deletions.sql"
@@ -43,12 +43,19 @@ for version in "${versions[@]}"; do
   run_sql "$ROOT/backend/migrations-proposed/${version}.sql"
 done
 
-# The legacy media URL and photo-position metadata were not rewritten by any additive migration.
+# Assert existing iOS grants, additive ID grants, and exact historical text[] preservation before rollback.
 "${PSQL[@]}" -d "$DB" <<'SQL' >/dev/null
 DO $$ BEGIN
+  UPDATE public.posts SET caption='preservation probe' WHERE id='54000000-0000-4000-8000-000000000001';
+  IF NOT has_column_privilege('authenticated','public.posts','photo_tags','INSERT')
+     OR NOT has_column_privilege('authenticated','public.posts','photo_tags','UPDATE')
+     OR NOT has_column_privilege('authenticated','public.posts','tagged_profile_ids','INSERT')
+     OR NOT has_column_privilege('authenticated','public.posts','tagged_profile_ids','UPDATE') THEN
+    RAISE EXCEPTION 'iOS authenticated insert/update column grants do not match the text[] and selected-id contract';
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM public.posts WHERE id='54000000-0000-4000-8000-000000000001'
                  AND media_url='https://fixture.invalid/legacy-photo.jpg'
-                 AND photo_tags='[{"profile_id":"51000000-0000-4000-8000-000000000012","x":0.3,"y":0.7}]'::jsonb
+                 AND photo_tags=ARRAY['{"profile_id":"51000000-0000-4000-8000-000000000012","x":0.3,"y":0.7}'::text, 'legacy-opaque-photo-tag']
                  AND tagged_profile_ids='{}'::uuid[]) THEN
     RAISE EXCEPTION 'legacy photo URL/tags changed or were not preserved';
   END IF;
@@ -181,9 +188,14 @@ for version in 62_message_retraction_cleanup 61_game_history 60_story_photo_dura
 done
 "${PSQL[@]}" -d "$DB" <<'SQL' >/dev/null
 DO $$ BEGIN
+  UPDATE public.posts SET caption='preservation probe after rollback' WHERE id='54000000-0000-4000-8000-000000000001';
+  IF NOT has_column_privilege('authenticated','public.posts','photo_tags','INSERT')
+     OR NOT has_column_privilege('authenticated','public.posts','photo_tags','UPDATE') THEN
+    RAISE EXCEPTION 'rollback changed the pre-existing photo_tags grants';
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM public.posts WHERE id='54000000-0000-4000-8000-000000000001'
                  AND media_url='https://fixture.invalid/legacy-photo.jpg'
-                 AND photo_tags='[{"profile_id":"51000000-0000-4000-8000-000000000012","x":0.3,"y":0.7}]'::jsonb) THEN
+                 AND photo_tags=ARRAY['{"profile_id":"51000000-0000-4000-8000-000000000012","x":0.3,"y":0.7}'::text, 'legacy-opaque-photo-tag']) THEN
     RAISE EXCEPTION 'legacy media row was not preserved through guarded rollback suite';
   END IF;
 END $$;

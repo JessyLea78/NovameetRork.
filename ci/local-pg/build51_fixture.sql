@@ -56,7 +56,7 @@ CREATE TABLE public.posts (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES public.profiles(id),
  kind text NOT NULL DEFAULT 'photo', caption text, visibility text NOT NULL DEFAULT 'public',
  comments_policy text NOT NULL DEFAULT 'everyone', hashtags text[] NOT NULL DEFAULT '{}',
- tagged_usernames text[] NOT NULL DEFAULT '{}', photo_tags jsonb NOT NULL DEFAULT '[]'::jsonb, media_url text, media_path text,
+ tagged_usernames text[] NOT NULL DEFAULT '{}', photo_tags text[] NOT NULL DEFAULT '{}'::text[], media_url text, media_path text,
  created_at timestamptz DEFAULT now()
 );
 GRANT INSERT (photo_tags) ON public.posts TO authenticated;

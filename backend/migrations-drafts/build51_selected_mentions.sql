@@ -1,3 +1,9 @@
+-- HISTORICAL BUILD 51 DRAFT — SUPERSEDED; DO NOT APPLY.
+-- It assumed posts.photo_tags was jsonb. The verified target contract is text[].
+-- Canonical corrected proposal and paired rollback: backend/migrations-proposed/56_selected_mentions.sql
+-- and backend/migrations-proposed/56_selected_mentions.rollback.sql.
+-- The historical body below is retained for audit/history only.
+
 -- UNNUMBERED BUILD 51 MIGRATION DRAFT — DO NOT APPLY UNTIL THE OFFICIAL SCHEMA
 -- TARGET IS CONFIRMED AND THIS SCRIPT + rollback + regression test have been reviewed.
 -- Never apply this file to a Supabase project without explicit owner authorization.

@@ -22,20 +22,26 @@ assert "similar but unselected profile was linked" in mentions_test
 assert "selected account; got %" in mentions_test
 assert "posts_photo_tags_guard" in mentions_sql and "photo_tags" in mentions_sql
 assert "column_name='tagged_profile_ids'" in mentions_sql and "photo_tags is an existing production column" in mentions_sql
-assert "GRANT UPDATE (tagged_profile_ids, photo_tags)" in mentions_sql
+assert "udt_name='_text'" in mentions_sql and "is_nullable='NO'" in mentions_sql
+assert "try_parse_photo_tag_text(text)" in mentions_sql and "FOREACH raw_tag IN ARRAY" in mentions_sql
+assert "GRANT UPDATE (tagged_profile_ids)" in mentions_sql
+assert "jsonb_typeof(NEW.photo_tags)" not in mentions_sql and "jsonb_array_elements(NEW.photo_tags)" not in mentions_sql
 assert "GRANT INSERT (tagged_profile_ids)" in mentions_sql
 assert "owner could not reposition a published photo tag" in mentions_test
+assert "opaque historical text[] entry" in mentions_test and "legacy-kept" in mentions_test
 assert "removing a published photo tag" in mentions_test
 assert "EditPhotoTagsSheet" in read("ios-novameet/NovaMeet/Shared/PostCard.swift")
 assert "Modifier les marquages photo" in read("ios-novameet/NovaMeet/Shared/PostCard.swift")
 assert "updatePhotoTags" in read("ios-novameet/NovaMeet/Core/API.swift")
+assert "PostPhotoTagTextArray" in models and "PostPhotoTagTextArray(tags: [valid]" in read("ios-novameet/NovaMeetTests/NovaMeetTests.swift")
+assert "photoTags = \"photo_tags\"" in models
 assert "pid IS NULL OR x IS NULL OR y IS NULL" in mentions_sql
 assert "tagged_profile_ids <> '{}'::uuid[]" in read("backend/migrations-proposed/56_selected_mentions.rollback.sql")
 assert "photo-position tag was not linked" in mentions_test and "video post must not accept direct photo-position tags" in mentions_test
 assert "missing coordinate must be rejected" in mentions_test and "unselected profile must be rejected" in mentions_test
 composer = read("ios-novameet/NovaMeet/Create/ComposerView.swift")
 post_card = read("ios-novameet/NovaMeet/Shared/PostCard.swift")
-assert "photoTaggingSection" in composer and "placePhotoTag" in composer and "photoTags: kind ==" in composer
+assert "photoTaggingSection" in composer and "placePhotoTag" in composer and "photoTags: PostPhotoTagTextArray(tags: kind ==" in composer
 assert "PhotoTagPlacement.coordinates" in composer and "PhotoTagPlacement.point" in post_card and "router.push(.profile(profile.id))" in post_card
 assert "marquagePositionneValideUniquementSurUnePhotoClassique" in read("ios-novameet/NovaMeetTests/NovaMeetTests.swift")
 assert "photoTagCoordinatesRespectFitAndFillCropping" in read("ios-novameet/NovaMeetTests/NovaMeetTests.swift")

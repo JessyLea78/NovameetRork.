@@ -144,13 +144,14 @@ enum API {
         return id
     }
 
-    static func updatePhotoTags(post: UUID, taggedProfileIds: [UUID], photoTags: [PostPhotoTag]) async throws {
+    static func updatePhotoTags(post: UUID, taggedProfileIds: [UUID], photoTags: PostPhotoTagTextArray) async throws {
         let uid = try me()
-        guard taggedProfileIds.count <= 100, photoTags.count <= 20,
+        let positionedTags = photoTags.positionedTags
+        guard taggedProfileIds.count <= 100, positionedTags.count <= 20,
               Set(taggedProfileIds).count == taggedProfileIds.count,
-              Set(photoTags.map(\.profileId)).count == photoTags.count,
-              photoTags.allSatisfy(\.isNormalized),
-              photoTags.allSatisfy({ taggedProfileIds.contains($0.profileId) }) else {
+              Set(positionedTags.map(\.profileId)).count == positionedTags.count,
+              positionedTags.allSatisfy(\.isNormalized),
+              positionedTags.allSatisfy({ taggedProfileIds.contains($0.profileId) }) else {
             throw NovaError("Marquages photo invalides.")
         }
         let rows: [IdRow]

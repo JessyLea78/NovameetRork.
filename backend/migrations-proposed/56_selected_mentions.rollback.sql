@@ -1,6 +1,7 @@
 -- PROPOSED DATA-GUARDED ROLLBACK for 56_selected_mentions.
 -- Never run against production without a separate reviewed recovery plan.
 -- Restores the exact legacy caption-parsing behavior from migrations-audit/28_social_v4.sql.
+-- Existing posts.photo_tags text[] values and its pre-existing grants are not changed.
 -- This is intentionally unsafe relative to the fix; only use if reverting the app/schema.
 BEGIN;
 
@@ -16,6 +17,7 @@ END;
 $safe_drop$;
 DROP TRIGGER IF EXISTS posts_photo_tags_guard ON public.posts;
 DROP FUNCTION IF EXISTS public.guard_post_photo_tags();
+DROP FUNCTION IF EXISTS public.try_parse_photo_tag_text(text);
 DROP TRIGGER IF EXISTS posts_mentions_trg ON public.posts;
 
 CREATE OR REPLACE FUNCTION public.posts_mentions_trg()

@@ -332,9 +332,18 @@ struct Build51FocusedTests {
         let invalid = PostPhotoTag(profileId: id, x: 1.01, y: 0.5)
         #expect(valid.isNormalized)
         #expect(!invalid.isNormalized)
-        let payload = try JSONEncoder().encode([valid])
-        let object = try #require(JSONSerialization.jsonObject(with: payload) as? [[String: Any]])
-        #expect(object.first?["profile_id"] as? String == id.uuidString)
+        let payload = try JSONEncoder().encode(PostPhotoTagTextArray(tags: [valid], preservingOpaqueValues: ["legacy:opaque"]))
+        let values = try #require(JSONSerialization.jsonObject(with: payload) as? [String])
+        #expect(values.count == 2)
+        #expect(values[0] == "legacy:opaque")
+        let object = try #require(JSONSerialization.jsonObject(with: Data(values[1].utf8)) as? [String: Any])
+        #expect(object["profile_id"] as? String == id.uuidString)
+        let decoded = try JSONDecoder().decode(PostPhotoTagTextArray.self, from: payload)
+        #expect(decoded.positionedTags == [valid])
+        #expect(decoded.opaqueValues == ["legacy:opaque"])
+        let edited = decoded.replacingPositionedTags(with: [])
+        let preserved = try JSONDecoder().decode([String].self, from: JSONEncoder().encode(edited))
+        #expect(preserved == ["legacy:opaque"])
     }
 
     @Test func mentionsAssocieesAuxProfilsExactementSelectionnes() {

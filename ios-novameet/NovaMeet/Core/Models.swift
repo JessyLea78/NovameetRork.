@@ -89,6 +89,87 @@ nonisolated struct PostPhotoTag: Codable, Hashable, Sendable, Identifiable {
     var isNormalized: Bool { (0...1).contains(x) && (0...1).contains(y) }
 }
 
+/// Wire adapter for the existing PostgreSQL `posts.photo_tags text[]` column.
+/// Each new position tag is stored as one JSON-encoded text element; unknown historical
+/// elements stay opaque so reading/editing new tags never drops old values.
+nonisolated struct PostPhotoTagTextArray: Codable, Hashable, Sendable {
+    private enum Entry: Hashable, Sendable {
+        case positioned(PostPhotoTag)
+        case opaque(String)
+    }
+    private var entries: [Entry]
+
+    init(tags: [PostPhotoTag] = [], preservingOpaqueValues: [String] = []) {
+        entries = preservingOpaqueValues.map { Entry.opaque($0) } + tags.map { Entry.positioned($0) }
+    }
+
+    var positionedTags: [PostPhotoTag] {
+        entries.compactMap { entry in
+            switch entry {
+            case .positioned(let tag): return tag
+            case .opaque: return nil
+            }
+        }
+    }
+
+    var opaqueValues: [String] {
+        entries.compactMap { entry in
+            switch entry {
+            case .opaque(let value): return value
+            case .positioned: return nil
+            }
+        }
+    }
+
+    func replacingPositionedTags(with tags: [PostPhotoTag]) -> Self {
+        var output: [Entry] = []
+        var inserted = false
+        for entry in entries {
+            switch entry {
+            case .opaque:
+                output.append(entry)
+            case .positioned:
+                if !inserted {
+                    output.append(contentsOf: tags.map { Entry.positioned($0) })
+                    inserted = true
+                }
+            }
+        }
+        if !inserted { output.append(contentsOf: tags.map { Entry.positioned($0) }) }
+        var copy = self
+        copy.entries = output
+        return copy
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let values = try container.decode([String].self)
+        entries = values.map { raw in
+            guard let data = raw.data(using: .utf8),
+                  let tag = try? JSONDecoder().decode(PostPhotoTag.self, from: data) else {
+                return .opaque(raw)
+            }
+            return .positioned(tag)
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        let values = try entries.map { entry -> String in
+            switch entry {
+            case .opaque(let raw): return raw
+            case .positioned(let tag):
+                let data = try JSONEncoder().encode(tag)
+                guard let raw = String(data: data, encoding: .utf8) else {
+                    throw EncodingError.invalidValue(tag, .init(codingPath: encoder.codingPath, debugDescription: "Could not encode photo tag as UTF-8 text"))
+                }
+                return raw
+            }
+        }
+        var container = encoder.singleValueContainer()
+        try container.encode(values)
+    }
+}
+
 /// Maps normalized source-image coordinates to/from the visible preview/feed frame,
 /// accounting for aspect-fit letterboxing and aspect-fill cropping.
 nonisolated enum PhotoTagPlacement {
@@ -174,7 +255,7 @@ nonisolated struct Post: Codable, Identifiable, Hashable, Sendable {
     /// Publication épinglée en tête du profil (date d'épinglage) et qui peut commenter.
     var pinnedAt: Date? = nil
     var commentsPolicy: String? = nil
-    var photoTags: [PostPhotoTag]? = nil
+    var photoTags: PostPhotoTagTextArray? = nil
     var taggedProfileIds: [UUID]? = nil
     /// Carousel items loaded separately (one grouped query via PostEngagement), not a posts column.
     var mediaList: [PostMedia]? = nil
@@ -233,7 +314,7 @@ nonisolated struct PostInsert: Encodable, Sendable {
     var showOnProfile: Bool = true
     var mediaFit: String = "original"
     var mediaAspect: Double? = nil
-    var photoTags: [PostPhotoTag] = []
+    var photoTags: PostPhotoTagTextArray = PostPhotoTagTextArray()
 
     enum CodingKeys: String, CodingKey {
         case kind, caption, hashtags, visibility
@@ -253,7 +334,7 @@ nonisolated struct PostInsert: Encodable, Sendable {
 
 nonisolated struct PostPhotoTagsUpdate: Encodable, Sendable {
     var taggedProfileIds: [UUID]?
-    let photoTags: [PostPhotoTag]
+    let photoTags: PostPhotoTagTextArray
     enum CodingKeys: String, CodingKey {
         case taggedProfileIds = "tagged_profile_ids"
         case photoTags = "photo_tags"
