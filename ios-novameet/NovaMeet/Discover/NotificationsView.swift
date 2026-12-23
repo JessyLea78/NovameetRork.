@@ -107,6 +107,8 @@ struct NotificationsView: View {
         case "channel_post":
             if let channelId = n.channelId { return .channel(channelId) }
             return .unavailable
+        case "live_invite":
+            return .live
         case "live":
             if let liveId = n.liveId { return .liveRoom(liveId) }
             // Ancienne ligne sans live_id : le live EN COURS de cet hôte, sinon indisponible.
