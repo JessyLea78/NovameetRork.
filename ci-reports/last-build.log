@@ -1,58 +1,7 @@
-# Rapport CI — 2026-12-23T11:48:53Z
-commit: 2cddb10dc828688a07a29cadf9c1ac5ec2a2fef2
-declencheur: workflow_dispatch
-statut_compilation: inconnu
-lignes_journal_compilation: 0
-signature_disponible: true
-archive: non tentee
-ipa: 
-envoi_testflight: non effectue ou en echec
+# CI report merge index
 
-## ERREURS ET AVERTISSEMENTS
+This index resolves the branch conflict. Both complete report bodies are preserved in branch-labelled snapshots; only trailing whitespace was normalized.
+- `last-build-coordination-b8f9b0dc.log` — 54130 bytes; SHA-256 `7a37b2609168aba787a824cc7177d54540dd3edfc8686bf0734c5d04fc9e4a3d`.
+- `last-build-build52-0fe793de.log` — 1707 bytes; SHA-256 `4b44a36e77e7b63edfa1d36cb62e532d51e9c59e38b80efaa7485822f6cde050`.
 
-## DERNIERES LIGNES DE LA COMPILATION
-journal absent
-
-## TESTS
-
-## PREPARATION SIGNATURE
-journal de preparation absent
-signing.env absent
-
-## ARCHIVE ET SIGNATURE
-journal d'archive absent
-
-## EXPORT IPA
-
-## ENVOI TESTFLIGHT
-journal d'envoi absent
-
-## PREFLIGHT
-  branche : build/52-correction
-  PASS  jamais main ni master
-  PASS  aucune commande de publication dans le script de validation
-  PASS  aucun fatalError dans le code ajouté
-  PASS  codemagic : workflow TestFlight présent
-  PASS  codemagic : intégration ASC référencée
-  PASS  codemagic : submit_to_app_store explicitement false
-  PASS  codemagic : jamais submit_to_app_store true
-  PASS  codemagic : distribution interne documentée
-  PASS  codemagic : pas de revue beta externe
-  PASS  codemagic : pas d expiration du build 38
-  PASS  aucune soumission App Store dans la CI
-  PASS  script d'envoi limité à TestFlight
-  PASS  aucune commande de migration Supabase dans la CI
-== Dérive du schéma de production (informatif, jamais bloquant) ==
-    present story_replies
-    present founder_invitations.invited_user_id
-    present profiles.show_last_seen
-    present profiles.show_online_status
-    present posts.thumb_url
-    present stories.thumb_url
-    present owner_recovery_codes
-    derive : 0 objet(s) absent(s) en production (informatif)
-
-Résultat : 37 PASS, 0 ECHEC
-
-## RESUME DES TESTS
-aucun résumé Swift Testing trouvé
+Neither snapshot claims to validate the current Build 52 commit.
