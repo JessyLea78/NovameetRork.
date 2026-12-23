@@ -264,7 +264,7 @@ struct Build51FocusedTests {
     @Test func commentaireVocalDecodeEtConstruitUnMediaPrive() throws {
         let user = UUID().uuidString, post = UUID().uuidString
         let json = "{\"id\":\"\\(UUID().uuidString)\",\"post_id\":\"\\(post)\",\"user_id\":\"\\(user)\",\"body\":\"🎤 Commentaire vocal\",\"created_at\":0,\"media_path\":\"\\(user.lowercased())/comment-audio/voice.m4a\",\"media_bucket\":\"private-media\",\"media_duration\":3.5}"
-        let comment = try JSONDecoder().decode(Comment.self, from: Data(json.utf8))
+        let comment = try JSONDecoder().decode(NovaMeet.Comment.self, from: Data(json.utf8))
         #expect(comment.audio?.bucket == "private-media")
         #expect(comment.audio?.path?.hasSuffix("/comment-audio/voice.m4a") == true)
         #expect(comment.mediaDuration == 3.5)
