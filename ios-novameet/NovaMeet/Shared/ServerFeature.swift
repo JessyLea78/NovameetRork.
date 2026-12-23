@@ -20,6 +20,11 @@ nonisolated enum ServerFeature {
         return false
     }
 
+    static func errorDetails(_ error: Error) -> String {
+        let localized = (error as? LocalizedError)?.errorDescription ?? ""
+        return "\(String(describing: error)) \(localized)"
+    }
+
     /// Narrow compatibility fallback for one known optional column only. Permission/RLS
     /// errors (including 403) are never treated as missing schema and are never bypassed.
     static func isMissingColumn(_ message: String, column: String) -> Bool {

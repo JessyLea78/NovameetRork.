@@ -19,7 +19,7 @@ enum API {
     /// couvre tous les champs optionnels lus par l'app. Post exige ses compteurs/hashtags/
     /// visibilité ; `tagged_usernames` et autres colonnes serveur inutilisées ne sont plus ramenées.
     static let profileSelect = "id,username,first_name,last_name,display_name,bio,avatar_url,banner_url,country,city,language,timezone,spoken_languages,learning_languages,profile_music,show_location,is_private,is_verified,invisible,created_at"
-    static let postColumns = "id,user_id,kind,caption,media_url,media_path,media_bucket,hashtags,visibility,allow_download,like_count,comment_count,view_count,created_at,show_on_profile,media_fit,media_aspect,pinned_at,comments_policy,photo_tags,tagged_profile_ids"
+    static let postColumns = "id,user_id,kind,caption,media_url,media_path,media_bucket,hashtags,visibility,allow_download,like_count,comment_count,view_count,created_at,show_on_profile,media_fit,media_aspect,pinned_at,comments_policy,photo_tags"
     /// Explicit foreign key: likes/saves also link posts to profiles, so a bare `profiles(*)` is ambiguous (PGRST201).
     static let postSelect = "\(postColumns), author:profiles!posts_user_id_fkey(\(profileSelect))"
 
@@ -128,7 +128,18 @@ enum API {
 
     @discardableResult
     static func createPost(_ insert: PostInsert) async throws -> UUID {
-        let rows: [IdRow] = try await db.from("posts").insert(insert).select("id").execute().value
+        let rows: [IdRow]
+        do {
+            rows = try await db.from("posts").insert(insert).select("id").execute().value
+        } catch {
+            let detail = ServerFeature.errorDetails(error)
+            guard ServerFeature.isMissingColumn(detail, column: "tagged_profile_ids") else { throw error }
+            // The existing photo_tags array already carries each photo tag's profile UUID.
+            // Omit only this missing compatibility column; keep all media and other insert data.
+            var compatible = insert
+            compatible.taggedProfileIds = nil
+            rows = try await db.from("posts").insert(compatible).select("id").execute().value
+        }
         guard let id = rows.first?.id else { throw NovaError("La publication n'a pas pu être créée. Réessayez.") }
         return id
     }
@@ -142,9 +153,20 @@ enum API {
               photoTags.allSatisfy({ taggedProfileIds.contains($0.profileId) }) else {
             throw NovaError("Marquages photo invalides.")
         }
-        let rows: [IdRow] = try await db.from("posts").update(PostPhotoTagsUpdate(taggedProfileIds: taggedProfileIds, photoTags: photoTags))
-            .eq("id", value: post.uuidString).eq("user_id", value: uid.uuidString).eq("kind", value: "photo")
-            .select("id").execute().value
+        let rows: [IdRow]
+        do {
+            rows = try await db.from("posts").update(PostPhotoTagsUpdate(taggedProfileIds: taggedProfileIds, photoTags: photoTags))
+                .eq("id", value: post.uuidString).eq("user_id", value: uid.uuidString).eq("kind", value: "photo")
+                .select("id").execute().value
+        } catch {
+            let detail = ServerFeature.errorDetails(error)
+            guard ServerFeature.isMissingColumn(detail, column: "tagged_profile_ids") else { throw error }
+            var compatible = PostPhotoTagsUpdate(taggedProfileIds: taggedProfileIds, photoTags: photoTags)
+            compatible.taggedProfileIds = nil
+            rows = try await db.from("posts").update(compatible)
+                .eq("id", value: post.uuidString).eq("user_id", value: uid.uuidString).eq("kind", value: "photo")
+                .select("id").execute().value
+        }
         guard rows.first != nil else { throw NovaError("Publication introuvable ou marquages non modifiables.") }
     }
 
@@ -331,22 +353,52 @@ enum API {
 
     // MARK: Stories
 
+    private static func storySelect(includePhotoDisplaySeconds: Bool) -> String {
+        let photoSeconds = includePhotoDisplaySeconds ? "photo_display_seconds," : ""
+        return "id,user_id,media_url,media_path,media_bucket,kind,created_at,expires_at,music_url,music_path,music_title,music_start,music_volume,original_volume,duration_seconds,\(photoSeconds)clip_start, author:profiles!stories_user_id_fkey(\(profileSelect))"
+    }
+
     static func activeStories() async throws -> [Story] {
-        try await db.from("stories").select("id,user_id,media_url,media_path,media_bucket,kind,created_at,expires_at,music_url,music_path,music_title,music_start,music_volume,original_volume,duration_seconds,photo_display_seconds,clip_start, author:profiles!stories_user_id_fkey(\(profileSelect))")
-            .gt("expires_at", value: iso(Date()))
-            .order("created_at", ascending: true).limit(200).execute().value
+        do {
+            return try await db.from("stories").select(storySelect(includePhotoDisplaySeconds: true))
+                .gt("expires_at", value: iso(Date()))
+                .order("created_at", ascending: true).limit(200).execute().value
+        } catch {
+            let detail = ServerFeature.errorDetails(error)
+            guard ServerFeature.isMissingColumn(detail, column: "photo_display_seconds") else { throw error }
+            return try await db.from("stories").select(storySelect(includePhotoDisplaySeconds: false))
+                .gt("expires_at", value: iso(Date()))
+                .order("created_at", ascending: true).limit(200).execute().value
+        }
     }
 
     static func addStory(_ insert: StoryInsert) async throws {
-        try await db.from("stories").insert(insert).execute()
+        do {
+            try await db.from("stories").insert(insert).execute()
+        } catch {
+            let detail = ServerFeature.errorDetails(error)
+            guard ServerFeature.isMissingColumn(detail, column: "photo_display_seconds") else { throw error }
+            var compatible = insert
+            compatible.photoDisplaySeconds = nil
+            try await db.from("stories").insert(compatible).execute()
+        }
     }
 
     /// Fetches a Story for its private conversation preview. Owners retain access after expiry.
     static func story(_ id: UUID) async throws -> Story? {
-        let rows: [Story] = try await db.from("stories")
-            .select("id,user_id,media_url,media_path,media_bucket,kind,created_at,expires_at,music_url,music_path,music_title,music_start,music_volume,original_volume,duration_seconds,photo_display_seconds,clip_start, author:profiles!stories_user_id_fkey(\(profileSelect))")
-            .eq("id", value: id.uuidString).limit(1).execute().value
-        return rows.first
+        do {
+            let rows: [Story] = try await db.from("stories")
+                .select(storySelect(includePhotoDisplaySeconds: true))
+                .eq("id", value: id.uuidString).limit(1).execute().value
+            return rows.first
+        } catch {
+            let detail = ServerFeature.errorDetails(error)
+            guard ServerFeature.isMissingColumn(detail, column: "photo_display_seconds") else { throw error }
+            let rows: [Story] = try await db.from("stories")
+                .select(storySelect(includePhotoDisplaySeconds: false))
+                .eq("id", value: id.uuidString).limit(1).execute().value
+            return rows.first
+        }
     }
 
     static func storyComments(_ story: UUID) async throws -> [StoryComment] {
@@ -398,6 +450,18 @@ enum API {
     /// Historical table-only replies, filtered to one direct conversation's two participants.
     /// Paginated so old replies remain reachable rather than stopping at a single REST page.
     static func storyReplies(storyOwner: UUID, replier: UUID) async throws -> [StoryReply] {
+        do {
+            return try await storyRepliesUsingOwnerColumn(storyOwner: storyOwner, replier: replier)
+        } catch {
+            let detail = ServerFeature.errorDetails(error)
+            guard ServerFeature.isMissingColumn(detail, column: "story_owner_id") else { throw error }
+            // Older migration-46 rows can still be isolated to this conversation through their
+            // story FK; do not fetch a user's replies to unrelated conversations.
+            return try await storyRepliesUsingStoryJoin(storyOwner: storyOwner, replier: replier)
+        }
+    }
+
+    private static func storyRepliesUsingOwnerColumn(storyOwner: UUID, replier: UUID) async throws -> [StoryReply] {
         var rows: [StoryReply] = []
         var offset = 0
         let pageSize = 200
@@ -409,6 +473,24 @@ enum API {
                 .order("created_at", ascending: true).order("id", ascending: true)
                 .range(from: offset, to: offset + pageSize - 1).execute().value
             rows.append(contentsOf: page)
+            if page.count < pageSize { break }
+            offset += page.count
+        }
+        return rows
+    }
+
+    private static func storyRepliesUsingStoryJoin(storyOwner: UUID, replier: UUID) async throws -> [StoryReply] {
+        var rows: [StoryReply] = []
+        var offset = 0
+        let pageSize = 200
+        while true {
+            let page: [StoryReplyWithStoryOwner] = try await db.from("story_replies")
+                .select("id,story_id,user_id,body,created_at,story:stories!story_replies_story_id_fkey!inner(user_id)")
+                .eq("story.user_id", value: storyOwner.uuidString)
+                .eq("user_id", value: replier.uuidString)
+                .order("created_at", ascending: true).order("id", ascending: true)
+                .range(from: offset, to: offset + pageSize - 1).execute().value
+            rows.append(contentsOf: page.compactMap(\.reply))
             if page.count < pageSize { break }
             offset += page.count
         }
@@ -825,11 +907,11 @@ enum API {
         do {
             try await send(conversation, body: draft.normalized, storyId: story)
         } catch {
-            let detail = String(describing: error)
-            if ServerFeature.isMissingColumn(detail, column: "story_id") {
-                throw NovaError("La réponse ne peut pas être liée à la story : le serveur doit appliquer la migration Build 51.")
-            }
-            throw error
+            let detail = ServerFeature.errorDetails(error)
+            guard ServerFeature.isMissingColumn(detail, column: "story_id") else { throw error }
+            // Until the additive link column is installed, preserve the real reply as a normal
+            // private message rather than losing it or claiming that a Story card was attached.
+            try await send(conversation, body: "↩︎ Réponse à une story : \(draft.normalized)")
         }
         await pushConversation(conversation)
         return .directMessage(conversation)
@@ -845,14 +927,18 @@ enum API {
             progress: { _ in }
         )
         do {
-            try await send(conversation, body: "🎤 Message vocal", mediaPath: uploaded.path,
-                           mediaBucket: uploaded.bucket, mediaKind: "audio", duration: duration, storyId: story)
+            do {
+                try await send(conversation, body: "🎤 Message vocal", mediaPath: uploaded.path,
+                               mediaBucket: uploaded.bucket, mediaKind: "audio", duration: duration, storyId: story)
+            } catch {
+                let detail = ServerFeature.errorDetails(error)
+                guard ServerFeature.isMissingColumn(detail, column: "story_id") else { throw error }
+                try await send(conversation, body: "🎤 Réponse vocale à une story",
+                               mediaPath: uploaded.path, mediaBucket: uploaded.bucket,
+                               mediaKind: "audio", duration: duration)
+            }
         } catch {
             await MediaService.remove(MediaRef(bucket: uploaded.bucket, path: uploaded.path, publicURL: nil))
-            let detail = String(describing: error)
-            if ServerFeature.isMissingColumn(detail, column: "story_id") {
-                throw NovaError("La réponse vocale ne peut pas être liée à la story : le serveur doit appliquer la migration Build 51.")
-            }
             throw error
         }
         await pushConversation(conversation)

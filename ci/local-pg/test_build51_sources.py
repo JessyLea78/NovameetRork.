@@ -71,8 +71,9 @@ reply_migration = read("backend/migrations-drafts/build51_story_conversation_rep
 reply_sql_test = read("backend/tests/build51_story_conversation_replies.sql")
 assert "storyReplies(storyOwner: UUID, replier: UUID)" in reply_api
 assert "replyWithAudioToStory" in reply_api and "storyId: story" in reply_api
-assert "La réponse vocale ne peut pas être liée à la story" in reply_api
-assert "La réponse ne peut pas être liée à la story" in reply_api
+assert 'ServerFeature.isMissingColumn(detail, column: "story_id")' in reply_api
+assert 'Réponse à une story :' in reply_api
+assert 'Réponse vocale à une story' in reply_api
 assert "Réponse à votre story :" not in reply_api
 assert "Réponse vocale à votre story\", mediaPath" not in reply_api
 assert "retractStoryVoiceReply" in reply_api and "retract_message" in reply_api
@@ -132,9 +133,15 @@ assert "static let choices: [Double] = [0, 5, 10, 15]" in duration
 assert "StoryPhotoDurationPolicy.isManual(kind: story.kind, duration: duration)" in viewer
 assert 'Text(seconds == 0 ? "Manuel"' in panel
 assert "StoryPhotoDurationPolicy.normalized(extras.photoSeconds)" in publisher
-assert "NOT VALID" in duration_sql and "kind = 'photo' AND duration_seconds BETWEEN 0 AND 15" in duration_sql
-assert "kind <> 'photo' AND duration_seconds BETWEEN 1 AND 60" in duration_sql
-assert "photo duration 16 should have failed" in duration_test and "video duration 0 should have failed" in duration_test
+# This draft adds a separate photo_display_seconds check and deliberately leaves
+# the existing duration_seconds / stories_music_check constraint untouched.
+assert "ADD CONSTRAINT stories_photo_display_seconds_check" in duration_sql
+assert "kind='photo' AND photo_display_seconds BETWEEN 0 AND 15" in duration_sql
+assert "stories_music_check" in duration_sql and "duration_seconds" in duration_sql
+assert "ALTER COLUMN duration_seconds" not in duration_sql
+photo_check = duration_sql.split("ADD CONSTRAINT stories_photo_display_seconds_check", 1)[1].split("GRANT INSERT", 1)[0]
+assert "duration_seconds" not in photo_check
+assert "photo_display_seconds 16 should have failed" in duration_test and "legacy video duration_seconds 0 should have failed" in duration_test
 assert "dureePhotoBorneesEtModeManuelDistinctDeLaVideo" in unit
 print("PASS: photo-only manual duration path is wired; video range preserved; SQL and XCTest regressions are present")
 
@@ -143,11 +150,11 @@ history_rollback = read("backend/migrations-drafts/build51_game_history.rollback
 history_test = read("backend/tests/build51_game_history.sql")
 history_api = read("ios-novameet/NovaMeet/Games/OnlineGames.swift")
 history_ui = read("ios-novameet/NovaMeet/Games/GameHistoryView.swift")
-assert "CREATE TABLE public.game_history" in history_sql and "auth.uid() = ANY(participants)" in history_sql
+assert "CREATE TABLE public.game_history" in history_sql and "(SELECT auth.uid()) = ANY(participants)" in history_sql
 assert "record_solo_game_history" in history_sql and "recordSoloGame" in history_api
 assert "quizQuestionsHistory" in read("ios-novameet/NovaMeet/Games/QuizGame.swift") and "categoryKey" in read("ios-novameet/NovaMeet/Games/GameData.swift")
 assert "archive_game_match_history" in history_sql and "archive_game_room_history" in history_sql
-assert "capture_classic_game_move" in history_sql and "'quiz', secret_data" in history_sql
+assert "capture_classic_game_move" in history_sql and "detail_data := '{}'::jsonb" in history_sql
 assert "ON CONFLICT (source_kind, source_id, sequence) DO NOTHING" in history_sql
 assert "contains archived rows" in history_rollback and "DROP TABLE public.game_history" in history_rollback
 assert "CREATE FUNCTION public.capture_classic_game_move" in history_sql and "game history trigger collision" in history_sql
@@ -163,7 +170,7 @@ assert '      story_comments: {' in backend_types and 'foreignKeyName: "story_co
 assert "static func gameHistory(game: String? = nil" in history_api and "game_history" in history_api
 assert "Historique des parties" in history_ui and "Bonne réponse" in history_ui and "quizDifficulty" in history_ui
 assert "historiqueJeuDecodeResultatEtDetailQuiz" in unit
-assert "unrelated player can read game history" in history_test and "classic match result" in history_test
+assert "unrelated account can read game history" in history_test and "classic match result/move archive incorrect" in history_test
 assert "solo result was not persisted" in history_test and "record_solo_game_history" in history_test
 print("PASS: per-participant game history persistence, RLS, Quiz details, and iOS history presentation contracts are present")
 
@@ -172,3 +179,21 @@ rtc = read("ios-novameet/NovaMeet/Calls/WebRTCClient.swift")
 assert "scheduleIceRestartIfNeeded" in calls and "iceRestartAttempts < 2" in calls
 assert "makeIceRestartOffer" in rtc and '"IceRestart": kRTCMediaConstraintsValueTrue' in rtc
 print("PASS: outgoing call ICE reconnection gets bounded restart attempts before the existing disconnect timeout")
+
+# Build 52 compatibility regressions: legacy Storage URLs, optional server columns, and LIVE entry.
+media = read("ios-novameet/NovaMeet/Core/PrivateMedia.swift")
+api = read("ios-novameet/NovaMeet/Core/API.swift")
+models = read("ios-novameet/NovaMeet/Core/Models.swift")
+root = read("ios-novameet/NovaMeet/App/RootView.swift")
+live = read("ios-novameet/NovaMeet/Live/LiveHubView.swift")
+assert "storageURLParts" in media and "createSignedURL(path: path" in media
+assert "urlBucket" not in media and "encoded?.bucket ?? bucket" in media
+assert "tagged_profile_ids" not in api.split("static let postColumns =", 1)[1].split("\n", 1)[0]
+assert "ServerFeature.isMissingColumn(detail, column: \"tagged_profile_ids\")" in api
+assert "photo_display_seconds" in api and "story_owner_id" in api
+assert "story_replies_story_id_fkey!inner(user_id)" in api
+assert "MediaRef.legacy(bucket: mediaBucket, path: mediaPath, url: mediaUrl)" in models
+assert "item(.live, title: \"LIVE\"" in root and 'Text("Aucun live disponible")' in live
+assert "ancienneURLPriveeEstReconstruiteEnCheminSignable" in unit
+assert "urlPriveeAncienneCorrigeUnBucketParDefaut" in unit
+print("PASS: Build 52 legacy media, optional-column compatibility, Story fallback, and persistent LIVE entry contracts are present")

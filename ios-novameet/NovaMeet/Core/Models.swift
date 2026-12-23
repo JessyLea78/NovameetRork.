@@ -213,8 +213,7 @@ nonisolated struct Post: Codable, Identifiable, Hashable, Sendable {
     var fillsFrame: Bool { mediaFit == "fill" }
 
     var media: MediaRef? {
-        guard mediaPath != nil || mediaUrl != nil else { return nil }
-        return MediaRef(bucket: mediaBucket ?? "media", path: mediaPath, publicURL: mediaUrl)
+        MediaRef.legacy(bucket: mediaBucket, path: mediaPath, url: mediaUrl)
     }
     var isVideo: Bool { kind == "video" }
 }
@@ -228,7 +227,7 @@ nonisolated struct PostInsert: Encodable, Sendable {
     let mediaBucket: String
     let hashtags: [String]
     let taggedUsernames: [String]
-    let taggedProfileIds: [UUID]
+    var taggedProfileIds: [UUID]?
     let visibility: String
     let allowDownload: Bool
     var showOnProfile: Bool = true
@@ -253,7 +252,7 @@ nonisolated struct PostInsert: Encodable, Sendable {
 }
 
 nonisolated struct PostPhotoTagsUpdate: Encodable, Sendable {
-    let taggedProfileIds: [UUID]
+    var taggedProfileIds: [UUID]?
     let photoTags: [PostPhotoTag]
     enum CodingKeys: String, CodingKey {
         case taggedProfileIds = "tagged_profile_ids"
@@ -276,7 +275,10 @@ nonisolated struct PostMedia: Codable, Identifiable, Hashable, Sendable {
         case mediaPath = "media_path"
         case mediaBucket = "media_bucket"
     }
-    var media: MediaRef { MediaRef(bucket: mediaBucket ?? "media", path: mediaPath, publicURL: mediaUrl) }
+    var media: MediaRef {
+        MediaRef.legacy(bucket: mediaBucket, path: mediaPath, url: mediaUrl)
+            ?? MediaRef(bucket: mediaBucket ?? "media", path: mediaPath, publicURL: mediaUrl)
+    }
     var isVideo: Bool { kind == "video" }
 }
 
@@ -377,7 +379,10 @@ nonisolated struct Story: Codable, Identifiable, Hashable, Sendable {
         case photoDisplaySeconds = "photo_display_seconds"
         case clipStart = "clip_start"
     }
-    var media: MediaRef { MediaRef(bucket: mediaBucket ?? "media", path: mediaPath, publicURL: mediaUrl) }
+    var media: MediaRef {
+        MediaRef.legacy(bucket: mediaBucket, path: mediaPath, url: mediaUrl)
+            ?? MediaRef(bucket: mediaBucket ?? "media", path: mediaPath, publicURL: mediaUrl)
+    }
     var music: MediaRef? {
         if let musicPath { return MediaRef(bucket: "private-media", path: musicPath, publicURL: nil) }
         if let musicUrl { return MediaRef(bucket: "media", path: nil, publicURL: musicUrl) }
@@ -741,8 +746,7 @@ nonisolated struct Message: Codable, Identifiable, Hashable, Sendable {
         case retractedAt = "retracted_at"
     }
     var media: MediaRef? {
-        guard mediaPath != nil || mediaUrl != nil else { return nil }
-        return MediaRef(bucket: mediaBucket ?? "media", path: mediaPath, publicURL: mediaUrl)
+        MediaRef.legacy(bucket: mediaBucket, path: mediaPath, url: mediaUrl)
     }
     var isVideo: Bool { mediaKind == "video" }
     var isAudio: Bool { mediaKind == "audio" }
@@ -791,6 +795,32 @@ nonisolated struct StoryReply: Codable, Identifiable, Hashable, Sendable {
         case userId = "user_id"
         case createdAt = "created_at"
         case storyOwnerId = "story_owner_id"
+    }
+}
+
+nonisolated struct StoryReplyOwnerRow: Decodable, Sendable {
+    let userId: UUID
+    enum CodingKeys: String, CodingKey { case userId = "user_id" }
+}
+
+/// Legacy reply row shape derived through the stories FK when story_owner_id is not installed.
+nonisolated struct StoryReplyWithStoryOwner: Decodable, Sendable {
+    let id: UUID
+    let storyId: UUID
+    let userId: UUID
+    let body: String
+    let createdAt: Date
+    let story: StoryReplyOwnerRow?
+    enum CodingKeys: String, CodingKey {
+        case id, body, story
+        case storyId = "story_id"
+        case userId = "user_id"
+        case createdAt = "created_at"
+    }
+    var reply: StoryReply? {
+        guard let owner = story?.userId else { return nil }
+        return StoryReply(id: id, storyId: storyId, userId: userId, body: body,
+                          createdAt: createdAt, storyOwnerId: owner)
     }
 }
 
