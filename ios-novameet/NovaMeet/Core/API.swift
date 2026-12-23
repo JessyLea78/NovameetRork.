@@ -38,38 +38,85 @@ enum API {
 
     /// Home feed: every post (photo, text, video) the database lets me see — public, friends-only
     /// for friends, private for me only. `show_on_profile` never hides a post from the feed.
-    static func feed(limit: Int = 30, before: Date? = nil) async throws -> [Post] {
+    static func feed(limit: Int = 30, before: Date? = nil, beforeId: UUID? = nil) async throws -> [Post] {
         // Personnalisation du fil (feed_preferences) : mode following = abonnements uniquement,
         // hashtags masqués et profils cachés filtrés ; recent/for_you restent chronologiques.
+        guard limit > 0 else { return [] }
         let prefs = try? await feedPrefs()
-        var q = db.from("posts").select(postSelect)
+        var allowedUsers: Set<String>?
         if prefs?.mode == "following", let ids = try? await followingIds() {
             var allowed = Set(ids.map(\.uuidString))
             if let uid = Supa.currentId { allowed.insert(uid.uuidString) }
-            q = q.in("user_id", values: Array(allowed))
+            allowedUsers = allowed
         }
-        if let before { q = q.lt("created_at", value: iso(before)) }
-        // Surcharge quand des hashtags sont masqués (filtrage client), curseur de pagination conservé.
-        let fetchLimit = (prefs?.mutedHashtags.isEmpty == false) ? min(limit * 3, 90) : limit
-        var rows: [Post] = try await q.order("created_at", ascending: false).limit(fetchLimit).execute().value
-        if let prefs {
-            let muted = Set(prefs.mutedHashtags.map { $0.lowercased() })
-            let hidden = Set(prefs.hiddenProfiles)
-            rows = rows.filter { !hidden.contains($0.userId) && Set($0.hashtags.map { $0.lowercased() }).isDisjoint(with: muted) }
+        let muted = Set(prefs?.mutedHashtags.map { $0.lowercased() } ?? [])
+        let hidden = Set(prefs?.hiddenProfiles ?? [])
+        let needsClientFiltering = !muted.isEmpty || !hidden.isEmpty
+        // Keep fetching deterministic pages until the requested number of visible posts is filled
+        // or the server reaches the end. Hidden authors/tags must not truncate the public feed.
+        let fetchLimit = needsClientFiltering ? min(max(limit * 3, 90), 300) : limit
+        var cursorDate = before
+        var cursorId = beforeId
+        var visible: [Post] = []
+        while visible.count < limit {
+            var q = db.from("posts").select(postSelect)
+            if let allowedUsers { q = q.in("user_id", values: Array(allowedUsers)) }
+            if let cursorDate, let cursorId {
+                let cursor = iso(cursorDate)
+                q = q.or("created_at.lt.\(cursor),and(created_at.eq.\(cursor),id.lt.\(cursorId.uuidString))")
+            } else if let cursorDate {
+                q = q.lt("created_at", value: iso(cursorDate))
+            }
+            let page: [Post] = try await q.order("created_at", ascending: false).order("id", ascending: false)
+                .limit(fetchLimit).execute().value
+            if page.isEmpty { break }
+            visible.append(contentsOf: page.filter {
+                !hidden.contains($0.userId)
+                    && Set($0.hashtags.map { $0.lowercased() }).isDisjoint(with: muted)
+            })
+            guard page.count == fetchLimit, let last = page.last else { break }
+            cursorDate = last.createdAt
+            cursorId = last.id
         }
-        return Array(rows.prefix(limit))
+        return Array(visible.prefix(limit))
     }
 
     /// Inner join on the author so posts can be filtered by the author's country.
     static let postSelectInner = "\(postColumns), author:profiles!posts_user_id_fkey!inner(\(profileSelect))"
 
     /// "Au-delà des frontières": posts whose author lives in another country than mine.
-    static func borderlessFeed(excluding country: String, limit: Int = 30, before: Date? = nil) async throws -> [Post] {
-        var q = db.from("posts").select(postSelectInner).neq("kind", value: "video")
-            .neq("author.country", value: country)
-        if let before { q = q.lt("created_at", value: iso(before)) }
-        let rows: [Post] = try await q.order("created_at", ascending: false).limit(limit).execute().value
-        return await feedVisible(rows)
+    static func borderlessFeed(excluding country: String, limit: Int = 30,
+                               before: Date? = nil, beforeId: UUID? = nil) async throws -> [Post] {
+        guard limit > 0 else { return [] }
+        let prefs = try? await feedPrefs()
+        let muted = Set(prefs?.mutedHashtags.map { $0.lowercased() } ?? [])
+        let hidden = Set(prefs?.hiddenProfiles ?? [])
+        let needsClientFiltering = !muted.isEmpty || !hidden.isEmpty
+        let fetchLimit = needsClientFiltering ? min(max(limit * 3, 90), 300) : limit
+        var cursorDate = before
+        var cursorId = beforeId
+        var visible: [Post] = []
+        while visible.count < limit {
+            var q = db.from("posts").select(postSelectInner).neq("kind", value: "video")
+                .neq("author.country", value: country)
+            if let cursorDate, let cursorId {
+                let cursor = iso(cursorDate)
+                q = q.or("created_at.lt.\(cursor),and(created_at.eq.\(cursor),id.lt.\(cursorId.uuidString))")
+            } else if let cursorDate {
+                q = q.lt("created_at", value: iso(cursorDate))
+            }
+            let page: [Post] = try await q.order("created_at", ascending: false).order("id", ascending: false)
+                .limit(fetchLimit).execute().value
+            if page.isEmpty { break }
+            visible.append(contentsOf: page.filter {
+                !hidden.contains($0.userId)
+                    && Set($0.hashtags.map { $0.lowercased() }).isDisjoint(with: muted)
+            })
+            guard page.count == fetchLimit, let last = page.last else { break }
+            cursorDate = last.createdAt
+            cursorId = last.id
+        }
+        return Array(visible.prefix(limit))
     }
 
     static func posts(fromCountry country: String, limit: Int = 30) async throws -> [Post] {
@@ -89,11 +136,16 @@ enum API {
 
     /// Profile grid. Other people only see posts the author chose to show on the profile;
     /// the author sees all of them (hidden ones are marked in the UI).
-    static func posts(by user: UUID) async throws -> [Post] {
+    /// One page of profile posts. The caller must continue until a short page is returned;
+    /// the previous fixed limit silently hid older publications from profiles with >60 posts.
+    static func posts(by user: UUID, offset: Int = 0, limit: Int = 60) async throws -> [Post] {
+        guard limit > 0 else { return [] }
         var q = db.from("posts").select(postSelect).eq("user_id", value: user.uuidString)
         if user != (try? me()) { q = q.eq("show_on_profile", value: true) }
+        let start = max(0, offset)
         return try await q.order("pinned_at", ascending: false, nullsFirst: false)
-            .order("created_at", ascending: false).limit(60).execute().value
+            .order("created_at", ascending: false).order("id", ascending: true)
+            .range(from: start, to: start + limit - 1).execute().value
     }
 
     /// One post, or nil when it does not exist or I am not allowed to see it (RLS).

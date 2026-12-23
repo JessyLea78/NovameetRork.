@@ -11,6 +11,7 @@ nonisolated struct MediaRef: Hashable, Sendable {
 
     var isPrivate: Bool { bucket == "private-media" }
     var isEmpty: Bool { path == nil && publicURL == nil }
+    var isSupabaseStorageReference: Bool { Self.storageURLParts(publicURL) != nil }
 
     /// Builds a reference from current columns or a legacy Storage URL. Expired signed URLs
     /// still carry the bucket/object path, so private objects can be re-signed without making
@@ -44,8 +45,9 @@ nonisolated struct MediaRef: Hashable, Sendable {
         if resolvedBucket == "private-media" {
             return MediaRef(bucket: resolvedBucket, path: objectPath, publicURL: url)
         }
-        // Public media remains on its existing public URL; private URLs are re-signed above.
-        return MediaRef(bucket: resolvedBucket, path: path, publicURL: url)
+        // Preserve the extracted object path for public Storage URLs too. A stored signed
+        // URL can expire even when its bucket is public; MediaURLStore can regenerate it.
+        return MediaRef(bucket: resolvedBucket, path: objectPath, publicURL: url)
     }
 }
 
@@ -61,7 +63,13 @@ final class MediaURLStore {
 
     func url(for ref: MediaRef) async throws -> URL {
         if !ref.isPrivate {
-            if let s = ref.publicURL, let url = URL(string: s) { return url }
+            if let s = ref.publicURL, let url = URL(string: s) {
+                // Regenerate only Supabase Storage links; preserve legitimate external/CDN URLs.
+                if ref.isSupabaseStorageReference, let path = ref.path {
+                    return try Supa.client.storage.from(ref.bucket).getPublicURL(path: path)
+                }
+                return url
+            }
             if let path = ref.path {
                 return try Supa.client.storage.from(ref.bucket).getPublicURL(path: path)
             }

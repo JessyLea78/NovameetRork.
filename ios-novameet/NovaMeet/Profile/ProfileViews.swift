@@ -74,6 +74,11 @@ struct ProfileScreen: View {
     @State private var tab: ProfileTab = .posts
     @State private var posts: [Post] = []
     @State private var saved: [Post] = []
+    @State private var profilePostOffset = 0
+    @State private var collaboratorOffset = 0
+    @State private var hasMoreProfilePosts = false
+    @State private var hasMoreCollaboratorPosts = false
+    @State private var loadingMoreProfilePosts = false
     @State private var loading = true
     @State private var error: String?
     @State private var following = false
@@ -96,6 +101,12 @@ struct ProfileScreen: View {
         case .saved: saved
         }
     }
+
+    private var hasMoreProfileContent: Bool {
+        tab != .saved && (hasMoreProfilePosts || hasMoreCollaboratorPosts)
+    }
+
+    private let profilePageSize = 60
 
     var body: some View {
         ZStack {
@@ -383,18 +394,26 @@ struct ProfileScreen: View {
             ProgressView().tint(Nova.secondary).padding(.top, 30)
         } else if let error {
             ErrorBanner(message: error).padding(.horizontal, 16)
-        } else if shown.isEmpty {
+        } else if shown.isEmpty && !hasMoreProfileContent {
             EmptyState(icon: tab.icon, title: emptyTitle, message: isMe ? "Appuyez sur Créer pour publier." : "Rien à afficher pour le moment.")
         } else {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
-                ForEach(shown) { post in
-                    NavigationLink(value: Route.post(post)) {
-                        cell(post)
+            if !shown.isEmpty {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
+                    ForEach(shown) { post in
+                        NavigationLink(value: Route.post(post)) {
+                            cell(post)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
+                .padding(.horizontal, 3)
             }
-            .padding(.horizontal, 3)
+            if hasMoreProfileContent {
+                ProgressView().tint(Nova.secondary).padding(.vertical, 18)
+                    .frame(maxWidth: .infinity)
+                    .onAppear { Task { await loadMoreProfileContent() } }
+                    .accessibilityLabel("Chargement des publications suivantes")
+            }
         }
     }
 
@@ -434,31 +453,73 @@ struct ProfileScreen: View {
 
     private func load() async {
         error = nil
+        loading = true
+        profilePostOffset = 0
+        collaboratorOffset = 0
+        hasMoreProfilePosts = false
+        hasMoreCollaboratorPosts = false
         do {
             async let s = API.stats(profile.id)
-            async let p = API.posts(by: profile.id)
+            async let p = API.posts(by: profile.id, offset: 0, limit: profilePageSize)
             stats = try await s
-            var all = try await p
-            // Publications où ce profil est co-auteur accepté : visibles aussi sur son profil.
-            if let ids = try? await API.collabPostIds(for: profile.id), !ids.isEmpty,
-               let collab = try? await API.posts(ids: ids) {
+            let firstPage = try await p
+            profilePostOffset = firstPage.count
+            hasMoreProfilePosts = firstPage.count == profilePageSize
+            var all = firstPage
+
+            // Les collaborations acceptées sont également paginées; la requête historique
+            // était plafonnée à 60 et pouvait masquer les plus anciennes.
+            let collabIds = (try? await API.collabPostIds(for: profile.id, offset: 0, limit: profilePageSize)) ?? []
+            collaboratorOffset = collabIds.count
+            hasMoreCollaboratorPosts = collabIds.count == profilePageSize
+            if !collabIds.isEmpty, let collab = try? await API.posts(ids: collabIds) {
                 let known = Set(all.map(\.id))
                 all.append(contentsOf: collab.filter { !known.contains($0.id) })
-                all.sort { a, b in
-                    switch (a.pinnedAt, b.pinnedAt) {
-                    case let (.some(x), .some(y)): return x > y
-                    case (.some, .none): return true
-                    case (.none, .some): return false
-                    case (.none, .none): return a.createdAt > b.createdAt
-                    }
-                }
             }
-            posts = all
+            posts = sortedProfilePosts(all)
             if isMe { saved = try await API.savedPosts() } else { following = try await API.isFollowing(profile.id) }
         } catch {
             self.error = friendlyMessage(error)
         }
         loading = false
+    }
+
+    private func loadMoreProfileContent() async {
+        guard !loading, !loadingMoreProfilePosts, hasMoreProfileContent, tab != .saved else { return }
+        loadingMoreProfilePosts = true
+        defer { loadingMoreProfilePosts = false }
+        do {
+            let own: [Post] = hasMoreProfilePosts
+                ? try await API.posts(by: profile.id, offset: profilePostOffset, limit: profilePageSize)
+                : []
+            let collabIds: [UUID] = hasMoreCollaboratorPosts
+                ? try await API.collabPostIds(for: profile.id, offset: collaboratorOffset, limit: profilePageSize)
+                : []
+            profilePostOffset += own.count
+            collaboratorOffset += collabIds.count
+            hasMoreProfilePosts = own.count == profilePageSize
+            hasMoreCollaboratorPosts = collabIds.count == profilePageSize
+
+            var additions = own
+            if !collabIds.isEmpty, let collab = try? await API.posts(ids: collabIds) {
+                additions.append(contentsOf: collab)
+            }
+            let known = Set(posts.map(\.id))
+            posts = sortedProfilePosts(posts + additions.filter { !known.contains($0.id) })
+        } catch {
+            toast.error(error)
+        }
+    }
+
+    private func sortedProfilePosts(_ values: [Post]) -> [Post] {
+        values.sorted { a, b in
+            switch (a.pinnedAt, b.pinnedAt) {
+            case let (.some(x), .some(y)) where x != y: return x > y
+            case (.some, .none): return true
+            case (.none, .some): return false
+            default: return a.createdAt > b.createdAt
+            }
+        }
     }
 
     private func toggleFollow() {

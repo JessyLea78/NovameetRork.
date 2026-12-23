@@ -9,6 +9,9 @@ struct LiveRoomView: View {
     @State private var comment = ""
     @State private var confirmEnd = false
     @State private var showFilters = false
+    @State private var showInviteOptions = false
+    @State private var showInvitePicker = false
+    @State private var inviteRole = "viewer"
 
     var body: some View {
         ZStack {
@@ -38,6 +41,22 @@ struct LiveRoomView: View {
         .task { await engine.start(liveId: liveId) }
         .onDisappear { Task { await engine.stop() } }
         .sheet(isPresented: $showFilters) { filtersSheet }
+        .confirmationDialog("Inviter au LIVE", isPresented: $showInviteOptions, titleVisibility: .visible) {
+            Button("Inviter comme commentateur") { inviteRole = "viewer"; showInvitePicker = true }
+            Button("Inviter comme co-animateur") { inviteRole = "cohost"; showInvitePicker = true }
+            Button("Annuler", role: .cancel) {}
+        }
+        .sheet(isPresented: $showInvitePicker) {
+            FriendPickerSheet(
+                title: inviteRole == "cohost" ? "Co-animateur du LIVE" : "Commentateur du LIVE",
+                actionTitle: "Inviter"
+            ) { person in
+                _ = try await API.inviteToLive(liveId, user: person.id, role: inviteRole)
+                return inviteRole == "cohost"
+                    ? "Invitation à co-animer envoyée à @\(person.username)"
+                    : "Invitation à commenter envoyée à @\(person.username)"
+            }
+        }
         .alert("Terminer le LIVE ?", isPresented: $confirmEnd) {
             Button("Annuler", role: .cancel) {}
             Button("Terminer", role: .destructive) { Task { await engine.endLive() } }
@@ -132,7 +151,15 @@ struct LiveRoomView: View {
                     .background(.ultraThinMaterial, in: Capsule())
                 Text(engine.live?.title ?? "")
                     .font(.subheadline.weight(.semibold)).lineLimit(1)
-                Spacer()
+                Spacer(minLength: 4)
+                if engine.isBroadcaster {
+                    Button { showInviteOptions = true } label: {
+                        Image(systemName: "person.badge.plus").font(.headline)
+                            .frame(width: 36, height: 36)
+                            .background(.ultraThinMaterial, in: Circle())
+                    }
+                    .accessibilityLabel("Inviter un commentateur ou un co-animateur")
+                }
                 Button {
                     if engine.isHost { confirmEnd = true } else { dismiss() }
                 } label: {

@@ -67,6 +67,56 @@ nonisolated struct LiveCommentRow: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+nonisolated struct LiveInvitationRow: Codable, Identifiable, Hashable, Sendable {
+    let id: UUID
+    let liveId: UUID
+    let inviterId: UUID
+    let inviteeId: UUID
+    let role: String
+    let status: String
+    let createdAt: Date
+    let expiresAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case id, role, status
+        case liveId = "live_id"
+        case inviterId = "inviter_id"
+        case inviteeId = "invitee_id"
+        case createdAt = "created_at"
+        case expiresAt = "expires_at"
+    }
+}
+
+nonisolated struct LiveInvitationParams: Encodable, Sendable {
+    let live: UUID
+    let user: UUID
+    let role: String
+    enum CodingKeys: String, CodingKey {
+        case live = "p_live"
+        case user = "p_user"
+        case role = "p_role"
+    }
+}
+
+nonisolated struct LiveInvitationResponseParams: Encodable, Sendable {
+    let id: UUID
+    let accept: Bool
+    enum CodingKeys: String, CodingKey {
+        case id = "p_id"
+        case accept = "p_accept"
+    }
+}
+
+nonisolated struct LiveInvitationPushBody: Encodable, Sendable {
+    let liveInvitationId: String
+    enum CodingKeys: String, CodingKey { case liveInvitationId = "live_invitation_id" }
+}
+
+nonisolated struct LiveCohostPushBody: Encodable, Sendable {
+    let liveId: String
+    enum CodingKeys: String, CodingKey { case liveId = "live_cohost_live_id" }
+}
+
 nonisolated struct LiveReactionRow: Codable, Identifiable, Hashable, Sendable {
     let id: UUID
     let liveId: UUID
@@ -174,7 +224,10 @@ extension API {
     // MARK: LIVE (migration 22)
 
     static func startLive(title: String, kind: String, cohostIds: [UUID]) async throws -> LiveRow {
-        try await db.rpc("start_live", params: StartLiveParams(title: title, kind: kind, cohostIds: cohostIds))
+        guard cohostIds.count <= 6, Set(cohostIds).count == cohostIds.count else {
+            throw NovaError("Un LIVE peut accueillir jusqu’à 7 diffuseurs au total, hôte compris.")
+        }
+        return try await db.rpc("start_live", params: StartLiveParams(title: title, kind: kind, cohostIds: cohostIds))
             .execute().value
     }
 
@@ -214,6 +267,48 @@ extension API {
         return try await db.from("live_participants").select()
             .eq("user_id", value: me.uuidString).eq("role", value: "cohost").eq("status", value: "invited")
             .execute().value
+    }
+
+    /// Pending guest/commentator invites (migration 44). Accepting is an explicit user action;
+    /// merely opening the notification never joins or starts media.
+    static func pendingLiveInvitations() async throws -> [LiveInvitationRow] {
+        let me = try me()
+        return try await db.from("live_invitations")
+            .select("id,live_id,inviter_id,invitee_id,role,status,created_at,expires_at")
+            .eq("invitee_id", value: me.uuidString).eq("status", value: "pending")
+            .order("created_at", ascending: false).limit(20).execute().value
+    }
+
+    @discardableResult
+    static func inviteToLive(_ live: UUID, user: UUID, role: String) async throws -> LiveInvitationRow {
+        guard role == "viewer" || role == "cohost" else { throw NovaError("Rôle d’invitation LIVE invalide.") }
+        let invitation: LiveInvitationRow = try await db.rpc(
+            "invite_to_live", params: LiveInvitationParams(live: live, user: user, role: role)
+        ).execute().value
+        notifyLiveInvitationPush(invitation.id)
+        return invitation
+    }
+
+    @discardableResult
+    static func respondToLiveInvitation(_ id: UUID, accept: Bool) async throws -> LiveInvitationRow {
+        try await db.rpc("respond_live_invitation", params: LiveInvitationResponseParams(id: id, accept: accept))
+            .execute().value
+    }
+
+    private static func notifyLiveInvitationPush(_ id: UUID) {
+        Task.detached {
+            _ = try? await Supa.client.functions.invoke(
+                "push", options: FunctionInvokeOptions(method: .post, body: LiveInvitationPushBody(liveInvitationId: id.uuidString.lowercased()))
+            )
+        }
+    }
+
+    static func notifyLiveCohostInvitations(_ live: UUID) {
+        Task.detached {
+            _ = try? await Supa.client.functions.invoke(
+                "push", options: FunctionInvokeOptions(method: .post, body: LiveCohostPushBody(liveId: live.uuidString.lowercased()))
+            )
+        }
     }
 
     /// Accepter (joined) ou refuser (declined) une invitation co-hôte — la garde serveur
@@ -264,11 +359,17 @@ func friendlyLiveMessage(_ error: Error) -> String {
     if lower.contains("already_live") { return "Vous êtes déjà en LIVE. Terminez ce LIVE avant d'en lancer un autre." }
     if lower.contains("editorial_cannot_go_live") { return "Ce profil ne peut pas passer en LIVE." }
     if lower.contains("invalid_cohost") { return "Un co-animateur choisi est invalide." }
-    if lower.contains("too_many_cohosts") { return "Trois co-animateurs maximum." }
+    if lower.contains("too_many_cohosts") { return "Six co-animateurs maximum, soit sept diffuseurs avec l’hôte." }
     if lower.contains("live_full") || lower.contains("live_not_live") { return "Ce LIVE est complet ou déjà terminé." }
     if lower.contains("banned_from_live") { return "Vous ne pouvez plus rejoindre ce LIVE." }
     if lower.contains("removed_from_live") { return "L'hôte vous a exclu de ce LIVE." }
     if lower.contains("cohost_declined") { return "Vous aviez refusé l'invitation de co-animateur pour ce LIVE." }
+    if lower.contains("invitee_not_eligible") { return "Cette personne ne peut pas encore rejoindre ce LIVE." }
+    if lower.contains("already_invited") { return "Une invitation est déjà en attente pour cette personne." }
+    if lower.contains("already_participant") { return "Cette personne participe déjà à ce LIVE." }
+    if lower.contains("too_many_invitations") { return "Trop d'invitations envoyées pour ce LIVE. Réessayez plus tard." }
+    if lower.contains("invitation_expired") { return "Cette invitation a expiré." }
+    if lower.contains("invitation_not_pending") { return "Cette invitation a déjà reçu une réponse." }
     if lower.contains("too many lives") { return "Trop de LIVE récents. Patientez avant d'en relancer un." }
     return friendlyMessage(error)
 }

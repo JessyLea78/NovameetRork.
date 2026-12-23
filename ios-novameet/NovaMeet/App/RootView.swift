@@ -341,7 +341,7 @@ struct MainTabView: View {
         switch link.kind {
         case "match": return ("invite", nil, nil, nil, link.matchId, nil, nil, nil)
         case "room": return ("invite", nil, nil, nil, nil, link.roomId, nil, nil)
-        case "live", "live_cohost": return (link.kind ?? "live", nil, nil, nil, nil, nil, link.liveId, nil)
+        case "live", "live_cohost", "live_invite": return (link.kind ?? "live", nil, nil, nil, nil, nil, link.liveId, nil)
         case "call": return ("call", nil, link.conversationId, nil, nil, nil, nil, nil)
         case "founder_invitation", "founder_accepted", "founder_refused":
             return (link.kind ?? "founder_invitation", nil, nil, nil, nil, nil, nil, link.founderInvitationId)
@@ -361,6 +361,10 @@ struct MainTabView: View {
             guard let id = link.roomId, await Self.exists(table: "game_rooms", id: id) else { return showUnavailable() }
             RoomInviteCenter.shared.clear()
             router.openGame(.room(id))
+        case "live_invite":
+            // Le push amène aux commandes d'acceptation/refus, sans rejoindre automatiquement.
+            router.tab = .live
+            router.popToRoot(.live)
         case "live", "live_cohost":
             guard let id = link.liveId, await Self.exists(table: "lives", id: id) else { return showUnavailable() }
             router.tab = .home

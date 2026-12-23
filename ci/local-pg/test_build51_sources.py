@@ -205,7 +205,39 @@ assert "MediaRef.legacy(bucket: mediaBucket, path: mediaPath, url: mediaUrl)" in
 assert "item(.live, title: \"LIVE\"" in root and 'Text("Aucun live disponible")' in live
 assert "ancienneURLPriveeEstReconstruiteEnCheminSignable" in unit
 assert "urlPriveeAncienneCorrigeUnBucketParDefaut" in unit
+assert "objectPath, publicURL: url" in media and "ancienneURLSigneeDuBucketPublicRecupereLeCheminApresExpiration" in unit
+assert "getPublicURL(path: path)" in media
+profile_api = api[api.index("static func posts(by user:"):api.index("/// One post, or nil")]
+profile_view = read("ios-novameet/NovaMeet/Profile/ProfileViews.swift")
+collab_api = read("ios-novameet/NovaMeet/Profile/SocialFinish.swift")
+assert ".range(from: start, to: start + limit - 1)" in profile_api
+assert "profilePostOffset += own.count" in profile_view and "loadMoreProfileContent()" in profile_view
+assert "beforeId: UUID? = nil" in api and "id.lt.\\(cursorId.uuidString)" in api
+assert "while visible.count < limit" in api and "order(\"id\", ascending: false)" in api
+assert ".range(from: start, to: start + limit - 1)" in collab_api
+print("PASS: legacy Storage URLs remain recoverable and profile/collaboration posts are paginated beyond the old 60-row cap")
 print("PASS: Build 52 legacy media, optional-column compatibility, Story fallback, and persistent LIVE entry contracts are present")
+
+live_upgrade = read("backend/migrations-proposed/63_live_seven_broadcasters.sql")
+live_rollback = read("backend/migrations-proposed/63_live_seven_broadcasters.rollback.sql")
+live_api = read("ios-novameet/NovaMeet/Live/LiveEngine.swift")
+live_hub = read("ios-novameet/NovaMeet/Live/LiveHubView.swift")
+live_room = read("ios-novameet/NovaMeet/Live/LiveRoomView.swift")
+notifications = read("ios-novameet/NovaMeet/Discover/NotificationsView.swift")
+root_view = read("ios-novameet/NovaMeet/App/RootView.swift")
+push_edge = read("backend/functions/push/index.ts")
+assert "array_length(p_cohost_ids, 1), 0) > 6" in live_upgrade
+assert "live_cohost_count(p_live, p_user) >= 6" in live_upgrade
+assert "live_cohost_count(r.live_id, me) >= 6" in live_upgrade
+assert "array_length(p_cohost_ids, 1), 0) > 3" in live_rollback
+assert "live_cohost_count(p_live, p_user) >= 3" in live_rollback
+assert "pendingLiveInvitations" in live_api and "respond_live_invitation" in live_api and "invite_to_live" in live_api
+assert "guests.count < 6" in live_hub and "Inviter comme commentateur" in live_room
+assert "API.inviteToLive(liveId" in live_room and "API.respondToLiveInvitation" in live_hub
+assert 'case "live_invite":' in notifications and 'router.popToRoot(.live)' in notifications
+assert 'case "live_invite":' in root_view and 'live_invitation_id' in push_edge
+assert "notifyLiveCohostInvitations(live.id)" in live_hub and "live_cohost_live_id" in push_edge
+print("PASS: LIVE seven-broadcaster migration, guarded original-limit rollback, voluntary invites, and push/in-app routes are present")
 workflow = read(".github/workflows/ios-build.yml")
 assert "workflow_dispatch:" in workflow and "xcodebuild test" in workflow
 assert "-only-testing:NovaMeetTests" in workflow and "build-tests.log" in workflow

@@ -294,12 +294,14 @@ struct HomeView: View {
         }
     }
 
-    private func fetchPage(before: Date? = nil) async throws -> [Post] {
+    private func fetchPage(before: Post? = nil) async throws -> [Post] {
         if scope == .borderless {
             let country = bordersCountry
-            if !country.isEmpty { return try await API.borderlessFeed(excluding: country, before: before) }
+            if !country.isEmpty {
+                return try await API.borderlessFeed(excluding: country, before: before?.createdAt, beforeId: before?.id)
+            }
         }
-        return try await API.feed(before: before)
+        return try await API.feed(before: before?.createdAt, beforeId: before?.id)
     }
 
     private func reloadFeed() async {
@@ -335,7 +337,7 @@ struct HomeView: View {
         guard !loadingMore, !reachedEnd, let last = posts.last else { return }
         loadingMore = true
         do {
-            let more = try await fetchPage(before: last.createdAt)
+            let more = try await fetchPage(before: last)
             reachedEnd = more.count < 30
             posts.append(contentsOf: more.filter { m in !posts.contains { $0.id == m.id } })
             await engagement.load(for: more)

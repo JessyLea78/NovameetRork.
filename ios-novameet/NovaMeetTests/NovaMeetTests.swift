@@ -30,12 +30,40 @@ struct NovaMeetTests {
         #expect(ref?.path == "user/clip.mp4")
     }
 
-    @Test func ancienneImagePubliqueGardeSonURL() {
+    @Test func ancienneImagePubliqueGardeSonURLEtSonCheminRegenerable() {
         let url = "https://example.supabase.co/storage/v1/object/public/media/user/avatar.jpg"
         let ref = MediaRef.legacy(bucket: nil, path: nil, url: url)
         #expect(ref?.bucket == "media")
+        #expect(ref?.path == "user/avatar.jpg")
         #expect(ref?.publicURL == url)
         #expect(ref?.isPrivate == false)
+    }
+
+    @Test func ancienneURLSigneeDuBucketPublicRecupereLeCheminApresExpiration() {
+        let url = "https://example.supabase.co/storage/v1/object/sign/media/owner/posts/photo.jpg?token=expired"
+        let ref = MediaRef.legacy(bucket: "private-media", path: nil, url: url)
+        #expect(ref?.bucket == "media")
+        #expect(ref?.path == "owner/posts/photo.jpg")
+        #expect(ref?.isPrivate == false)
+        #expect(ref?.isSupabaseStorageReference == true)
+    }
+
+    @Test func URLCDNExterneAvecUnCheminLegacyResteExterne() {
+        let url = "https://cdn.example.net/member/photo.jpg"
+        let ref = MediaRef.legacy(bucket: "media", path: "member/photo.jpg", url: url)
+        #expect(ref?.isSupabaseStorageReference == false)
+        #expect(ref?.publicURL == url)
+    }
+
+    @Test func invitationLiveEncodeLesParametresRPCEtLeTypeDInvitation() throws {
+        let live = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
+        let user = UUID(uuidString: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")!
+        let data = try JSONEncoder().encode(LiveInvitationParams(live: live, user: user, role: "viewer"))
+        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: String])
+        #expect(json["p_live"] == live.uuidString)
+        #expect(json["p_user"] == user.uuidString)
+        #expect(json["p_role"] == "viewer")
+        #expect(friendlyLiveMessage(NovaError("too_many_cohosts")).contains("Six co-animateurs"))
     }
 
     @Test func entreeLiveResteVisibleSansDiffusionEtAnnonceLesDirectsReels() {
