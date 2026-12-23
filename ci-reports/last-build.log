@@ -1,56 +1,56 @@
-# Rapport CI — 2026-12-23T05:25:27Z
-commit: 2450a2e9fff1402294f6dfdcb227ccf11a76b9bd
-declencheur: push
+# Rapport CI — 2026-12-23T06:08:11Z
+commit: 34acd1906a1059f958a1598e1c93c85f3baf997e
+declencheur: workflow_dispatch
 statut_compilation: inconnu
-lignes_journal_compilation:     7416
+lignes_journal_compilation:     7529
 signature_disponible: true
 archive: non tentee
 ipa: 
 envoi_testflight: non effectue ou en echec
 
 ## ERREURS ET AVERTISSEMENTS
-7388:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Create/ComposerView.swift:695:9: error: missing return in instance method expected to return 'UUID'
+7147:/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Messages/ChatView.swift:135:21: error: the compiler is unable to type-check this expression in reasonable time; try breaking up the expression into distinct sub-expressions
 
 ## DERNIERES LIGNES DE LA COMPILATION
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Core/SoundCenter.swift (in target 'NovaMeet' from project 'NovaMeet')
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/DominoesGame.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Core/Supa.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal x86_64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/Game2048.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Create/ComposerView.swift (in target 'NovaMeet' from project 'NovaMeet')
-    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
-    
-/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Create/ComposerView.swift:695:9: error: missing return in instance method expected to return 'UUID'
-        try await API.createPost(PostInsert(
-        ^
-/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Create/ComposerView.swift:695:9: note: did you mean to return the last expression?
-        try await API.createPost(PostInsert(
-        ^
-        return 
-
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Create/CreateSheet.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal x86_64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameAudio.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Create/EditPhotoTagsSheet.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal x86_64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameCenterManager.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Discover/NotificationsView.swift (in target 'NovaMeet' from project 'NovaMeet')
-    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
-    
-/Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Discover/NotificationsView.swift:313:31: warning: 'postgresChange(_:schema:table:filter:select:)' is deprecated: Use the new filter syntax instead.
-        let inserts = channel.postgresChange(InsertAction.self, schema: "public", table: "notifications", filter: "user_id=eq.\(uid.uuidString.lowercased())")
-                              ^
-
-SwiftCompile normal arm64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Discover/NovaWorldView.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal x86_64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameCovers.swift (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     
 
-SwiftDriverJobDiscovery normal x86_64 Compiling DMMedia.swift, DMMediaViews.swift, StoryReplyPreview.swift, MiniNovaCoach.swift, MiniNovaTipsView.swift, CertificationView.swift, ChannelsTrendsView.swift, EditProfileView.swift, FollowListView.swift, HighlightsCollabView.swift, LanguagePickerView.swift, LegalView.swift, MemoriesView.swift, PermissionsView.swift, ProfileStatsView.swift, ProfileViews.swift, SecurityViews.swift, SettingsView.swift, SocialFinish.swift, SocialSpaceView.swift, SeasonCenter.swift, BadgeText.swift, CommentsSheet.swift, FounderInviteTarget.swift (in target 'NovaMeet' from project 'NovaMeet')
+SwiftCompile normal x86_64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameData.swift (in target 'NovaMeet' from project 'NovaMeet')
+    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameHistoryView.swift (in target 'NovaMeet' from project 'NovaMeet')
+    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GameKit.swift (in target 'NovaMeet' from project 'NovaMeet')
+    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet/Games/GamesHubView.swift (in target 'NovaMeet' from project 'NovaMeet')
+    cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
+    
+
+SwiftDriverJobDiscovery normal x86_64 Compiling AdminAPI.swift, AdminFoundersView.swift, AdminInvitationsView.swift, AdminInviteSearch.swift, AdminOverviewView.swift, AdminShared.swift, AdminSystemViews.swift, AdminUserDetailView.swift, AdminUsersView.swift, OwnerAccess.swift, OwnerAccessPolicy.swift, OwnerAdminView.swift, IPadLayouts.swift, Navigation.swift, RootView.swift, LoginView.swift, RecoveryViews.swift, SignUpFlowView.swift, CallManager.swift, CallModels.swift, CallView.swift, CameraCapturer.swift, PushCenter.swift, WebRTCClient.swift (in target 'NovaMeet' from project 'NovaMeet')
 
 
 ## TESTS
