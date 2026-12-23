@@ -10,6 +10,7 @@ struct LiveHubView: View {
     @State private var roles = RoleCenter.shared
     @State private var lives: [LiveRow] = []
     @State private var invitations: [LiveParticipantRow] = []
+    @State private var directInvitations: [LiveInvitationRow] = []
     @State private var loading = true
     @State private var error: String?
     @State private var title = ""
@@ -105,6 +106,23 @@ struct LiveHubView: View {
                 .listRowBackground(Nova.surface)
             }
 
+            if !directInvitations.isEmpty {
+                Section("Invitations LIVE") {
+                    ForEach(directInvitations) { inv in
+                        HStack {
+                            Text(inv.role == "cohost" ? "Invitation à co-animer" : "Invitation à rejoindre le LIVE")
+                                .font(.subheadline).foregroundStyle(.white)
+                            Spacer()
+                            Button("Ignorer") { Task { await answerDirect(inv, accept: false) } }
+                                .buttonStyle(.borderless).foregroundStyle(Nova.secondary)
+                            Button("Rejoindre") { Task { await answerDirect(inv, accept: true) } }
+                                .buttonStyle(.borderless).foregroundStyle(Nova.cyan)
+                        }
+                    }
+                }
+                .listRowBackground(Nova.surface)
+            }
+
             Section("En direct maintenant") {
                 if loading {
                     ProgressView().tint(.white).frame(maxWidth: .infinity)
@@ -175,8 +193,10 @@ struct LiveHubView: View {
         do {
             async let l = API.runningLives()
             async let i = API.myLiveInvitations()
+            async let d = API.pendingLiveInvitations()
             lives = try await l
             invitations = (try? await i) ?? []
+            directInvitations = (try? await d) ?? []
             error = nil
         } catch {
             self.error = friendlyLiveMessage(error)
@@ -209,6 +229,16 @@ struct LiveHubView: View {
     private func answer(_ inv: LiveParticipantRow, accept: Bool) async {
         do {
             try await API.answerCohostInvitation(inv.liveId, accept: accept)
+            if accept { router.push(.liveRoom(inv.liveId)) }
+            await load()
+        } catch {
+            self.error = friendlyLiveMessage(error)
+        }
+    }
+
+    private func answerDirect(_ inv: LiveInvitationRow, accept: Bool) async {
+        do {
+            try await API.respondToLiveInvitation(inv.id, accept: accept)
             if accept { router.push(.liveRoom(inv.liveId)) }
             await load()
         } catch {
