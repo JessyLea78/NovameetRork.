@@ -192,7 +192,7 @@ struct StoryCommentsSheet: View {
         do {
             comments = try await API.storyComments(storyId)
             error = nil
-        } catch { error = friendlyMessage(error) }
+        } catch let loadError { error = friendlyMessage(loadError) }
         loading = false
     }
 
