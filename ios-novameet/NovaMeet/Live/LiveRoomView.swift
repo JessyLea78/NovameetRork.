@@ -5,6 +5,7 @@ import SwiftUI
 struct LiveRoomView: View {
     let liveId: UUID
     @Environment(\.dismiss) private var dismiss
+    @Environment(ToastCenter.self) private var toast
     @State private var engine = LiveEngine()
     @State private var comment = ""
     @State private var confirmEnd = false
@@ -261,6 +262,18 @@ struct LiveRoomView: View {
 
     /// Long press on a comment: host moderation (exclude, ban, mute) and report / block for everyone.
     @ViewBuilder private func commentMenu(_ c: LiveCommentRow) -> some View {
+        if engine.isBroadcaster {
+            Button("Inviter à rejoindre le LIVE", systemImage: "person.badge.plus") {
+                Task {
+                    do {
+                        try await API.inviteToLive(liveId, user: c.userId, role: "viewer")
+                        toast.show("Invitation LIVE envoyée")
+                    } catch {
+                        toast.error(error)
+                    }
+                }
+            }
+        }
         if engine.isHost {
             Button("Masquer ses commentaires", systemImage: "speaker.slash") { Task { await engine.moderate(c.userId, action: "mute_comments") } }
             Button("Exclure du LIVE", systemImage: "person.fill.xmark") { Task { await engine.moderate(c.userId, action: "remove") } }
