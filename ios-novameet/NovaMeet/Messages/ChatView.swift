@@ -132,7 +132,7 @@ struct ChatView: View {
                 .defaultScrollAnchor(.bottom)
                 .onChange(of: messages.count + callLog.count + outbox.items.count + (typing.otherTyping ? 1 : 0)) { _, _ in
                     guard !prepending else { return } // prepending older pages must not jump to the bottom
-                    withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
+                    scrollChatToBottom(proxy)
                 }
             }
         }
@@ -312,6 +312,12 @@ struct ChatView: View {
             rows.append(TimelineRow(item: items[index], showsTimestamp: showTimestamp))
         }
         return rows
+    }
+
+    private func scrollChatToBottom(_ proxy: ScrollViewProxy) {
+        withAnimation(.default) {
+            proxy.scrollTo("bottom", anchor: UnitPoint.bottom)
+        }
     }
 
     private func invite(_ other: Profile, _ kind: GameKind) {
