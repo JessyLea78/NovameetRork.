@@ -840,7 +840,10 @@ enum API {
         let uid = try me()
         guard uid != author, duration >= 0.5, duration <= 60 else { throw NovaError("Message vocal invalide.") }
         let conversation = try await directConversation(with: author)
-        let uploaded = try await MediaService.uploadDMFile(file, ext: "m4a", contentType: "audio/mp4", conversation: conversation)
+        let uploaded = try await MediaService.uploadDMFile(
+            file, ext: "m4a", contentType: "audio/mp4", conversation: conversation,
+            progress: { _ in }
+        )
         do {
             try await send(conversation, body: "🎤 Message vocal", mediaPath: uploaded.path,
                            mediaBucket: uploaded.bucket, mediaKind: "audio", duration: duration, storyId: story)
