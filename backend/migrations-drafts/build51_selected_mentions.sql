@@ -10,7 +10,15 @@
 BEGIN;
 
 DO $preflight$
+DECLARE
+  trigger_definition text;
+  function_definition text;
+  trigger_function regprocedure;
 BEGIN
+  IF to_regclass('public.posts') IS NULL OR to_regclass('public.profiles') IS NULL
+     OR to_regclass('public.mentions') IS NULL THEN
+    RAISE EXCEPTION 'build51 mentions baseline tables are missing';
+  END IF;
   IF EXISTS (
     SELECT 1 FROM information_schema.columns
      WHERE table_schema='public' AND table_name='posts'
@@ -21,6 +29,27 @@ BEGIN
   IF to_regprocedure('public.guard_post_photo_tags()') IS NOT NULL
      OR EXISTS (SELECT 1 FROM pg_trigger WHERE NOT tgisinternal AND tgname='posts_photo_tags_guard') THEN
     RAISE EXCEPTION 'build51 photo-tag guard collision; audit before applying';
+  END IF;
+
+  -- Verify the trigger/function that will be replaced is the known migration-28 caption
+  -- mention trigger. Never silently replace an unknown/custom trigger implementation.
+  SELECT t.tgfoid::regprocedure, pg_get_triggerdef(t.oid)
+    INTO trigger_function, trigger_definition
+    FROM pg_trigger t
+   WHERE t.tgrelid='public.posts'::regclass AND t.tgname='posts_mentions_trg'
+     AND NOT t.tgisinternal;
+  IF trigger_definition IS NULL OR trigger_function IS DISTINCT FROM 'public.posts_mentions_trg()'::regprocedure
+     OR lower(trigger_definition) NOT LIKE '%after insert%'
+     OR lower(trigger_definition) NOT LIKE '%update of caption%' THEN
+    RAISE EXCEPTION 'posts_mentions_trg is missing or differs from the audited caption trigger; inspect before replacement';
+  END IF;
+  function_definition := lower(pg_get_functiondef('public.posts_mentions_trg()'::regprocedure));
+  IF position('regexp_matches' IN function_definition)=0
+     OR position('public.mentions' IN function_definition)=0
+     OR position('public.notifications' IN function_definition)=0
+     OR position('inserted' IN function_definition)=0
+     OR position('public.is_blocked_between' IN function_definition)=0 THEN
+    RAISE EXCEPTION 'posts_mentions_trg function body is incompatible with the audited baseline; inspect before replacement';
   END IF;
 END;
 $preflight$;
@@ -39,7 +68,7 @@ CREATE FUNCTION public.guard_post_photo_tags()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path TO 'public'
+SET search_path = ''
 AS $$
 DECLARE tag jsonb; pid uuid; x numeric; y numeric;
 BEGIN
@@ -50,6 +79,17 @@ BEGIN
   IF cardinality(COALESCE(NEW.tagged_profile_ids, '{}'::uuid[])) > 100
      OR jsonb_array_length(NEW.photo_tags) > 20 THEN
     RAISE EXCEPTION 'too_many_post_tags' USING ERRCODE = '22023';
+  END IF;
+  IF cardinality(COALESCE(NEW.tagged_profile_ids, '{}'::uuid[])) <>
+       (SELECT count(DISTINCT selected_id)::integer
+          FROM unnest(COALESCE(NEW.tagged_profile_ids, '{}'::uuid[])) AS selected(selected_id))
+     OR EXISTS (
+       SELECT 1 FROM unnest(COALESCE(NEW.tagged_profile_ids, '{}'::uuid[])) AS selected(selected_id)
+        WHERE selected_id IS NULL OR selected_id=NEW.user_id
+           OR NOT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id=selected_id)
+           OR public.is_blocked_between(NEW.user_id,selected_id)
+     ) THEN
+    RAISE EXCEPTION 'invalid_or_duplicate_selected_profile_id' USING ERRCODE = '22023';
   END IF;
   IF jsonb_array_length(NEW.photo_tags) > 0 AND NEW.kind <> 'photo' THEN
     RAISE EXCEPTION 'only_classic_photo_posts_can_have_position_tags' USING ERRCODE = '22023';
@@ -83,7 +123,7 @@ CREATE OR REPLACE FUNCTION public.posts_mentions_trg()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path TO 'public'
+SET search_path = ''
 AS $$
 DECLARE
   target_ids uuid[];

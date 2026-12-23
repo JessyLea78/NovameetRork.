@@ -22,6 +22,32 @@ BEGIN
   IF to_regclass('public.story_reply_drafts') IS NOT NULL THEN
     RAISE EXCEPTION 'build51: story_reply_drafts already exists; audit schema before applying';
   END IF;
+  IF to_regclass('public.story_replies') IS NOT NULL THEN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public'
+                   AND table_name='story_replies' AND column_name IN ('story_id','user_id','body','created_at')
+                   GROUP BY table_name HAVING count(*)=4) THEN
+      RAISE EXCEPTION 'build51: existing story_replies columns differ from audited migration 46';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_class WHERE oid='public.story_replies'::regclass AND relrowsecurity) THEN
+      RAISE EXCEPTION 'build51: existing story_replies table has RLS disabled';
+    END IF;
+    IF (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename='story_replies') <> 3
+       OR NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='story_replies'
+          AND policyname='story replies read' AND cmd='SELECT' AND 'authenticated'=ANY(roles)
+          AND lower(coalesce(qual,'')) LIKE '%user_id%' AND lower(coalesce(qual,'')) LIKE '%stories%')
+       OR NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='story_replies'
+          AND policyname='story replies insert' AND cmd='INSERT' AND 'authenticated'=ANY(roles)
+          AND lower(coalesce(with_check,'')) LIKE '%user_id%' AND lower(coalesce(with_check,'')) LIKE '%expires_at%')
+       OR NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='story_replies'
+          AND policyname='story replies delete' AND cmd='DELETE' AND 'authenticated'=ANY(roles)
+          AND lower(coalesce(qual,'')) LIKE '%user_id%') THEN
+      RAISE EXCEPTION 'build51: legacy story_replies RLS policy set differs from audited migration 46; inspect before replacement';
+    END IF;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='stories'
+             AND policyname='story linked DM participants read') THEN
+    RAISE EXCEPTION 'build51: story linked DM policy name already exists; inspect before replacement';
+  END IF;
   IF to_regprocedure('public.fill_story_reply_owner()') IS NOT NULL
      OR to_regprocedure('public.can_read_linked_story_dm_context(uuid,uuid)') IS NOT NULL
      OR to_regprocedure('public.guard_message_story_context()') IS NOT NULL THEN
@@ -70,7 +96,7 @@ CREATE FUNCTION public.fill_story_reply_owner()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path TO 'public'
+SET search_path = ''
 AS $$
 DECLARE owner_id uuid;
 BEGIN
@@ -199,7 +225,7 @@ GRANT INSERT (story_id) ON public.messages TO authenticated;
 CREATE FUNCTION public.can_read_linked_story_dm_context(p_story_id uuid, p_owner_id uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path TO 'public'
+SET search_path = ''
 AS $$
   SELECT EXISTS (
     SELECT 1
@@ -233,7 +259,7 @@ CREATE FUNCTION public.guard_message_story_context()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path TO 'public'
+SET search_path = ''
 AS $$
 BEGIN
   IF NEW.story_id IS NULL THEN RETURN NEW; END IF;

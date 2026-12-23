@@ -478,7 +478,8 @@ struct StoryViewer: View {
         if story?.kind == "video" {
             duration = min(max(story?.durationSeconds ?? 5, 1), 60)
         } else {
-            duration = StoryPhotoDurationPolicy.normalized(story?.durationSeconds)
+            // NULL keeps the historic five-second photo cadence; video timing remains separate.
+            duration = StoryPhotoDurationPolicy.normalized(story?.photoDisplaySeconds)
         }
         if let story, story.kind == "video" {
             // Video stories last as long as the clip (60 s max), driven by the player clock.
@@ -510,8 +511,8 @@ struct StoryViewer: View {
                 if paused { musicPlayer.pause() }
             }
         }
-        // duration_seconds = 0 is reserved for photo stories that advance only on user input.
-        // Video timing and all non-zero photo durations keep the automatic behavior unchanged.
+        // photo_display_seconds = 0 is reserved for photo stories that advance only on user input.
+        // The legacy duration_seconds field remains untouched and is never used for photo timing.
         if let story, StoryPhotoDurationPolicy.isManual(kind: story.kind, duration: duration) {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))

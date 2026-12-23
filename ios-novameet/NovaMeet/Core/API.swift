@@ -332,7 +332,7 @@ enum API {
     // MARK: Stories
 
     static func activeStories() async throws -> [Story] {
-        try await db.from("stories").select("id,user_id,media_url,media_path,media_bucket,kind,created_at,expires_at,music_url,music_path,music_title,music_start,music_volume,original_volume,duration_seconds,clip_start, author:profiles!stories_user_id_fkey(\(profileSelect))")
+        try await db.from("stories").select("id,user_id,media_url,media_path,media_bucket,kind,created_at,expires_at,music_url,music_path,music_title,music_start,music_volume,original_volume,duration_seconds,photo_display_seconds,clip_start, author:profiles!stories_user_id_fkey(\(profileSelect))")
             .gt("expires_at", value: iso(Date()))
             .order("created_at", ascending: true).limit(200).execute().value
     }
@@ -344,7 +344,7 @@ enum API {
     /// Fetches a Story for its private conversation preview. Owners retain access after expiry.
     static func story(_ id: UUID) async throws -> Story? {
         let rows: [Story] = try await db.from("stories")
-            .select("id,user_id,media_url,media_path,media_bucket,kind,created_at,expires_at,music_url,music_path,music_title,music_start,music_volume,original_volume,duration_seconds,clip_start, author:profiles!stories_user_id_fkey(\(profileSelect))")
+            .select("id,user_id,media_url,media_path,media_bucket,kind,created_at,expires_at,music_url,music_path,music_title,music_start,music_volume,original_volume,duration_seconds,photo_display_seconds,clip_start, author:profiles!stories_user_id_fkey(\(profileSelect))")
             .eq("id", value: id.uuidString).limit(1).execute().value
         return rows.first
     }

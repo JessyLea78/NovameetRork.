@@ -2585,6 +2585,7 @@ export type Database = {
           clip_start: number | null
           created_at: string
           duration_seconds: number | null
+          photo_display_seconds: number | null
           expires_at: string
           id: string
           kind: string
@@ -2605,6 +2606,7 @@ export type Database = {
           clip_start?: number | null
           created_at?: string
           duration_seconds?: number | null
+          photo_display_seconds?: number | null
           expires_at?: string
           id?: string
           kind?: string
@@ -2624,6 +2626,7 @@ export type Database = {
           clip_start?: number | null
           created_at?: string
           duration_seconds?: number | null
+          photo_display_seconds?: number | null
           expires_at?: string
           id?: string
           kind?: string

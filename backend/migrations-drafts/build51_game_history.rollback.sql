@@ -10,6 +10,15 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.game_history) THEN
     RAISE EXCEPTION 'game_history contains archived rows; export/retain them and use a reviewed data-preserving rollback';
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_class WHERE oid='public.game_history'::regclass AND relrowsecurity)
+     OR NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='game_history'
+                    AND policyname='game_history_select_participants' AND cmd='SELECT')
+     OR to_regprocedure('public.record_solo_game_history(uuid,text,integer,jsonb)') IS NULL
+     OR to_regprocedure('public.archive_game_room_history()') IS NULL
+     OR to_regprocedure('public.archive_game_match_history()') IS NULL
+     OR to_regprocedure('public.capture_classic_game_move()') IS NULL THEN
+    RAISE EXCEPTION 'game_history Build 51 object set differs from the paired migration; refusing rollback';
+  END IF;
 END;
 $safe_rollback$;
 DROP TRIGGER IF EXISTS game_rooms_archive_history ON public.game_rooms;

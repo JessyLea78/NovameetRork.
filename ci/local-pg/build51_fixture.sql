@@ -42,9 +42,16 @@ CREATE OR REPLACE FUNCTION public.can_view_content(owner_id uuid, visibility tex
  SELECT visibility='public' OR owner_id=public.acting_uid()
 $$;
 CREATE TABLE public.notifications (
- id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, actor_id uuid, kind text,
- post_id uuid, body text, created_at timestamptz DEFAULT now()
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, actor_id uuid, kind text NOT NULL,
+ post_id uuid, body text, created_at timestamptz DEFAULT now(),
+ CONSTRAINT notifications_kind_check CHECK (kind = ANY (ARRAY[
+  'follow','like','comment','mention','message','story','live','invite','call','world','match',
+  'founder_welcome','live_cohost','collab_invite','collab_response','channel_post','live_invite',
+  'founder_invitation','founder_accepted','founder_refused']))
 );
+ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.notifications TO authenticated;
+CREATE POLICY fixture_notifications_own ON public.notifications FOR SELECT TO authenticated USING (user_id=public.acting_uid());
 CREATE TABLE public.posts (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES public.profiles(id),
  kind text NOT NULL DEFAULT 'photo', caption text, visibility text NOT NULL DEFAULT 'public',
@@ -57,6 +64,32 @@ CREATE TABLE public.mentions (
  mentioned_user_id uuid NOT NULL REFERENCES public.profiles(id), mentioned_by uuid NOT NULL,
  username text NOT NULL, PRIMARY KEY(post_id,mentioned_user_id)
 );
+ALTER TABLE public.mentions ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.mentions TO authenticated;
+CREATE POLICY "mentions readable parties" ON public.mentions FOR SELECT TO authenticated
+ USING (mentioned_user_id=public.acting_uid() OR mentioned_by=public.acting_uid());
+CREATE OR REPLACE FUNCTION public.posts_mentions_trg() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE uname text; target uuid; inserted boolean;
+BEGIN
+ IF NEW.caption IS NULL OR NEW.caption='' THEN RETURN NEW; END IF;
+ FOR uname IN SELECT DISTINCT lower(m[1]) FROM regexp_matches(NEW.caption,'@([A-Za-z0-9_.]{2,30})','g') AS m LOOP
+  SELECT id INTO target FROM public.profiles WHERE lower(username)=uname;
+  IF target IS NULL OR target=NEW.user_id THEN CONTINUE; END IF;
+  IF public.is_blocked_between(NEW.user_id,target) THEN CONTINUE; END IF;
+  inserted:=false;
+  INSERT INTO public.mentions(post_id,mentioned_user_id,mentioned_by,username)
+  VALUES(NEW.id,target,NEW.user_id,uname) ON CONFLICT(post_id,mentioned_user_id) DO NOTHING RETURNING true INTO inserted;
+  IF coalesce(inserted,false) AND NOT public.is_blocked_between(NEW.user_id,target)
+     AND coalesce((SELECT notify_mentions FROM public.private_profiles WHERE id=target),true) THEN
+   INSERT INTO public.notifications(user_id,actor_id,kind,post_id,body)
+   VALUES(target,NEW.user_id,'mention',NEW.id,'@'||uname);
+  END IF;
+ END LOOP;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER posts_mentions_trg AFTER INSERT OR UPDATE OF caption ON public.posts
+ FOR EACH ROW EXECUTE FUNCTION public.posts_mentions_trg();
 CREATE TABLE public.close_friends(owner_id uuid NOT NULL, friend_id uuid NOT NULL, PRIMARY KEY(owner_id,friend_id));
 CREATE TABLE public.stories (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES public.profiles(id),
@@ -74,6 +107,28 @@ CREATE TABLE public.stories (
    AND (clip_start IS NULL OR clip_start>=0)
  )
 );
+CREATE TABLE public.story_replies (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), story_id uuid NOT NULL REFERENCES public.stories(id) ON DELETE CASCADE,
+ user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+ body text NOT NULL CHECK(length(btrim(body)) BETWEEN 1 AND 500), created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX story_replies_story_idx ON public.story_replies(story_id,created_at DESC);
+CREATE INDEX story_replies_user_idx ON public.story_replies(user_id,created_at DESC);
+ALTER TABLE public.story_replies ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.story_replies FROM anon,authenticated;
+GRANT SELECT,INSERT,DELETE ON public.story_replies TO authenticated;
+CREATE POLICY "story replies read" ON public.story_replies FOR SELECT TO authenticated
+ USING(user_id=(SELECT public.acting_uid()) OR EXISTS(SELECT 1 FROM public.stories s WHERE s.id=story_replies.story_id AND s.user_id=(SELECT public.acting_uid())));
+CREATE POLICY "story replies insert" ON public.story_replies FOR INSERT TO authenticated
+ WITH CHECK(user_id=(SELECT public.acting_uid()) AND EXISTS(SELECT 1 FROM public.stories s WHERE s.id=story_replies.story_id AND s.expires_at>now()));
+CREATE POLICY "story replies delete" ON public.story_replies FOR DELETE TO authenticated USING(user_id=(SELECT public.acting_uid()));
+INSERT INTO auth.users(id,aud,role,email,email_confirmed_at) VALUES
+ ('51000000-0000-4000-8000-000000000011','authenticated','authenticated','legacy-story-owner@fixture.invalid',now()),
+ ('51000000-0000-4000-8000-000000000012','authenticated','authenticated','legacy-story-author@fixture.invalid',now());
+INSERT INTO public.stories(id,user_id,kind,visibility,media_url) VALUES
+ ('52000000-0000-4000-8000-000000000011','51000000-0000-4000-8000-000000000011','photo','public','https://fixture.invalid/legacy-reply.jpg');
+INSERT INTO public.story_replies(id,story_id,user_id,body) VALUES
+ ('53000000-0000-4000-8000-000000000011','52000000-0000-4000-8000-000000000011','51000000-0000-4000-8000-000000000012','pre-Build-51 legacy reply');
 CREATE TABLE public.conversations (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), kind text NOT NULL DEFAULT 'direct', created_by uuid,
  last_message_at timestamptz DEFAULT now(), last_message_preview text DEFAULT ''
@@ -130,6 +185,19 @@ CREATE TABLE public.game_room_players (
 CREATE TABLE public.game_room_secrets (
  room_id uuid PRIMARY KEY REFERENCES public.game_rooms(id) ON DELETE CASCADE, data jsonb NOT NULL DEFAULT '{}'::jsonb
 );
+ALTER TABLE public.game_room_secrets ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.game_room_secrets FROM anon,authenticated;
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.game_room_secrets TO service_role;
+CREATE TABLE public.game_room_private (
+ room_id uuid NOT NULL REFERENCES public.game_rooms(id) ON DELETE CASCADE,
+ user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+ data jsonb NOT NULL DEFAULT '{}'::jsonb, updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(room_id,user_id)
+);
+ALTER TABLE public.game_room_private ENABLE ROW LEVEL SECURITY;
+CREATE POLICY game_room_private_own ON public.game_room_private FOR SELECT TO authenticated USING(user_id=auth.uid());
+REVOKE ALL ON public.game_room_private FROM anon,authenticated;
+GRANT SELECT ON public.game_room_private TO authenticated;
+GRANT ALL ON public.game_room_private TO service_role;
 CREATE SCHEMA IF NOT EXISTS storage;
 CREATE TABLE storage.objects (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id text NOT NULL, name text NOT NULL UNIQUE
@@ -172,3 +240,10 @@ CREATE POLICY "fixture private media delete own" ON storage.objects FOR DELETE T
  USING (bucket_id='private-media' AND (storage.foldername(name))[1]=auth.uid()::text);
 GRANT EXECUTE ON FUNCTION public.acting_uid(),public.is_blocked_between(uuid,uuid),public.can_view_content(uuid,text),public.is_conversation_member(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION auth.uid(),auth.jwt() TO authenticated;
+-- Restore the audited grants after the broad fixture grants above: Quiz secrets are service-only;
+-- game_room_private is readable solely through its per-user RLS policy.
+REVOKE ALL ON public.game_room_secrets FROM anon,authenticated;
+GRANT ALL ON public.game_room_secrets TO service_role;
+REVOKE ALL ON public.game_room_private FROM anon,authenticated;
+GRANT SELECT ON public.game_room_private TO authenticated;
+GRANT ALL ON public.game_room_private TO service_role;

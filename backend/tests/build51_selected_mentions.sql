@@ -79,6 +79,24 @@ BEGIN
     RAISE EXCEPTION 'photo tag for an unselected profile must be rejected';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
+  BEGIN
+    INSERT INTO public.posts(user_id, kind, caption, visibility, tagged_profile_ids)
+    VALUES (actor_id, 'text', 'duplicate selected UUID', 'public', ARRAY[selected_id,selected_id]);
+    RAISE EXCEPTION 'duplicate selected profile UUIDs must be rejected';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO public.posts(user_id, kind, caption, visibility, tagged_profile_ids)
+    VALUES (actor_id, 'text', 'self selected UUID', 'public', ARRAY[actor_id]);
+    RAISE EXCEPTION 'self profile UUID must not be accepted as a mention target';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO public.posts(user_id, kind, caption, visibility, tagged_profile_ids)
+    VALUES (actor_id, 'text', 'nonexistent selected UUID', 'public', ARRAY[gen_random_uuid()]);
+    RAISE EXCEPTION 'UUID without a real profile must be rejected';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
 
   PERFORM set_config('request.jwt.claims', json_build_object('sub', selected_id, 'role', 'authenticated', 'aal', 'aal1')::text, true);
   SELECT count(*) INTO n FROM public.notifications WHERE user_id = selected_id AND kind = 'mention' AND public.notifications.post_id = v_post_id;

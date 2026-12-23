@@ -11,8 +11,20 @@ BEGIN
      OR to_regclass('public.game_rooms') IS NULL
      OR to_regclass('public.game_room_players') IS NULL
      OR to_regclass('public.game_room_secrets') IS NULL
+     OR to_regclass('public.game_room_private') IS NULL
      OR to_regclass('public.profiles') IS NULL THEN
     RAISE EXCEPTION 'game history baseline tables are incomplete; audit before applying';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_class WHERE oid='public.game_room_secrets'::regclass AND relrowsecurity)
+     OR EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='game_room_secrets')
+     OR has_table_privilege('authenticated','public.game_room_secrets','SELECT') THEN
+    RAISE EXCEPTION 'game_room_secrets is not the audited service-role-only private table';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_class WHERE oid='public.game_room_private'::regclass AND relrowsecurity)
+     OR NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='game_room_private'
+                    AND policyname='game_room_private_own' AND cmd='SELECT'
+                    AND lower(coalesce(qual,'')) LIKE '%user_id%') THEN
+    RAISE EXCEPTION 'game_room_private RLS differs from the audited per-player policy';
   END IF;
   IF to_regprocedure('public.record_solo_game_history(uuid,text,integer,jsonb)') IS NOT NULL
      OR to_regprocedure('public.capture_classic_game_move()') IS NOT NULL
@@ -53,15 +65,15 @@ CREATE INDEX game_history_participants_gin ON public.game_history USING gin (par
 CREATE INDEX game_history_player_date_idx ON public.game_history (finished_at DESC, game);
 
 ALTER TABLE public.game_history ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.game_history FROM anon, authenticated;
+REVOKE ALL ON public.game_history FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.game_history TO authenticated;
 GRANT ALL ON public.game_history TO service_role;
 CREATE POLICY game_history_select_participants ON public.game_history
-  FOR SELECT TO authenticated USING (auth.uid() = ANY(participants));
+  FOR SELECT TO authenticated USING ((SELECT auth.uid()) = ANY(participants));
 
 -- Solo games are recorded through an authenticated RPC; a client may only create a row for itself.
 CREATE FUNCTION public.record_solo_game_history(p_source_id uuid, p_game text, p_score integer, p_detail jsonb DEFAULT '{}'::jsonb)
-RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE me uuid := auth.uid(); cap integer;
 BEGIN
   IF me IS NULL THEN RAISE EXCEPTION 'not authenticated'; END IF;
@@ -88,7 +100,7 @@ GRANT EXECUTE ON FUNCTION public.record_solo_game_history(uuid,text,integer,json
 
 -- Classic board-game moves are captured server-side without changing the existing RPC contract.
 CREATE FUNCTION public.capture_classic_game_move()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE move_event jsonb;
 BEGIN
   IF OLD.status = 'active' AND OLD.game IN ('tictactoe', 'connect4')
@@ -112,7 +124,7 @@ CREATE TRIGGER game_matches_capture_history_move
   FOR EACH ROW EXECUTE FUNCTION public.capture_classic_game_move();
 
 CREATE FUNCTION public.archive_game_match_history()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE participants uuid[]; results jsonb; points_host numeric; points_guest numeric;
 BEGIN
   IF OLD.status <> 'active' OR NEW.status <> 'finished' THEN RETURN NEW; END IF;
@@ -146,12 +158,11 @@ CREATE TRIGGER game_matches_archive_history
   FOR EACH ROW EXECUTE FUNCTION public.archive_game_match_history();
 
 CREATE FUNCTION public.archive_game_room_history()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   next_sequence integer;
   member_ids uuid[];
   result_rows jsonb;
-  secret_data jsonb := '{}'::jsonb;
   detail_data jsonb;
 BEGIN
   IF OLD.status <> 'active' OR NEW.status <> 'finished' THEN RETURN NEW; END IF;
@@ -173,12 +184,14 @@ BEGIN
     FROM public.game_room_players p
    WHERE p.room_id = NEW.id AND p.status IN ('joined', 'left');
 
+  -- Quiz state may contain revealed correct answers; game_room_secrets contains the
+  -- question bank and per-player answer data. Persist neither in participant-visible history.
+  -- Other games retain the legacy public state/settings snapshot.
   IF NEW.game = 'quiz' THEN
-    SELECT COALESCE(s.data, '{}'::jsonb) INTO secret_data
-      FROM public.game_room_secrets s WHERE s.room_id = NEW.id;
+    detail_data := '{}'::jsonb;
+  ELSE
+    detail_data := jsonb_build_object('state', NEW.state, 'settings', NEW.settings);
   END IF;
-  detail_data := jsonb_build_object('state', NEW.state, 'settings', NEW.settings);
-  IF NEW.game = 'quiz' THEN detail_data := detail_data || jsonb_build_object('quiz', secret_data); END IF;
 
   INSERT INTO public.game_history(source_kind, source_id, sequence, game, started_at, finished_at,
                                   winner_id, end_reason, participants, results, detail)
@@ -218,8 +231,8 @@ INSERT INTO public.game_history(source_kind, source_id, sequence, game, started_
                                 winner_id, end_reason, participants, results, detail)
 SELECT 'room', g.id, 1, g.game, COALESCE(g.started_at,g.created_at), g.last_move_at,
        g.winner_id, g.end_reason, p.member_ids, p.result_rows,
-       jsonb_build_object('state',g.state,'settings',g.settings)
-         || CASE WHEN g.game='quiz' THEN jsonb_build_object('quiz',COALESCE(s.data,'{}'::jsonb)) ELSE '{}'::jsonb END
+       CASE WHEN g.game='quiz' THEN '{}'::jsonb
+            ELSE jsonb_build_object('state',g.state,'settings',g.settings) END
   FROM public.game_rooms g
   JOIN LATERAL (
     SELECT array_agg(r.user_id ORDER BY r.seat) AS member_ids,
@@ -231,7 +244,6 @@ SELECT 'room', g.id, 1, g.game, COALESCE(g.started_at,g.created_at), g.last_move
            ) ORDER BY r.seat) AS result_rows
       FROM public.game_room_players r WHERE r.room_id=g.id AND r.status IN ('joined','left')
   ) p ON cardinality(p.member_ids)>0
-  LEFT JOIN public.game_room_secrets s ON s.room_id=g.id
  WHERE g.status='finished'
 ON CONFLICT (source_kind, source_id, sequence) DO NOTHING;
 

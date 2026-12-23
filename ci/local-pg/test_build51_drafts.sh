@@ -20,10 +20,50 @@ echo '--- isolated fixture ---'
 run_sql "$HERE/build51_fixture.sql"
 echo '--- audited baseline: message deletion migration 43 ---'
 run_sql "$ROOT/backend/migrations-audit/43_message_deletions.sql"
+# The owner-provided read-only audit says the official schema at migration 55 is missing
+# this function despite migration 43; reproduce that drift only in this disposable local DB.
+"${PSQL[@]}" -d "$DB" <<'SQL'
+DO $$ BEGIN
+  IF to_regprocedure('public.retract_message(uuid)') IS NULL THEN
+    RAISE EXCEPTION 'fixture drift: audited migration 43 did not create retract_message';
+  END IF;
+END $$;
+DROP FUNCTION public.retract_message(uuid);
+SQL
 for name in selected_mentions story_conversation_replies post_voice_comments story_comments story_photo_duration game_history message_retraction_cleanup; do
   echo "--- apply Build 51 draft: $name ---"
   run_sql "$ROOT/backend/migrations-drafts/build51_${name}.sql"
 done
+
+# Every Build 51 SECURITY DEFINER entry point is constrained to an empty search_path.
+"${PSQL[@]}" -d "$DB" <<'SQL'
+DO $verify_secdef$
+DECLARE unsafe text[]; total integer;
+BEGIN
+  SELECT count(*) INTO total FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+   WHERE n.nspname='public' AND p.proname = ANY(ARRAY[
+    'guard_post_photo_tags','posts_mentions_trg','fill_story_reply_owner',
+    'can_read_linked_story_dm_context','guard_message_story_context',
+    'can_read_post_comment_audio','can_delete_post_comment_audio',
+    'can_view_story_discussion','can_read_story_comment_audio','notify_story_comment',
+    'record_solo_game_history','capture_classic_game_move','archive_game_match_history',
+    'archive_game_room_history','retract_message']);
+  SELECT array_agg(p.proname ORDER BY p.proname) INTO unsafe
+    FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+   WHERE n.nspname='public' AND p.proname = ANY(ARRAY[
+    'guard_post_photo_tags','posts_mentions_trg','fill_story_reply_owner',
+    'can_read_linked_story_dm_context','guard_message_story_context',
+    'can_read_post_comment_audio','can_delete_post_comment_audio',
+    'can_view_story_discussion','can_read_story_comment_audio','notify_story_comment',
+    'record_solo_game_history','capture_classic_game_move','archive_game_match_history',
+    'archive_game_room_history','retract_message'])
+     AND (NOT p.prosecdef OR NOT coalesce(p.proconfig,ARRAY[]::text[]) @> ARRAY['search_path=""']);
+  IF total<>15 OR unsafe IS NOT NULL THEN
+    RAISE EXCEPTION 'unsafe or missing Build 51 SECURITY DEFINER routine(s): count %, routines %',total,unsafe;
+  END IF;
+END;
+$verify_secdef$;
+SQL
 
 # Verify that applying an already-installed unnumbered draft fails in its explicit preflight.
 expect_preflight_reject() {
@@ -46,9 +86,9 @@ expect_preflight_reject selected_mentions 'column already exists'
 expect_preflight_reject story_conversation_replies 'already exists|already has'
 expect_preflight_reject post_voice_comments 'columns already exist'
 expect_preflight_reject story_comments 'table already exists'
-expect_preflight_reject story_photo_duration 'already appears installed'
+expect_preflight_reject story_photo_duration 'photo_display_seconds already exists'
 expect_preflight_reject game_history 'table already exists'
-expect_preflight_reject message_retraction_cleanup 'already appears installed'
+expect_preflight_reject message_retraction_cleanup 'already exists'
 echo 'PASS: all seven drafts fail closed on a duplicate local apply via their preflight'
 for name in selected_mentions story_conversation_replies post_voice_comments story_comments story_photo_duration game_history message_retraction_cleanup; do
   echo "--- regression test: $name ---"
@@ -87,10 +127,10 @@ DELETE FROM public.notifications WHERE story_id IN
  (SELECT id FROM public.stories WHERE media_url='https://example.test/rollback-story.jpg');
 DELETE FROM public.story_comments WHERE body='rollback guard probe';
 DELETE FROM public.stories WHERE media_url='https://example.test/rollback-story.jpg';
-INSERT INTO public.stories(user_id,kind,visibility,media_url,duration_seconds)
- VALUES('51000000-0000-4000-8000-000000000001','photo','public','https://example.test/manual-duration.jpg',0);
+INSERT INTO public.stories(user_id,kind,visibility,media_url,duration_seconds,photo_display_seconds)
+ VALUES('51000000-0000-4000-8000-000000000001','photo','public','https://example.test/manual-duration.jpg',NULL,0);
 SQL
-expect_rollback_reject story_photo_duration 'manual duration 0'
+expect_rollback_reject story_photo_duration 'photo_display_seconds'
 "${PSQL[@]}" -d "$DB" <<'SQL' >/dev/null
 DELETE FROM public.stories WHERE media_url='https://example.test/manual-duration.jpg';
 DELETE FROM auth.users WHERE id IN ('51000000-0000-4000-8000-000000000001','51000000-0000-4000-8000-000000000002');

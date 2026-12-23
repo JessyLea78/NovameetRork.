@@ -353,7 +353,10 @@ nonisolated struct Story: Codable, Identifiable, Hashable, Sendable {
     var musicStart: Double? = nil
     var musicVolume: Double? = nil
     var originalVolume: Double? = nil
+    /// Video playback duration. Kept separate from photo display timing.
     var durationSeconds: Double? = nil
+    /// Photo-only display time; nil preserves the historical five-second photo behavior.
+    var photoDisplaySeconds: Double? = nil
     var clipStart: Double? = nil
 
     enum CodingKeys: String, CodingKey {
@@ -371,6 +374,7 @@ nonisolated struct Story: Codable, Identifiable, Hashable, Sendable {
         case musicVolume = "music_volume"
         case originalVolume = "original_volume"
         case durationSeconds = "duration_seconds"
+        case photoDisplaySeconds = "photo_display_seconds"
         case clipStart = "clip_start"
     }
     var media: MediaRef { MediaRef(bucket: mediaBucket ?? "media", path: mediaPath, publicURL: mediaUrl) }
@@ -403,6 +407,8 @@ nonisolated struct StoryInsert: Encodable, Sendable {
     var musicVolume: Double? = nil
     var originalVolume: Double? = nil
     var durationSeconds: Double? = nil
+    /// Photo-only display time; nil lets the viewer keep its historical default.
+    var photoDisplaySeconds: Double? = nil
     enum CodingKeys: String, CodingKey {
         case kind, visibility
         case userId = "user_id"
@@ -415,6 +421,7 @@ nonisolated struct StoryInsert: Encodable, Sendable {
         case musicVolume = "music_volume"
         case originalVolume = "original_volume"
         case durationSeconds = "duration_seconds"
+        case photoDisplaySeconds = "photo_display_seconds"
     }
 }
 

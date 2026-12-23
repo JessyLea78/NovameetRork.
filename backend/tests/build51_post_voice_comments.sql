@@ -22,33 +22,47 @@ BEGIN
   INSERT INTO public.posts(user_id, kind, caption, visibility, comments_policy)
   VALUES (owner_id, 'photo', 'private voice comment test', 'private', 'everyone') RETURNING id INTO private_post;
   audio_path := commenter_id::text || '/comment-audio/' || gen_random_uuid()::text || '.m4a';
-  INSERT INTO storage.objects(bucket_id, name) VALUES ('private-media', audio_path);
+  private_audio_path := owner_id::text || '/comment-audio/' || gen_random_uuid()::text || '.m4a';
+  INSERT INTO storage.objects(bucket_id, name) VALUES
+    ('private-media', audio_path), ('private-media', private_audio_path);
 
   SET LOCAL ROLE authenticated;
   PERFORM set_config('request.jwt.claims', json_build_object('sub', commenter_id, 'role', 'authenticated', 'aal', 'aal1')::text, true);
+  -- Audio-only comment must be accepted without fabricated placeholder text.
   INSERT INTO public.comments(post_id, user_id, body, media_path, media_bucket, media_duration)
-  VALUES (public_post, commenter_id, '🎤 Commentaire vocal', audio_path, 'private-media', 2.4)
+  VALUES (public_post, commenter_id, '', audio_path, 'private-media', 2.4)
   RETURNING id INTO comment_id;
+  -- Text-only comments remain valid, and empty text without audio is rejected.
+  INSERT INTO public.comments(post_id, user_id, body)
+  VALUES (public_post, commenter_id, 'Commentaire texte');
+  BEGIN
+    INSERT INTO public.comments(post_id, user_id, body)
+    VALUES (public_post, commenter_id, '   ');
+    RAISE EXCEPTION 'empty text comment without audio should be rejected';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
 
   RESET ROLE;
   SELECT count(*) INTO n FROM public.notifications
-   WHERE user_id = owner_id AND kind = 'comment' AND post_id = public_post AND actor_id = commenter_id;
+   WHERE user_id = owner_id AND kind = 'comment' AND post_id = public_post AND actor_id = commenter_id
+     AND body = '';
   IF n <> 1 THEN RAISE EXCEPTION 'voice comment did not trigger exactly one standard comment notification; got %', n; END IF;
   SET LOCAL ROLE authenticated;
   PERFORM set_config('request.jwt.claims', json_build_object('sub', commenter_id, 'role', 'authenticated', 'aal', 'aal1')::text, true);
   IF NOT public.can_read_post_comment_audio(audio_path) THEN
     RAISE EXCEPTION 'visible public-post comment audio was not readable';
   END IF;
+  SELECT count(*) INTO n FROM storage.objects WHERE bucket_id='private-media' AND name=audio_path;
+  IF n<>1 THEN RAISE EXCEPTION 'Storage RLS blocks eligible post-comment audio'; END IF;
 
   PERFORM set_config('request.jwt.claims', json_build_object('sub', owner_id, 'role', 'authenticated', 'aal', 'aal1')::text, true);
-  private_audio_path := owner_id::text || '/comment-audio/' || gen_random_uuid()::text || '.m4a';
   INSERT INTO public.comments(post_id, user_id, body, media_path, media_bucket, media_duration)
   VALUES (private_post, owner_id, '🎤 note privée', private_audio_path, 'private-media', 1.5);
 
   PERFORM set_config('request.jwt.claims', json_build_object('sub', commenter_id, 'role', 'authenticated', 'aal', 'aal1')::text, true);
   BEGIN
     INSERT INTO public.comments(post_id, user_id, body, media_path, media_bucket, media_duration)
-    VALUES (public_post, commenter_id, '🎤 durée absente', commenter_id || '/comment-audio/no-duration.m4a', 'private-media', NULL);
+    VALUES (public_post, commenter_id, '', commenter_id || '/comment-audio/no-duration.m4a', 'private-media', NULL);
     RAISE EXCEPTION 'voice comment with NULL duration should be rejected';
   EXCEPTION WHEN check_violation THEN NULL;
   END;
@@ -64,6 +78,10 @@ BEGIN
   IF public.can_read_post_comment_audio(private_audio_path) THEN
     RAISE EXCEPTION 'unrelated account can read voice comment media on a private post';
   END IF;
+  SELECT count(*) INTO n FROM storage.objects WHERE bucket_id='private-media' AND name=audio_path;
+  IF n<>1 THEN RAISE EXCEPTION 'eligible viewer cannot read post audio through Storage RLS'; END IF;
+  SELECT count(*) INTO n FROM storage.objects WHERE bucket_id='private-media' AND name=private_audio_path;
+  IF n<>0 THEN RAISE EXCEPTION 'unrelated viewer reads private-post audio through Storage RLS'; END IF;
   PERFORM set_config('request.jwt.claims', json_build_object('sub', owner_id, 'role', 'authenticated', 'aal', 'aal1')::text, true);
   IF NOT public.can_read_post_comment_audio(private_audio_path) THEN
     RAISE EXCEPTION 'post owner cannot read a comment voice file';

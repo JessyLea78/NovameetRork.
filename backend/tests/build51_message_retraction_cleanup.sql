@@ -4,6 +4,7 @@ DO $test$
 DECLARE
   owner_id uuid := gen_random_uuid();
   sender_id uuid := gen_random_uuid();
+  stranger_id uuid := gen_random_uuid();
   conversation_id uuid;
   story_id uuid;
   message_id uuid;
@@ -18,7 +19,8 @@ DECLARE
 BEGIN
   INSERT INTO auth.users(id,aud,role,email,email_confirmed_at) VALUES
     (owner_id,'authenticated','authenticated',owner_id||'@retract.test',now()),
-    (sender_id,'authenticated','authenticated',sender_id||'@retract.test',now());
+    (sender_id,'authenticated','authenticated',sender_id||'@retract.test',now()),
+    (stranger_id,'authenticated','authenticated',stranger_id||'@retract.test',now());
   INSERT INTO public.stories(user_id,kind,visibility,media_url)
     VALUES(owner_id,'photo','public','https://example.test/story.jpg') RETURNING id INTO story_id;
   INSERT INTO public.conversations(kind,created_by) VALUES('direct',sender_id) RETURNING id INTO conversation_id;
@@ -50,6 +52,9 @@ BEGIN
     RAISE EXCEPTION 'recipient was allowed to retract another account message';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
+  PERFORM set_config('request.jwt.claims',json_build_object('sub',stranger_id,'role','authenticated')::text,true);
+  SELECT count(*) INTO row_count FROM public.messages WHERE id=message_id;
+  IF row_count<>0 THEN RAISE EXCEPTION 'unrelated account can read a private conversation history'; END IF;
 
   -- General deletion also clears non-Story photo/video metadata, private thumbnail objects,
   -- shared-post references and the final conversation preview.
@@ -65,9 +70,21 @@ BEGIN
   INSERT INTO public.messages(conversation_id,sender_id,body,media_url,media_path,media_bucket,media_kind,media_thumb_path,media_duration,shared_post_id,created_at)
     VALUES(conversation_id,sender_id,'Vidéo partagée','https://example.test/video.mp4',video_path,'private-media','video',thumb_path,12.5,shared_post,photo_time)
     RETURNING id INTO photo_message;
-  DELETE FROM storage.objects WHERE bucket_id='private-media' AND name IN (video_path,thumb_path);
+  -- Simulate partial Storage success: the video is gone but its thumbnail remains.
+  -- The RPC must leave the DB row intact, allowing a retry after the second object is removed.
+  DELETE FROM storage.objects WHERE bucket_id='private-media' AND name=video_path;
+  BEGIN
+    PERFORM public.retract_message(photo_message);
+    RAISE EXCEPTION 'RPC should not redact while a thumbnail object remains';
+  EXCEPTION WHEN object_not_in_prerequisite_state THEN NULL;
+  END;
+  SELECT * INTO m FROM public.messages WHERE id=photo_message;
+  IF m.retracted_at IS NOT NULL OR m.media_path IS NULL OR m.media_thumb_path IS NULL THEN
+    RAISE EXCEPTION 'partial Storage cleanup made the message non-retryable';
+  END IF;
+  DELETE FROM storage.objects WHERE bucket_id='private-media' AND name=thumb_path;
   GET DIAGNOSTICS row_count=ROW_COUNT;
-  IF row_count<>2 THEN RAISE EXCEPTION 'video and thumbnail objects were not both removed'; END IF;
+  IF row_count<>1 THEN RAISE EXCEPTION 'video thumbnail object was not removed'; END IF;
   PERFORM public.retract_message(photo_message);
   SELECT * INTO m FROM public.messages WHERE id=photo_message;
   IF m.retracted_at IS NULL OR m.body<>'' OR m.media_url IS NOT NULL OR m.media_path IS NOT NULL

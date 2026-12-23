@@ -320,6 +320,8 @@ struct Build51FocusedTests {
         #expect(StoryPhotoDurationPolicy.normalized(nil) == 5)
         #expect(StoryPhotoDurationPolicy.normalized(-4) == 0)
         #expect(StoryPhotoDurationPolicy.normalized(18) == 15)
+        #expect(StoryPhotoDurationPolicy.normalized(nil) == 5) // historical NULL photo timing
+        #expect(StoryPhotoDurationPolicy.normalized(0) == 0) // manual advance
         #expect(StoryPhotoDurationPolicy.isManual(kind: "photo", duration: 0))
         #expect(!StoryPhotoDurationPolicy.isManual(kind: "video", duration: 0))
         #expect(!StoryPhotoDurationPolicy.isManual(kind: "photo", duration: 5))

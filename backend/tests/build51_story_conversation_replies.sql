@@ -83,6 +83,15 @@ BEGIN
   PERFORM set_config('request.jwt.claims', json_build_object('sub', owner_id, 'role', 'authenticated', 'aal', 'aal1')::text, true);
   SELECT count(*) INTO n FROM public.messages m WHERE m.conversation_id = v_conversation_id AND m.story_id = v_story_id;
   IF n <> 2 THEN RAISE EXCEPTION 'expected exactly one text and one audio canonical conversation message; got %', n; END IF;
+
+  -- Fixture seeded this row under audited migration-46 schema before Build 51 was applied.
+  -- The migration must backfill the owner and preserve its content and visibility.
+  PERFORM set_config('request.jwt.claims',json_build_object('sub','51000000-0000-4000-8000-000000000012','role','authenticated')::text,true);
+  SELECT count(*) INTO n FROM public.story_replies
+   WHERE id='53000000-0000-4000-8000-000000000011'
+     AND body='pre-Build-51 legacy reply'
+     AND story_owner_id='51000000-0000-4000-8000-000000000011';
+  IF n<>1 THEN RAISE EXCEPTION 'Build 51 did not preserve/backfill the legacy Story reply'; END IF;
 END;
 $test$;
 ROLLBACK;
