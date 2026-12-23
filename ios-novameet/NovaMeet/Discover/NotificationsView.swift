@@ -20,7 +20,7 @@ struct NotificationsView: View {
             case "follow": prefs.notifyFollows
             case "message": prefs.notifyMessages
             case "mention": prefs.notifyMentions ?? true
-            case "live", "live_cohost": prefs.notifyLive ?? true
+            case "live", "live_cohost", "live_invite": prefs.notifyLive ?? true
             case "channel_post": prefs.notifyChannels ?? true
             default: true
             }
@@ -104,6 +104,8 @@ struct NotificationsView: View {
         case "channel_post":
             if let channelId = n.channelId { return .channel(channelId) }
             return .unavailable
+        case "live_invite":
+            return .live
         case "live":
             if let liveId = n.liveId { return .liveRoom(liveId) }
             // Ancienne ligne sans live_id : le live EN COURS de cet hôte, sinon indisponible.
@@ -257,6 +259,7 @@ struct NotificationsView: View {
         case "founder_refused": "envelope.badge"
         case "live": "dot.radiowaves.left.and.right"
         case "live_cohost": "person.2.fill"
+        case "live_invite": "person.badge.plus"
         case "collab_invite", "collab_response": "person.2.fill"
         case "channel_post": "number"
         default: "bell.fill"
@@ -271,7 +274,7 @@ struct NotificationsView: View {
         case "call": Nova.danger
         case "invite": Nova.violet
         case "founder_welcome", "founder_invitation", "founder_accepted", "founder_refused": Nova.founderGold
-        case "live", "live_cohost": Nova.danger
+        case "live", "live_cohost", "live_invite": Nova.danger
         case "collab_invite", "collab_response": Nova.violet
         case "channel_post": Nova.cyan
         default: Nova.cyan
