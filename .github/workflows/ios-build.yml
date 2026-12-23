@@ -26,7 +26,7 @@ jobs:
     runs-on: macos-26-intel
     # Empêche la boucle : le rapport renvoyé par le robot ne redéclenche pas la CI.
     if: github.actor != 'github-actions[bot]'
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       PROJECT: ios-novameet/NovaMeet.xcodeproj
       SCHEME: NovaMeet
