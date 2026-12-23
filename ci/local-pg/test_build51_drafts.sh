@@ -18,6 +18,13 @@ PSQL=(psql -h /tmp -p "$PORT" -U postgres -v ON_ERROR_STOP=1)
 run_sql() { "${PSQL[@]}" -d "$DB" -f "$1"; }
 echo '--- isolated fixture ---'
 run_sql "$HERE/build51_fixture.sql"
+# A pre-existing media/tag row must survive migrations/rollbacks byte-for-byte.
+"${PSQL[@]}" -d "$DB" <<'SQL' >/dev/null
+INSERT INTO public.posts(id,user_id,kind,caption,visibility,media_url,photo_tags)
+VALUES ('54000000-0000-4000-8000-000000000001','51000000-0000-4000-8000-000000000011',
+        'photo',NULL,'public','https://fixture.invalid/legacy-photo.jpg',
+        '[{"profile_id":"51000000-0000-4000-8000-000000000012","x":0.3,"y":0.7}]'::jsonb);
+SQL
 echo '--- audited baseline: message deletion migration 43 ---'
 run_sql "$ROOT/backend/migrations-audit/43_message_deletions.sql"
 # The owner-provided read-only audit says the official schema at migration 55 is missing
@@ -35,6 +42,18 @@ for version in "${versions[@]}"; do
   echo "--- apply proposed migration: $version ---"
   run_sql "$ROOT/backend/migrations-proposed/${version}.sql"
 done
+
+# The legacy media URL and photo-position metadata were not rewritten by any additive migration.
+"${PSQL[@]}" -d "$DB" <<'SQL' >/dev/null
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.posts WHERE id='54000000-0000-4000-8000-000000000001'
+                 AND media_url='https://fixture.invalid/legacy-photo.jpg'
+                 AND photo_tags='[{"profile_id":"51000000-0000-4000-8000-000000000012","x":0.3,"y":0.7}]'::jsonb
+                 AND tagged_profile_ids='{}'::uuid[]) THEN
+    RAISE EXCEPTION 'legacy photo URL/tags changed or were not preserved';
+  END IF;
+END $$;
+SQL
 
 # Every Build 51 SECURITY DEFINER entry point is constrained to an empty search_path.
 "${PSQL[@]}" -d "$DB" <<'SQL'
@@ -160,4 +179,13 @@ for version in 62_message_retraction_cleanup 61_game_history 60_story_photo_dura
   fi
   run_sql "$ROOT/backend/migrations-proposed/${version}.rollback.sql"
 done
-echo "PASS: seven versioned Build 52 proposals applied, SQL regressions passed, and all rollback smoke tests passed on local PostgreSQL database $DB"
+"${PSQL[@]}" -d "$DB" <<'SQL' >/dev/null
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.posts WHERE id='54000000-0000-4000-8000-000000000001'
+                 AND media_url='https://fixture.invalid/legacy-photo.jpg'
+                 AND photo_tags='[{"profile_id":"51000000-0000-4000-8000-000000000012","x":0.3,"y":0.7}]'::jsonb) THEN
+    RAISE EXCEPTION 'legacy media row was not preserved through guarded rollback suite';
+  END IF;
+END $$;
+SQL
+echo "PASS: seven versioned Build 52 proposals applied; SQL/RLS tests and rollbacks passed; legacy media row preserved in PostgreSQL 17 database $DB"
