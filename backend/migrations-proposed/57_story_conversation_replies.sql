@@ -3,9 +3,8 @@
 -- Target baseline is repository migrations through 55; verify against the exact
 -- Primary project migration history and schema before any production application.
 -- Local PostgreSQL 17 regression suite: ci/local-pg/test_build52_migrations.sh.
--- UNNUMBERED BUILD 51 MIGRATION DRAFT — NOT APPLIED.
--- Requires official schema review and local SQL/RLS testing before assigning a sequence.
--- No remote Supabase project is targeted by this draft.
+-- Build 52 proposed migration 57; additive and not applied.
+-- Verify against the complete target-project schema and migration history before production use.
 --
 -- New Story replies are stored as ONE canonical messages row, with story_id for a durable
 -- chat preview and normal conversation realtime/push. Legacy story_replies stay readable in
@@ -14,27 +13,27 @@
 
 BEGIN;
 
--- This is a non-numbered first-apply draft, not an idempotent migration. Fail closed on
--- collisions so its rollback can never mistake pre-existing schema/data for its own objects.
+-- This is a first-apply migration, not an idempotent migration. Fail closed on collisions
+-- so its rollback can never mistake pre-existing schema/data for its own objects.
 DO $preflight$
 BEGIN
   IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'story_replies' AND column_name = 'story_owner_id') THEN
-    RAISE EXCEPTION 'build51: story_replies.story_owner_id already exists; audit schema before applying';
+    RAISE EXCEPTION 'build52: story_replies.story_owner_id already exists; audit schema before applying';
   END IF;
   IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'messages' AND column_name = 'story_id') THEN
-    RAISE EXCEPTION 'build51: messages.story_id already exists; audit schema before applying';
+    RAISE EXCEPTION 'build52: messages.story_id already exists; audit schema before applying';
   END IF;
   IF to_regclass('public.story_reply_drafts') IS NOT NULL THEN
-    RAISE EXCEPTION 'build51: story_reply_drafts already exists; audit schema before applying';
+    RAISE EXCEPTION 'build52: story_reply_drafts already exists; audit schema before applying';
   END IF;
   IF to_regclass('public.story_replies') IS NOT NULL THEN
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public'
                    AND table_name='story_replies' AND column_name IN ('story_id','user_id','body','created_at')
                    GROUP BY table_name HAVING count(*)=4) THEN
-      RAISE EXCEPTION 'build51: existing story_replies columns differ from audited migration 46';
+      RAISE EXCEPTION 'build52: existing story_replies columns differ from audited migration 46';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_class WHERE oid='public.story_replies'::regclass AND relrowsecurity) THEN
-      RAISE EXCEPTION 'build51: existing story_replies table has RLS disabled';
+      RAISE EXCEPTION 'build52: existing story_replies table has RLS disabled';
     END IF;
     IF (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename='story_replies') <> 3
        OR NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='story_replies'
@@ -46,25 +45,25 @@ BEGIN
        OR NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='story_replies'
           AND policyname='story replies delete' AND cmd='DELETE' AND 'authenticated'=ANY(roles)
           AND lower(coalesce(qual,'')) LIKE '%user_id%') THEN
-      RAISE EXCEPTION 'build51: legacy story_replies RLS policy set differs from audited migration 46; inspect before replacement';
+      RAISE EXCEPTION 'build52: legacy story_replies RLS policy set differs from audited migration 46; inspect before replacement';
     END IF;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='stories'
              AND policyname='story linked DM participants read') THEN
-    RAISE EXCEPTION 'build51: story linked DM policy name already exists; inspect before replacement';
+    RAISE EXCEPTION 'build52: story linked DM policy name already exists; inspect before replacement';
   END IF;
   IF to_regprocedure('public.fill_story_reply_owner()') IS NOT NULL
      OR to_regprocedure('public.can_read_linked_story_dm_context(uuid,uuid)') IS NOT NULL
      OR to_regprocedure('public.guard_message_story_context()') IS NOT NULL THEN
-    RAISE EXCEPTION 'build51: Story reply helper function collision; audit before applying';
+    RAISE EXCEPTION 'build52: Story reply helper function collision; audit before applying';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_trigger WHERE NOT tgisinternal
              AND tgname IN ('story_reply_owner_fill','messages_story_context_guard')) THEN
-    RAISE EXCEPTION 'build51: Story reply trigger collision; audit before applying';
+    RAISE EXCEPTION 'build52: Story reply trigger collision; audit before applying';
   END IF;
   IF to_regclass('public.story_replies_owner_sender_time_idx') IS NOT NULL
      OR to_regclass('public.story_reply_drafts_updated_idx') IS NOT NULL THEN
-    RAISE EXCEPTION 'build51: Story reply index collision; audit before applying';
+    RAISE EXCEPTION 'build52: Story reply index collision; audit before applying';
   END IF;
 END;
 $preflight$;
@@ -92,7 +91,7 @@ UPDATE public.story_replies r
 DO $verify$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.story_replies WHERE story_owner_id IS NULL) THEN
-    RAISE EXCEPTION 'build51: story_replies contains rows whose parent Story cannot be resolved';
+    RAISE EXCEPTION 'build52: story_replies contains rows whose parent Story cannot be resolved';
   END IF;
 END;
 $verify$;
