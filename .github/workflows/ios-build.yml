@@ -5,7 +5,7 @@ on:
   # Automatique : chaque push sur la branche de travail déclenche la compilation,
   # sans aucune action de l'utilisateur. L'envoi TestFlight reste manuel.
   push:
-    branches: [coordination/arena-handoff]
+    branches: [coordination/arena-handoff, build/52-correction]
   workflow_dispatch:
     inputs:
       submit_testflight:
