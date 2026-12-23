@@ -103,14 +103,12 @@ struct ChatView: View {
                             }
                             .padding(.top, 60)
                         }
-                        let items = timeline
-                        ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
-                            let showTime = i == 0 || item.date.timeIntervalSince(items[i - 1].date) > 900
-                            if showTime {
-                                Text(item.date.formatted(.dateTime.locale(Locale(identifier: "fr_FR")).weekday(.abbreviated).hour().minute()))
+                        ForEach(timelineRows) { row in
+                            if row.showsTimestamp {
+                                Text(row.item.date.formatted(.dateTime.locale(Locale(identifier: "fr_FR")).weekday(.abbreviated).hour().minute()))
                                     .font(.caption2).foregroundStyle(Nova.secondary).padding(.top, 10)
                             }
-                            switch item {
+                            switch row.item {
                             case .message(let m): bubble(m)
                             case .legacyStoryReply(let r): legacyStoryReplyBubble(r)
                             case .call(let c): callEntry(c)
@@ -280,6 +278,12 @@ struct ChatView: View {
         var date: Date { switch self { case .message(let m): m.createdAt; case .legacyStoryReply(let r): r.createdAt; case .call(let c): c.createdAt } }
     }
 
+    private struct TimelineRow: Identifiable {
+        let item: TimelineItem
+        let showsTimestamp: Bool
+        var id: UUID { item.id }
+    }
+
     /// A legacy reply may already have a canonical DM copy from a rollout/restore window.
     private var deduplicatedLegacyStoryReplies: [StoryReply] {
         StoryReplyDeduplication.legacyOnly(legacyStoryReplies, messages: messages)
@@ -289,6 +293,25 @@ struct ChatView: View {
     private var timeline: [TimelineItem] {
         let all = messages.map(TimelineItem.message) + deduplicatedLegacyStoryReplies.map(TimelineItem.legacyStoryReply) + callLog.map(TimelineItem.call)
         return all.sorted { $0.date < $1.date }
+    }
+
+    /// Precompute timestamp boundaries outside the SwiftUI result-builder expression.
+    private var timelineRows: [TimelineRow] {
+        let items = timeline
+        var rows: [TimelineRow] = []
+        rows.reserveCapacity(items.count)
+        for index in items.indices {
+            let showTimestamp: Bool
+            if index == items.startIndex {
+                showTimestamp = true
+            } else {
+                let previousDate = items[index - 1].date
+                let currentDate = items[index].date
+                showTimestamp = currentDate.timeIntervalSince(previousDate) > 900
+            }
+            rows.append(TimelineRow(item: items[index], showsTimestamp: showTimestamp))
+        }
+        return rows
     }
 
     private func invite(_ other: Profile, _ kind: GameKind) {

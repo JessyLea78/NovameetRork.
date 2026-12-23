@@ -164,12 +164,20 @@ extension API {
     /// RLS returns only durable history rows that contain the signed-in account as a participant.
     static func gameHistory(game: String? = nil, limit: Int = 100) async throws -> [GameHistoryEntry] {
         let uid = try me().uuidString
-        var query = db.from("game_history").select()
+        let boundedLimit = max(1, min(limit, 200))
+        if let game {
+            return try await db.from("game_history").select()
+                .contains("participants", value: [uid])
+                .eq("game", value: game)
+                .order("finished_at", ascending: false)
+                .limit(boundedLimit)
+                .execute().value
+        }
+        return try await db.from("game_history").select()
             .contains("participants", value: [uid])
             .order("finished_at", ascending: false)
-            .limit(max(1, min(limit, 200)))
-        if let game { query = query.eq("game", value: game) }
-        return try await query.execute().value
+            .limit(boundedLimit)
+            .execute().value
     }
 
     static func pendingGameInvites() async throws -> [GameMatch] {
