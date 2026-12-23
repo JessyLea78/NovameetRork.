@@ -31,6 +31,9 @@ final class RoleCenter {
 
     var isOwner: Bool { badge.isOwner }
     var isFounder: Bool { badge.isFounder }
+    /// OWNER can enter the founder space, but receives a personal referral only if
+    /// the server actually assigned the separate `founder` role.
+    var hasFounderReferral: Bool { badge.role == "founder" }
     func flag(_ key: String) -> Bool { flags[key] ?? false }
 
     func refresh(accountId: UUID?) async {

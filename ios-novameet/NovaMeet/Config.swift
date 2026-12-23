@@ -1,26 +1,17 @@
-// Config.swift - Generated when this project was exported from Rork.
+// Config.swift - ecrit par ci/setup-config.py a la compilation.
 //
-// Rork fills in only its public URLs and IDs for this project: the Rork Auth URL, project ID, and the
-// toolkit and functions URLs. Every other value is empty, because Rork exports no credentials and
-// none of your environment variables.
+// Seules des valeurs PUBLIQUES sont presentes ici : l'URL du projet et la cle publishable/anon.
+// Elles sont destinees a etre embarquees dans l'application. Aucune cle secrete (service_role,
+// sb_secret_) ne doit jamais figurer dans ce fichier : Supa.swift refuse de demarrer si c'en est une.
 //
-// Rork Auth and push need EXPO_PUBLIC_RORK_APP_KEY. A Supabase backend connected in Rork needs
-// EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY. The Envs page in Rork does not show these
-// values. As a project editor, install the Rork CLI (https://rork.com/install), run `rork login`, and
-// print each one with:
-//   rork env get <NAME> --reveal --project vfshalqd7dzrrfyc7qzi1
-// Toolkit calls need EXPO_PUBLIC_RORK_TOOLKIT_SECRET_KEY, which Rork never prints, so they do not work
-// in an app built outside Rork.
-//
-// This file is tracked in your repository: supply these values at build time from a file git does not
-// track, and never commit them.
+// Projet : NovaMeet / konpsvqdyqrbmcfefabu (organisation NovaMeet V2).
 
 import Foundation
 
 enum Config {
     nonisolated static let EXPO_PUBLIC_RORK_TOOLKIT_SECRET_KEY = ""
-    nonisolated static let EXPO_PUBLIC_SUPABASE_ANON_KEY = ""
-    nonisolated static let EXPO_PUBLIC_SUPABASE_URL = ""
+    nonisolated static let EXPO_PUBLIC_SUPABASE_ANON_KEY = "sb_publishable_vWQwn8GVzORZYn2N8bZMVg_wRjupoUd"
+    nonisolated static let EXPO_PUBLIC_SUPABASE_URL = "https://konpsvqdyqrbmcfefabu.supabase.co"
     nonisolated static let EXPO_PUBLIC_TOOLKIT_URL = "https://toolkit.rork.com"
 
     nonisolated static let allValues: [String: String] = [

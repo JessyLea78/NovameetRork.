@@ -121,13 +121,16 @@ extension PushCenter: UNUserNotificationCenterDelegate {
             matchId: uuid("match_id"),
             roomId: uuid("room_id"),
             liveId: uuid("live_id"),
+            founderInvitationId: uuid("founder_invitation_id"),
             actorId: uuid("actor_id"),
             notificationId: uuid("notification_id"),
             recipientId: uuid("recipient_id")
         )
         // Payload sans destination exploitable : ne rien mettre en attente.
         guard link.conversationId != nil || link.matchId != nil || link.roomId != nil
-            || link.postId != nil || link.channelId != nil || link.liveId != nil else { return }
+            || link.postId != nil || link.channelId != nil || link.liveId != nil
+            || (["founder_invitation", "founder_accepted", "founder_refused"].contains(link.kind ?? "")
+                && link.founderInvitationId != nil) else { return }
         await MainActor.run { PushCenter.shared.pendingDeepLink = link }
     }
 }

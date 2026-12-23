@@ -2,11 +2,9 @@ import Foundation
 
 /// Distingue « le serveur ne connaît pas encore cet objet » d'une vraie panne.
 ///
-/// Deux fonctions de cette version s'appuient sur des migrations qui ne sont pas
-/// encore appliquées en production (`story_replies` pour la migration 46,
-/// `create_founder_invitation_for_user` pour la 47). Tant qu'elles ne le sont pas,
-/// l'app doit masquer la fonctionnalité au lieu d'afficher une erreur à chaque essai.
-/// Logique pure, testable sans simulateur.
+/// Détecte les RPC/table absentes afin que le client n'essaie jamais un chemin de secours
+/// non équivalent. En particulier, une invitation par profil ne retombe pas sur un jeton
+/// partageable ou un DM si la RPC cible n'est pas installée. Logique pure, testable sans simulateur.
 nonisolated enum ServerFeature {
     /// Codes PostgreSQL renvoyés quand un objet n'existe pas :
     /// `42P01` = table absente, `42883` = fonction absente.
@@ -26,5 +24,5 @@ nonisolated enum ServerFeature {
     static let replyUnavailableMessage =
         "Les réponses aux stories seront disponibles dans une prochaine mise à jour."
     static let inviteUnavailableMessage =
-        "L'invitation par profil sera disponible dans une prochaine mise à jour."
+        "Les invitations par profil ne sont pas configurées côté serveur. Aucune invitation n’a été créée."
 }

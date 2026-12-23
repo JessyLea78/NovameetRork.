@@ -41,9 +41,20 @@ struct RootView: View {
     private func route(_ url: URL) {
         if Supa.isAuthCallback(url) {
             Task { await session.handleAuthCallback(url) }
-        } else {
-            session.pendingLink = url
+            return
         }
+        if let referral = NovaLinks.referralCode(from: url) {
+            if session.accountId == nil {
+                // Capture before the login/signup UI. The server intent is minted immediately
+                // before account creation and later bound to the new auth.users row.
+                session.stageReferral(referral)
+            } else {
+                session.authNotice = "Le parrainage ne peut être attribué qu’à un nouveau compte. Aucun compteur n’a été modifié."
+            }
+            return
+        }
+        if let code = NovaLinks.inviteCode(from: url) { session.stageFounderInvite(code) }
+        session.pendingLink = url
     }
 
     /// Session restore runs underneath the intro; hand over once it is ready (max ~2.5 s extra).
@@ -229,6 +240,10 @@ struct MainTabView: View {
         .environment(router)
         .environment(badges)
         .id(session.userId)
+        .task(id: session.accountId) {
+            guard session.accountId != nil, let code = session.pendingFounderInvite else { return }
+            router.invite = IdentifiableString(value: code)
+        }
         .task { await badges.start(userId: session.accountId) }
         .task(id: session.accountId) {
             // Rôle serveur pour afficher « Centre OWNER » sur iPad uniquement si OWNER.
@@ -313,25 +328,27 @@ struct MainTabView: View {
             if let nid = link.notificationId {
                 _ = try? await API.markNotificationRead(id: nid)
             } else {
-                let (kind, post, conv, chan, match, room, live) = Self.notifKeys(for: link)
+                let (kind, post, conv, chan, match, room, live, founderInvitation) = Self.notifKeys(for: link)
                 _ = try? await API.markNotificationsRead(kind: kind, postId: post, conversationId: conv,
-                                                         channelId: chan, matchId: match, roomId: room, liveId: live)
+                    channelId: chan, matchId: match, roomId: room, liveId: live, founderInvitationId: founderInvitation)
             }
             if let uid = session.accountId { await badges.refresh(userId: uid) }
             await openDeepLink(link)
         }
     }
 
-    private static func notifKeys(for link: PendingDeepLink) -> (String, UUID?, UUID?, UUID?, UUID?, UUID?, UUID?) {
+    private static func notifKeys(for link: PendingDeepLink) -> (String, UUID?, UUID?, UUID?, UUID?, UUID?, UUID?, UUID?) {
         switch link.kind {
-        case "match": return ("invite", nil, nil, nil, link.matchId, nil, nil)
-        case "room": return ("invite", nil, nil, nil, nil, link.roomId, nil)
-        case "live", "live_cohost": return (link.kind ?? "live", nil, nil, nil, nil, nil, link.liveId)
-        case "call": return ("call", nil, link.conversationId, nil, nil, nil, nil)
+        case "match": return ("invite", nil, nil, nil, link.matchId, nil, nil, nil)
+        case "room": return ("invite", nil, nil, nil, nil, link.roomId, nil, nil)
+        case "live", "live_cohost": return (link.kind ?? "live", nil, nil, nil, nil, nil, link.liveId, nil)
+        case "call": return ("call", nil, link.conversationId, nil, nil, nil, nil, nil)
+        case "founder_invitation", "founder_accepted", "founder_refused":
+            return (link.kind ?? "founder_invitation", nil, nil, nil, nil, nil, nil, link.founderInvitationId)
         default:
-            if link.matchId != nil { return ("invite", nil, nil, nil, link.matchId, nil, nil) }
-            if link.roomId != nil { return ("invite", nil, nil, nil, nil, link.roomId, nil) }
-            return ("message", link.postId, link.conversationId, link.channelId, nil, nil, link.liveId)
+            if link.matchId != nil { return ("invite", nil, nil, nil, link.matchId, nil, nil, nil) }
+            if link.roomId != nil { return ("invite", nil, nil, nil, nil, link.roomId, nil, nil) }
+            return ("message", link.postId, link.conversationId, link.channelId, nil, nil, link.liveId, nil)
         }
     }
 
@@ -351,6 +368,14 @@ struct MainTabView: View {
             router.home.append(.liveRoom(id))
         case "call":
             await openChatLink(link)
+        case "founder_invitation":
+            router.tab = .home
+            router.popToRoot(.home)
+            router.home.append(.myFounderInvitations)
+        case "founder_accepted", "founder_refused":
+            router.tab = .home
+            router.popToRoot(.home)
+            router.home.append(.ownerFounderInvitations)
         case "message":
             await openChatLink(link)
         default:
@@ -409,7 +434,15 @@ struct MainTabView: View {
 
     /// NovaMeet post links (Universal Links or the app's own scheme) open the post in the app.
     private func openLink(_ url: URL) {
+        // Le parrainage /r/ est capturé à la racine avant l'authentification.
+        // Ce garde-fou ne navigue jamais vers une publication ou une invitation fondateur.
+        if let referral = NovaLinks.referralCode(from: url) {
+            if session.accountId == nil { session.stageReferral(referral) }
+            else { session.authNotice = "Le parrainage ne peut être attribué qu’à un nouveau compte." }
+            return
+        }
         if let code = NovaLinks.inviteCode(from: url) {
+            session.stageFounderInvite(code)
             router.invite = IdentifiableString(value: code)
             return
         }

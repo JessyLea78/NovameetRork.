@@ -399,7 +399,8 @@ struct CaptionText: View {
     }
 }
 
-/// Inline video for feed cards: tap to play / pause, muted by default.
+/// Inline video for feed cards: la miniature de la vidéo est affichée en premier
+/// (extraite de la vidéo puis mise en cache), puis lecture au toucher. Aucun carré noir.
 struct InlineVideo: View {
     let url: URL
     @State private var player: AVPlayer?
@@ -408,9 +409,10 @@ struct InlineVideo: View {
 
     var body: some View {
         ZStack {
-            Color.black
+            VideoPosterImage(url: url)
             if let player {
                 VideoPlayer(player: player).disabled(true)
+                    .opacity(playing ? 1 : 0)
             }
             if !playing {
                 Image(systemName: "play.fill")
@@ -418,6 +420,7 @@ struct InlineVideo: View {
                     .foregroundStyle(.white)
                     .frame(width: 70, height: 70)
                     .glass(35)
+                    .shadow(color: .black.opacity(0.35), radius: 12)
             }
         }
         .contentShape(Rectangle())

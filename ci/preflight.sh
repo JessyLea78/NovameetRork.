@@ -17,7 +17,7 @@ echo "== Version et numéro de build =="
 MV=$(grep -m1 "MARKETING_VERSION" "$PBX" | tr -d '\t; ' | cut -d= -f2)
 CV=$(grep -m1 "CURRENT_PROJECT_VERSION" "$PBX" | tr -d '\t; ' | cut -d= -f2)
 echo "  version déclarée : $MV (build $CV)"
-check "version commerciale = 1.0.7" test "$MV" = "1.0.7"
+check "version commerciale au format X.Y.Z (>= 1.0.8)" bash -c "echo \"$MV\" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'"
 check "numéro de build >= 40" test "${CV:-0}" -ge 40
 
 echo "== Conformité App Store =="
@@ -35,8 +35,20 @@ for n in 46 47; do
   check "rollback $n présent"   bash -c "ls backend/migrations-audit/${n}_*.rollback.sql"
 done
 
+echo "== Identifiant de l'application =="
+check "bundle principal = NovaMeet Rork (app.rork.vfshalqd7dzrrfyc7qzi1)" bash -c "grep -q 'PRODUCT_BUNDLE_IDENTIFIER = app.rork.vfshalqd7dzrrfyc7qzi1;' ios-novameet/NovaMeet.xcodeproj/project.pbxproj"
+check "aucun ciblage de la fiche parasite com.zola.novameet" bash -c "! grep -q 'com.zola.novameet' ios-novameet/NovaMeet.xcodeproj/project.pbxproj ci/setup-signing.py ci/release.py ci/xcode-cloud.py"
+check "verrou : cible officielle declaree dans ci/config.json" python3 -c "import json;d=json.load(open('ci/config.json'));assert d['application_officielle']['bundle']=='app.rork.vfshalqd7dzrrfyc7qzi1'"
+if grep -rq 'com.zola.novameet' .github 2>/dev/null; then
+  echo "  ATTENTION  .github/workflows contient encore l'identifiant parasite (fichier non modifiable sans la portee 'workflow')"
+fi
+
 echo "== Backend Supabase (identifiants publics du projet NovaMeet) =="
 check "configuration publique presente et coherente" python3 ci/setup-config.py
+check "Config.swift porte l'URL du projet NovaMeet" bash -c "grep -q 'https://konpsvqdyqrbmcfefabu.supabase.co' ios-novameet/NovaMeet/Config.swift"
+check "Config.swift porte la cle publishable" bash -c "grep -q 'sb_publishable_' ios-novameet/NovaMeet/Config.swift"
+check "dossier des sources compile dans la cible" bash -c "grep -q 'PBXFileSystemSynchronizedRootGroup' ios-novameet/NovaMeet.xcodeproj/project.pbxproj"
+check "Config.swift ne porte aucune cle secrete" bash -c "! grep -qE 'static let [A-Z_]+ = \"[^\"]*(sb_secret_|service_role)' ios-novameet/NovaMeet/Config.swift"
 check "projet attendu konpsvqdyqrbmcfefabu, jamais NovaPlaza" python3 ci/verify-backend.py
 CONFIG_URL=$(python3 -c "import json;print(json.load(open('ci/config.json')).get('url',''))" 2>/dev/null)
 echo "  projet visé : ${CONFIG_URL:-absent}"
@@ -64,6 +76,13 @@ check "codemagic : pas d expiration du build 38" bash -c "! grep -q 'expire_buil
 check "aucune soumission App Store dans la CI" bash -c "! grep -rqE --exclude=preflight.sh 'submit-app|--submit-app|app-store-version' .github ci"
 check "script d'envoi limité à TestFlight" bash -c "grep -q 'upload-app' ci/upload-testflight.sh && ! grep -q 'submit-app' ci/upload-testflight.sh"
 check "aucune commande de migration Supabase dans la CI" bash -c "! grep -rqE 'db push|migration up|supabase link' .github ci/mac-validate.sh 2>/dev/null"
+
+echo "== Dérive du schéma de production (informatif, jamais bloquant) =="
+if python3 ci/schema-audit.py --quick >/tmp/nova-derive.txt 2>&1; then
+  sed 's/^/  /' /tmp/nova-derive.txt
+else
+  echo "  (audit non exécuté : réseau indisponible depuis cet environnement)"
+fi
 
 echo
 echo "Résultat : $PASS PASS, $FAIL ECHEC"

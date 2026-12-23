@@ -1,0 +1,58 @@
+# Rapport CI — 2026-12-20T15:16:19Z
+commit: 5fcb97b93db6cdad7bd36f6159f1c4ede9730846
+declencheur: push
+statut_compilation: inconnu
+lignes_journal_compilation: 0
+signature_disponible: true
+archive: non tentee
+ipa: 
+envoi_testflight: non effectue ou en echec
+
+## ERREURS ET AVERTISSEMENTS
+
+## DERNIERES LIGNES DE LA COMPILATION
+journal absent
+
+## TESTS
+
+## PREPARATION SIGNATURE
+journal de preparation absent
+signing.env absent
+
+## ARCHIVE ET SIGNATURE
+journal d'archive absent
+
+## EXPORT IPA
+
+## ENVOI TESTFLIGHT
+journal d'envoi absent
+
+## PREFLIGHT
+  PASS  rollback 46 présent
+  PASS  migration 47 présente
+  PASS  rollback 47 présent
+== Backend Supabase (identifiants publics du projet NovaMeet) ==
+  ECHEC configuration publique presente et coherente
+  ECHEC projet attendu konpsvqdyqrbmcfefabu, jamais NovaPlaza
+  projet visé : https://konpsvqdyqrbmcfefabu.supabase.co
+  ECHEC Config.swift vide ou desaligne (l'app demarrerait en .misconfigured)
+== Garde-fous du dépôt ==
+  branche : coordination/arena-handoff
+  PASS  jamais main ni master
+  PASS  aucune commande de publication dans le script de validation
+  PASS  aucun fatalError dans le code ajouté
+  PASS  codemagic : workflow TestFlight présent
+  PASS  codemagic : intégration ASC référencée
+  PASS  codemagic : submit_to_app_store explicitement false
+  PASS  codemagic : jamais submit_to_app_store true
+  PASS  codemagic : distribution interne documentée
+  PASS  codemagic : pas de revue beta externe
+  PASS  codemagic : pas d expiration du build 38
+  PASS  aucune soumission App Store dans la CI
+  PASS  script d'envoi limité à TestFlight
+  PASS  aucune commande de migration Supabase dans la CI
+
+Résultat : 27 PASS, 3 ECHEC
+
+## RESUME DES TESTS
+aucun résumé Swift Testing trouvé

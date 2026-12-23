@@ -3,6 +3,7 @@
 //  - { conversation_id }  -> alert push to the other members after the caller just sent a message there.
 //  - { match_id }         -> alert push to the guest of a NovaGames invite the caller just created.
 //  - { room_id }          -> alert push to the players invited to a NovaGames room the caller hosts.
+//  - { founder_invitation_id } -> alert the exact recipient or OWNER about a persisted founder-invitation lifecycle notification.
 // Custom sounds (nova_message.caf / nova_invite.caf, bundled in the app) follow each recipient's
 // sound preferences; when a sound is turned off the alert is silent.
 // Inert (returns configured:false) until the APNs secrets are set:
@@ -79,7 +80,11 @@ Deno.serve(async (req) => {
     const conversationId = typeof body.conversation_id === "string" && UUID.test(body.conversation_id) ? body.conversation_id : null;
     const matchId = typeof body.match_id === "string" && UUID.test(body.match_id) ? body.match_id : null;
     const roomId = typeof body.room_id === "string" && UUID.test(body.room_id) ? body.room_id : null;
-    if (!callId && !conversationId && !matchId && !roomId) return json({ error: "call_id, conversation_id, match_id or room_id required" }, 400);
+    const founderInvitationId = typeof body.founder_invitation_id === "string" && UUID.test(body.founder_invitation_id)
+      ? body.founder_invitation_id : null;
+    if (!callId && !conversationId && !matchId && !roomId && !founderInvitationId) {
+      return json({ error: "call_id, conversation_id, match_id, room_id or founder_invitation_id required" }, 400);
+    }
 
     const p8 = Deno.env.get("APNS_KEY_P8") ?? "";
     const keyId = Deno.env.get("APNS_KEY_ID") ?? "";
@@ -103,7 +108,43 @@ Deno.serve(async (req) => {
     // Per-recipient sound (null = silent alert).
     let soundFor: (userId: string) => string | null = () => null;
 
-    if (roomId) {
+    if (founderInvitationId) {
+      const { data: invitation } = await admin.from("founder_invitations")
+        .select("id, created_by, invited_user_id, used_at, refused_at, revoked_at, expires_at")
+        .eq("id", founderInvitationId).maybeSingle();
+      if (!invitation || !invitation.invited_user_id || invitation.revoked_at
+          || new Date(invitation.expires_at).getTime() <= Date.now()) {
+        return json({ configured: true, sent: 0 });
+      }
+
+      const pending = !invitation.used_at && !invitation.refused_at;
+      const accepted = !!invitation.used_at;
+      const expectedSender = pending ? invitation.created_by : invitation.invited_user_id;
+      const target = pending ? invitation.invited_user_id : invitation.created_by;
+      const kind = pending ? "founder_invitation" : accepted ? "founder_accepted" : "founder_refused";
+      if (user.id !== expectedSender || !target) return json({ error: "Forbidden" }, 403);
+
+      const { data: notification } = await admin.from("notifications").select("id")
+        .eq("user_id", target).eq("kind", kind)
+        .eq("founder_invitation_id", founderInvitationId)
+        .eq("read", false).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (!notification) return json({ configured: true, sent: 0 });
+
+      const { data: pref } = await admin.from("private_profiles")
+        .select("sound_invites").eq("id", target).maybeSingle();
+      recipients = [target];
+      pushType = kind;
+      notifQuery = { kind, column: "founder_invitation_id", value: founderInvitationId };
+      const title = pending ? "Invitation fondateur NovaMeet" : "Invitation fondateur NovaMeet";
+      const text = pending
+        ? `${senderName} vous a envoyé une invitation fondateur. Ouvrez NovaMeet pour répondre.`
+        : accepted
+          ? "Votre invitation fondateur a été acceptée."
+          : "Votre invitation fondateur a été refusée.";
+      payload = { aps: { alert: { title, body: text } }, founder_invitation_id: founderInvitationId };
+      soundFor = () => (pref?.sound_invites === false ? null : "nova_invite.caf");
+      collapse = `founder-${founderInvitationId}`;
+    } else if (roomId) {
       // Only the host of a lobby that is still open may notify the players who have not answered yet.
       const { data: room } = await admin.from("game_rooms")
         .select("id, game, host_id, status, created_at").eq("id", roomId).maybeSingle();

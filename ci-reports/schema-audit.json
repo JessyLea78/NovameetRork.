@@ -1,0 +1,1254 @@
+{
+  "tables": {
+    "_acting_backup": {
+      "presente": true,
+      "colonnes_presentes": [
+        "kind"
+      ],
+      "colonnes_absentes": [
+        "alter",
+        "and",
+        "begin",
+        "create",
+        "day",
+        "declare",
+        "do",
+        "end",
+        "execute",
+        "for",
+        "if",
+        "insert",
+        "loop",
+        "profile_id",
+        "q",
+        "revoke",
+        "select",
+        "stmt",
+        "values",
+        "viewer_id",
+        "w",
+        "where"
+      ]
+    },
+    "app_roles": {
+      "presente": true,
+      "colonnes_presentes": [
+        "founder_number",
+        "granted_at",
+        "role",
+        "user_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "birth_date_corrections": {
+      "presente": true,
+      "colonnes_presentes": [
+        "created_at",
+        "id",
+        "reason",
+        "requested_date",
+        "reviewed_at",
+        "status",
+        "user_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "call_signals": {
+      "presente": true,
+      "colonnes_presentes": [
+        "call_id",
+        "created_at",
+        "id",
+        "kind",
+        "payload",
+        "sender_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "calls": {
+      "presente": true,
+      "colonnes_presentes": [
+        "answered_at",
+        "callee_id",
+        "caller_id",
+        "conversation_id",
+        "created_at",
+        "ended_at",
+        "heartbeat_at",
+        "id",
+        "kind",
+        "status"
+      ],
+      "colonnes_absentes": []
+    },
+    "certification_access_log": {
+      "presente": true,
+      "colonnes_presentes": [
+        "id"
+      ],
+      "colonnes_absentes": []
+    },
+    "certification_requests": {
+      "presente": true,
+      "colonnes_presentes": [
+        "created_at",
+        "document_path",
+        "id",
+        "status",
+        "user_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "comment_likes": {
+      "presente": true,
+      "colonnes_presentes": [
+        "comment_id",
+        "created_at",
+        "user_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "comments": {
+      "presente": true,
+      "colonnes_presentes": [
+        "edited_at",
+        "like_count",
+        "parent_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "conversation_members": {
+      "presente": true,
+      "colonnes_presentes": [
+        "role"
+      ],
+      "colonnes_absentes": [
+        "cleared_before",
+        "hidden_at"
+      ]
+    },
+    "conversations": {
+      "presente": true,
+      "colonnes_presentes": [
+        "created_by",
+        "kind",
+        "title"
+      ],
+      "colonnes_absentes": []
+    },
+    "editorial_posts": {
+      "presente": true,
+      "colonnes_presentes": [
+        "caption",
+        "created_at",
+        "id",
+        "kind",
+        "profile_id",
+        "source"
+      ],
+      "colonnes_absentes": []
+    },
+    "editorial_profiles": {
+      "presente": true,
+      "colonnes_presentes": [
+        "created_at",
+        "display_name",
+        "handle",
+        "id",
+        "profile_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "feature_flags": {
+      "presente": true,
+      "colonnes_presentes": [
+        "key",
+        "updated_by"
+      ],
+      "colonnes_absentes": []
+    },
+    "follows": {
+      "presente": true,
+      "colonnes_presentes": [
+        "created_at",
+        "follower_id",
+        "following_id"
+      ],
+      "colonnes_absentes": [
+        "accepted_at",
+        "followed_id",
+        "id",
+        "status"
+      ]
+    },
+    "founder_invitations": {
+      "presente": true,
+      "colonnes_presentes": [
+        "created_at",
+        "created_by",
+        "expires_at",
+        "id",
+        "note",
+        "revoked_at",
+        "token_hash",
+        "used_at",
+        "used_by"
+      ],
+      "colonnes_absentes": [
+        "code",
+        "email",
+        "invited_user_id"
+      ]
+    },
+    "game_matches": {
+      "presente": true,
+      "colonnes_presentes": [
+        "created_at",
+        "end_reason",
+        "game",
+        "guest_id",
+        "host_id",
+        "id",
+        "last_move_at",
+        "move_count",
+        "state",
+        "status",
+        "turn_id",
+        "winner_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "game_room_players": {
+      "presente": true,
+      "colonnes_presentes": [
+        "joined_at",
+        "last_seen",
+        "room_id",
+        "score",
+        "seat",
+        "status",
+        "user_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "game_room_private": {
+      "presente": true,
+      "colonnes_presentes": [
+        "data",
+        "room_id",
+        "updated_at",
+        "user_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "game_room_secrets": {
+      "presente": true,
+      "colonnes_presentes": [
+        "data",
+        "room_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "game_rooms": {
+      "presente": true,
+      "colonnes_presentes": [
+        "created_at",
+        "end_reason",
+        "game",
+        "host_id",
+        "id",
+        "last_move_at",
+        "max_players",
+        "settings",
+        "started_at",
+        "state",
+        "status",
+        "turn_seat",
+        "version",
+        "winner_id",
+        "winner_seat"
+      ],
+      "colonnes_absentes": []
+    },
+    "game_rps_picks": {
+      "presente": true,
+      "colonnes_presentes": [
+        "match_id",
+        "pick",
+        "round",
+        "user_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "game_scores": {
+      "presente": true,
+      "colonnes_presentes": [
+        "best",
+        "game",
+        "updated_at",
+        "user_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "live_bans": {
+      "presente": true,
+      "colonnes_presentes": [
+        "banned_by",
+        "created_at",
+        "live_id",
+        "user_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "live_comments": {
+      "presente": true,
+      "colonnes_presentes": [
+        "body",
+        "created_at",
+        "id",
+        "live_id",
+        "user_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "live_invitations": {
+      "presente": false,
+      "colonnes_presentes": [],
+      "colonnes_absentes": [
+        "created_at",
+        "expires_at",
+        "id",
+        "invitee_id",
+        "inviter_id",
+        "live_id",
+        "responded_at",
+        "role",
+        "status"
+      ]
+    },
+    "live_participants": {
+      "presente": true,
+      "colonnes_presentes": [
+        "comments_muted",
+        "joined_at",
+        "live_id",
+        "role",
+        "status",
+        "user_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "live_reactions": {
+      "presente": true,
+      "colonnes_presentes": [
+        "created_at",
+        "emoji",
+        "id",
+        "live_id",
+        "user_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "live_signals": {
+      "presente": true,
+      "colonnes_presentes": [
+        "created_at",
+        "from_user_id",
+        "id",
+        "kind",
+        "live_id",
+        "payload",
+        "to_user_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "lives": {
+      "presente": true,
+      "colonnes_presentes": [
+        "comments_enabled",
+        "created_at",
+        "ended_at",
+        "host_id",
+        "id",
+        "kind",
+        "max_viewers",
+        "started_at",
+        "status",
+        "title"
+      ],
+      "colonnes_absentes": []
+    },
+    "login_history": {
+      "presente": true,
+      "colonnes_presentes": [
+        "at",
+        "id"
+      ],
+      "colonnes_absentes": []
+    },
+    "message_user_deletions": {
+      "presente": false,
+      "colonnes_presentes": [],
+      "colonnes_absentes": [
+        "created_at",
+        "message_id",
+        "user_id"
+      ]
+    },
+    "messages": {
+      "presente": true,
+      "colonnes_presentes": [
+        "body",
+        "conversation_id",
+        "created_at",
+        "id",
+        "media_bucket",
+        "media_duration",
+        "media_path",
+        "media_thumb_path",
+        "media_url",
+        "sender_id",
+        "shared_post_id"
+      ],
+      "colonnes_absentes": [
+        "kind",
+        "retracted_at",
+        "story_id",
+        "user_id"
+      ]
+    },
+    "notifications": {
+      "presente": true,
+      "colonnes_presentes": [
+        "actor_id",
+        "body",
+        "channel_id",
+        "created_at",
+        "id",
+        "kind",
+        "live_id",
+        "match_id",
+        "post_id",
+        "room_id",
+        "user_id"
+      ],
+      "colonnes_absentes": [
+        "comment_id",
+        "read_at",
+        "story_id"
+      ]
+    },
+    "nova_coin_ledger": {
+      "presente": true,
+      "colonnes_presentes": [
+        "created_at",
+        "delta",
+        "id"
+      ],
+      "colonnes_absentes": []
+    },
+    "post_shares": {
+      "presente": true,
+      "colonnes_presentes": [
+        "day",
+        "post_id",
+        "user_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "post_view_days": {
+      "presente": true,
+      "colonnes_presentes": [
+        "day",
+        "post_id",
+        "views"
+      ],
+      "colonnes_absentes": []
+    },
+    "posts": {
+      "presente": true,
+      "colonnes_presentes": [
+        "caption",
+        "comments_policy",
+        "created_at",
+        "id",
+        "kind",
+        "lang",
+        "license",
+        "media_aspect",
+        "media_bucket",
+        "media_fit",
+        "media_url",
+        "pinned_at",
+        "publish_at",
+        "repost_count",
+        "show_on_profile",
+        "source_url",
+        "user_id"
+      ],
+      "colonnes_absentes": [
+        "thumb_url"
+      ]
+    },
+    "private_profiles": {
+      "presente": true,
+      "colonnes_presentes": [
+        "hide_presence",
+        "notify_channels",
+        "notify_live",
+        "notify_mentions",
+        "sound_invites",
+        "sound_messages"
+      ],
+      "colonnes_absentes": []
+    },
+    "profiles": {
+      "presente": true,
+      "colonnes_presentes": [
+        "avatar_url",
+        "bio",
+        "created_at",
+        "display_name",
+        "first_name",
+        "id",
+        "invisible",
+        "is_editorial",
+        "is_verified",
+        "last_name",
+        "learning_languages",
+        "managed_by",
+        "profile_music",
+        "spoken_languages",
+        "updated_at",
+        "username"
+      ],
+      "colonnes_absentes": [
+        "email",
+        "is_official",
+        "last_seen_at",
+        "preferences",
+        "privacy_last_seen",
+        "settings",
+        "show_last_seen",
+        "show_online_status"
+      ]
+    },
+    "push_tokens": {
+      "presente": true,
+      "colonnes_presentes": [
+        "environment",
+        "kind",
+        "token",
+        "updated_at",
+        "user_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "referrals": {
+      "presente": true,
+      "colonnes_presentes": [
+        "created_at",
+        "referred_id",
+        "referrer_id",
+        "reviewed_at",
+        "reviewed_by",
+        "status",
+        "status_reason",
+        "validated_at"
+      ],
+      "colonnes_absentes": []
+    },
+    "reports": {
+      "presente": true,
+      "colonnes_presentes": [
+        "target_comment_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "seasonal_themes": {
+      "presente": true,
+      "colonnes_presentes": [
+        "config",
+        "enabled",
+        "ends_at",
+        "key",
+        "starts_at",
+        "title",
+        "updated_at"
+      ],
+      "colonnes_absentes": []
+    },
+    "stories": {
+      "presente": true,
+      "colonnes_presentes": [
+        "clip_start",
+        "created_at",
+        "duration_seconds",
+        "expires_at",
+        "id",
+        "media_bucket",
+        "media_url",
+        "music_path",
+        "music_start",
+        "music_title",
+        "music_url",
+        "music_volume",
+        "original_volume",
+        "user_id"
+      ],
+      "colonnes_absentes": [
+        "thumb_url"
+      ]
+    },
+    "story_replies": {
+      "presente": false,
+      "colonnes_presentes": [],
+      "colonnes_absentes": [
+        "body",
+        "created_at",
+        "id",
+        "story_id",
+        "user_id"
+      ]
+    },
+    "user_presence": {
+      "presente": true,
+      "colonnes_presentes": [
+        "last_seen",
+        "user_id"
+      ],
+      "colonnes_absentes": [
+        "is_online",
+        "updated_at"
+      ]
+    },
+    "user_sounds": {
+      "presente": true,
+      "colonnes_presentes": [
+        "created_at",
+        "duration",
+        "id",
+        "path",
+        "source",
+        "title",
+        "user_id"
+      ],
+      "colonnes_absentes": []
+    },
+    "user_suspensions": {
+      "presente": true,
+      "colonnes_presentes": [
+        "created_at",
+        "id",
+        "lifted_at",
+        "lifted_by",
+        "reason",
+        "suspended_by",
+        "user_id"
+      ],
+      "colonnes_absentes": []
+    }
+  },
+  "fonctions": {
+    "acting_uid": {
+      "presente": true,
+      "http": 200,
+      "reponse": "null"
+    },
+    "admin_reschedule_post": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "admin_review_certification": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "admin_suspend_user": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "admin_unsuspend_user": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "are_friends": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "assert_owner": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "assign_personal_founder": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "badge_of": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "bump_comment_likes": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "bump_repost_count": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "c4_run": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "call_signals_limit": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "can_invite_to_game": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "can_view_content": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "cancel_certification_request": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "cancel_live_invitation": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "channel_owner_member": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "channel_owner_of": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "channel_post_notify": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "claim_founder": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "claim_game_timeout": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "claim_owner": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "close_call": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "comments_guard": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "create_editorial_profile": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "create_founder_invitation": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "create_founder_invitation_for_user": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "create_game_invite": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "create_group_conversation": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "delete_messages_for_me": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "delete_my_rejected_certifications": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "end_live": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "expire_game_invites": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "expire_stale_calls": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "founder_overview": {
+      "presente": true,
+      "http": 200,
+      "reponse": "{\"members\": 1, \"capacity\": 100, \"remaining\": 98, \"reserved_p"
+    },
+    "founders_count": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "game_board": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "game_label": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "guard_birth_date": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "hide_conversation": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "invite_collaborator": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "invite_to_live": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "is_accepted_collaborator": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "is_blocked_between": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "is_channel_admin_or_owner": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "is_channel_member": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "is_owner": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "is_post_author": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "is_room_member": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "is_suspended": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "join_live": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "leave_game": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "leave_live": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "live_cohost_count": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "live_invitee_is_adult": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "live_notify_cohost": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "live_notify_start": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "live_participants_guard": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "live_signals_limit": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "moderate_live": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "my_identities": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "my_memories": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "notify_collab_invite": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "notify_founder_welcome": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "notify_social": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "nova_coin_balance": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "on_auth_user_deleted": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "on_block_end_calls": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "on_block_end_games": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "on_block_leave_rooms": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "online_among": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "owner_audit_log": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "owner_certification_requests": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "owner_founder_invitations": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "owner_founders": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "owner_network_stats": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "owner_overview": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "owner_recent_reports": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "owner_revoke_session": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "owner_scheduled_posts": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "owner_search_users": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "owner_sessions": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "owner_user_detail": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "play_game_move": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "post_media_guard": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "posts_mentions_trg": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "posts_pinned_guard": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "presence_ping": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "profile_stats": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "profiles_identity_guard": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "profiles_music_guard": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "protect_profile_flags": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "protect_profile_flags_ins": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "record_post_share": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "record_post_view": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "record_profile_visit": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "referral_stats": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "register_push_token": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "register_referral": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "register_referral_by_username": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "request_certification": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "respond_collaborator": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "respond_game_invite": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "respond_live_invitation": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "retract_message": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "review_birth_date_correction": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "revoke_founder_invitation": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "send_score_challenge": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "set_feature_flag": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "set_referral_status": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "set_seasonal_theme": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "start_call": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "start_live": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "submit_game_score": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "track_post_view_day": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "trending_hashtags": {
+      "presente": true,
+      "http": 401,
+      "reponse": "42501"
+    },
+    "try_uuid": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "typing_allowed": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    },
+    "update_call": {
+      "presente": false,
+      "http": 404,
+      "reponse": "PGRST202"
+    }
+  }
+}

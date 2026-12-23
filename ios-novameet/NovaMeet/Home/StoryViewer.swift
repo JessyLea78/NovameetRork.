@@ -20,9 +20,6 @@ struct StoryViewer: View {
     @State private var confirmDelete = false
     @State private var replyText = ""
     @State private var sendingReply = false
-    /// Passe à true si le serveur ne connaît pas encore `story_replies` (migration 46
-    /// non appliquée) : la barre disparaît au lieu d'échouer à chaque envoi.
-    @State private var replyUnavailable = false
 
     @State private var duration: Double = 5
     @State private var videoPlayer: AVPlayer?
@@ -71,7 +68,7 @@ struct StoryViewer: View {
                 topRow
                 Spacer()
                 if !isMine {
-                    if !replyUnavailable { replyBar }
+                    replyBar
                     reactions
                 }
             }
@@ -143,7 +140,7 @@ struct StoryViewer: View {
     private var replyDraft: StoryReplyDraft { StoryReplyDraft(replyText) }
 
     private func sendReply() {
-        guard let story, !isMine else { return }
+        guard let story, let author = group?.userId, !isMine else { return }
         let draft = replyDraft
         if let message = draft.validationMessage {
             toast.show(message, error: true)
@@ -152,19 +149,19 @@ struct StoryViewer: View {
         sendingReply = true
         Task {
             do {
-                try await API.replyToStory(story.id, draft: draft)
+                let transport = try await API.replyToStory(story.id, author: author, draft: draft)
                 replyText = ""
                 Haptics.success()
-                toast.show("Réponse envoyée.")
-            } catch {
-                let message = error.localizedDescription
-                if ServerFeature.isMissingServerObject(message) {
-                    replyUnavailable = true
-                    replyText = ""
-                    toast.show(ServerFeature.replyUnavailableMessage)
-                } else {
-                    toast.error(error)
+                switch transport {
+                case .storyReplies:
+                    toast.show("Réponse envoyée.")
+                case .directMessage:
+                    // Enregistrée en message privé : l'auteur la voit immédiatement,
+                    // la conversation est synchronisée en temps réel et il est notifié.
+                    toast.show("Réponse enregistrée et envoyée à \(story.author?.name ?? "l'auteur") : elle apparaît dans votre conversation.")
                 }
+            } catch {
+                toast.error(error)
             }
             sendingReply = false
         }
@@ -309,11 +306,10 @@ struct StoryViewer: View {
         withAnimation(.spring(response: 0.35, dampingFraction: 0.5)) { sentEmoji = emoji }
         Task {
             do {
-                try await API.react(story: story.id, emoji: emoji)
+                _ = try await API.react(story: story.id, author: group?.userId, emoji: emoji)
                 Haptics.success()
             } catch {
-                let msg = friendlyMessage(error)
-                toast.show(msg.contains("déjà pris") ? "Vous avez déjà réagi à cette story." : msg, error: true)
+                toast.error(error)
             }
             try? await Task.sleep(for: .milliseconds(700))
             withAnimation { sentEmoji = nil }

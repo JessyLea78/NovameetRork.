@@ -2,7 +2,19 @@
   "_comment": "Valeurs PUBLIQUES du backend NovaMeet. L'URL et la cle publishable/anon sont destinees a etre embarquees dans l'app (elles ne donnent aucun droit d'administration). Ne jamais mettre ici la cle service_role ni sb_secret_. Le projet NovaPlaza (pxushajyalqtjoanxsbo) est interdit.",
   "project_ref": "konpsvqdyqrbmcfefabu",
   "url": "https://konpsvqdyqrbmcfefabu.supabase.co",
-  "anon_key": "",
+  "anon_key": "sb_publishable_vWQwn8GVzORZYn2N8bZMVg_wRjupoUd",
   "toolkit_url": "https://toolkit.rork.com",
-  "toolkit_secret_key": ""
+  "toolkit_secret_key": "",
+  "application_officielle": {
+    "nom": "NovaMeet Rork",
+    "bundle": "app.rork.vfshalqd7dzrrfyc7qzi1",
+    "app_store_connect_id": "6832345986",
+    "_comment": "Seule application NovaMeet conservée. Toute compilation et toute livraison doivent viser ce bundle. La fiche com.zola.novameet est une fiche parasite à retirer."
+  },
+  "application_a_retirer": {
+    "nom": "NovaMeet (fiche parasite)",
+    "bundle": "com.zola.novameet",
+    "app_store_connect_id": "6798668163",
+    "_comment": "Retrait préparé par ci/retirer-application.py (mode simulation par défaut). Ne rien supprimer sans accord."
+  }
 }

@@ -4,13 +4,13 @@ import { useState } from "react";
 import { muted, NovaButton, NovaShell } from "@/components/NovaShell";
 import { seo } from "@/lib/seo";
 
-// Invitation / referral link. Shows the code so it can be typed in the app after installing it.
+// Founder invitation only. Personal referral links use the separate /r/$code route.
 export const Route = createFileRoute("/i/$code")({
   head: (ctx) => ({
     meta: [
       ...seo(ctx, {
         title: "Invitation NovaMeet",
-        description: "Tu es invité·e sur NovaMeet — Meet beyond borders.",
+        description: "Tu as reçu une invitation personnelle pour devenir membre fondateur de NovaMeet.",
         image: "/novameet-logo.png",
       }).meta,
       { name: "robots", content: "noindex" },
@@ -21,13 +21,17 @@ export const Route = createFileRoute("/i/$code")({
 
 function Invite() {
   const { code } = Route.useParams();
-  const clean = code.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40).toUpperCase();
+  // Short codes are case-insensitive; the legacy 64-hex token is case-sensitive.
+  const safe = code.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+  const isLongToken = /^[0-9a-fA-F]{64}$/.test(safe);
+  const clean = isLongToken ? safe : safe.toUpperCase();
+  const appLink = `novameet://founder-invite?${isLongToken ? "token" : "code"}=${encodeURIComponent(clean)}`;
   const [copied, setCopied] = useState(false);
   return (
     <NovaShell>
-      <h1 className="text-2xl font-bold">Tu es invité·e sur NovaMeet ✨</h1>
+      <h1 className="text-2xl font-bold">Invitation fondateur NovaMeet ✨</h1>
       <p className="mt-3" style={muted}>
-        Rejoins une communauté sans frontières. Ton code d’invitation :
+        Rejoins les membres fondateurs avec ce code d’invitation :
       </p>
       <button
         type="button"
@@ -42,7 +46,7 @@ function Invite() {
       <p className="mt-2 text-xs" style={muted}>
         {copied ? "Code copié ✅" : "Touchez le code pour le copier"}
       </p>
-      <NovaButton href={`novameet://invite/${clean}`}>Ouvrir NovaMeet</NovaButton>
+      <NovaButton href={appLink}>Ouvrir NovaMeet</NovaButton>
       <a
         href="https://apps.apple.com/app/id6832345986"
         className="mt-3 inline-flex w-full items-center justify-center rounded-2xl border px-5 py-4 text-base font-semibold text-white"

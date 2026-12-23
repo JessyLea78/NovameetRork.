@@ -20,6 +20,11 @@ struct CreateSheet: View {
     @Environment(ToastCenter.self) private var toast
     @Environment(Router.self) private var router
     @State private var showStoryCamera = false
+    /// Caméra utilisée depuis « Créer » pour une publication (photo ou vidéo), avec le même
+    /// parcours éprouvé que les stories : bascule avant/arrière, flash, galerie, aperçu,
+    /// recadrage, filtres et suppression avant publication.
+    @State private var showPostCamera = false
+    @State private var postCameraMode: CaptureMode = .photo
     @State private var visibility = "public"
     @State private var hashtags = ""
     @State private var path: [ComposeDraft] = []
@@ -36,7 +41,13 @@ struct CreateSheet: View {
                 NovaBackground(intensity: 0.6)
                 ScrollView {
                     VStack(spacing: 12) {
-                        row("Publier une photo", icon: "photo.fill", colors: [Nova.cyan, Nova.blue]) { pick(.photo) }
+                        row("Prendre une photo", icon: "camera.fill", colors: [Nova.cyan, Nova.blue]) {
+                            openPostCamera(.photo)
+                        }
+                        row("Filmer une vidéo", icon: "camera.badge.ellipsis", colors: [Nova.violet, Nova.blue]) {
+                            openPostCamera(.video)
+                        }
+                        row("Choisir dans la galerie", icon: "photo.on.rectangle", colors: [Nova.blue, Nova.violet]) { pick(.photo) }
                         row("Publier une vidéo", icon: "video.fill", colors: [Nova.violet, Color(red: 0.8, green: 0.3, blue: 1)]) { pick(.video) }
                         row("Créer une story", icon: "plus.circle", colors: [Nova.cyan, Nova.violet]) { showStoryCamera = true }
                         row("Créer un texte", icon: "textformat", colors: [Nova.blue, Nova.violet]) { path.append(ComposeDraft(kind: .text)) }
@@ -119,6 +130,19 @@ struct CreateSheet: View {
                 dismiss()
             }
         }
+        .fullScreenCover(isPresented: $showPostCamera) {
+            CameraCaptureView(initialMode: postCameraMode, purpose: .story) { draft, _ in
+                showPostCamera = false
+                switch draft {
+                case .photo(let image):
+                    path.append(ComposeDraft(kind: .photo, image: image))
+                case .video(let url):
+                    path.append(ComposeDraft(kind: .video, videoURL: url))
+                case .audio:
+                    toast.show("Un enregistrement audio ne peut pas être publié comme photo ou vidéo.", error: true)
+                }
+            }
+        }
         .task { drafts = (try? await API.drafts()) ?? [] }
         .presentationDetents([.large])
         .presentationBackground(Nova.bg)
@@ -153,6 +177,12 @@ struct CreateSheet: View {
         }
         .buttonStyle(PressableStyle())
         .disabled(loadingMedia)
+    }
+
+    private func openPostCamera(_ mode: CaptureMode) {
+        Haptics.tap()
+        postCameraMode = mode
+        showPostCamera = true
     }
 
     private func pick(_ kind: ComposeKind) {

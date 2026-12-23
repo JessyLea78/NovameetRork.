@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { muted, NovaShell } from "@/components/NovaShell";
+import { muted, NovaButton, NovaShell } from "@/components/NovaShell";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/")({
@@ -22,8 +22,9 @@ function Index() {
         Rencontre, discute et partage avec le monde entier : messages, appels audio et vidéo, publications, jeux et NovaWorld.
       </p>
       <p className="mt-6 text-sm" style={muted}>
-        Application iPhone et iPad — bientôt sur l’App Store.
+        Application iPhone et iPad — disponible sur l’App Store.
       </p>
+      <NovaButton href="https://apps.apple.com/app/id6832345986">Télécharger sur l’App Store</NovaButton>
       <p className="mt-4 text-sm" style={muted}>
         Contact :{" "}
         <a className="underline" style={{ color: "#00BFFF" }} href="mailto:novameet.contact@gmail.com">

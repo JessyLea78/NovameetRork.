@@ -15,8 +15,10 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known/apple-app-site-association'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
+import { Route as IIndexRouteImport } from './routes/i/index'
 import { Route as ICodeRouteImport } from './routes/i/$code'
 import { Route as PIdRouteImport } from './routes/p/$id'
+import { Route as RCodeRouteImport } from './routes/r/$code'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -49,6 +51,11 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const IIndexRoute = IIndexRouteImport.update({
+  id: '/i/',
+  path: '/i/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ICodeRoute = ICodeRouteImport.update({
   id: '/i/$code',
   path: '/i/$code',
@@ -57,6 +64,11 @@ const ICodeRoute = ICodeRouteImport.update({
 const PIdRoute = PIdRouteImport.update({
   id: '/p/$id',
   path: '/p/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RCodeRoute = RCodeRouteImport.update({
+  id: '/r/$code',
+  path: '/r/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -69,6 +81,8 @@ export interface FileRoutesByFullPath {
   '/auth/callback': typeof AuthCallbackRoute
   '/i/$code': typeof ICodeRoute
   '/p/$id': typeof PIdRoute
+  '/r/$code': typeof RCodeRoute
+  '/i/': typeof IIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -79,6 +93,8 @@ export interface FileRoutesByTo {
   '/auth/callback': typeof AuthCallbackRoute
   '/i/$code': typeof ICodeRoute
   '/p/$id': typeof PIdRoute
+  '/r/$code': typeof RCodeRoute
+  '/i': typeof IIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -90,6 +106,8 @@ export interface FileRoutesById {
   '/auth/callback': typeof AuthCallbackRoute
   '/i/$code': typeof ICodeRoute
   '/p/$id': typeof PIdRoute
+  '/r/$code': typeof RCodeRoute
+  '/i/': typeof IIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -102,6 +120,8 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/i/$code'
     | '/p/$id'
+    | '/r/$code'
+    | '/i/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -112,6 +132,8 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/i/$code'
     | '/p/$id'
+    | '/r/$code'
+    | '/i'
   id:
     | '__root__'
     | '/'
@@ -122,6 +144,8 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/i/$code'
     | '/p/$id'
+    | '/r/$code'
+    | '/i/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -133,6 +157,8 @@ export interface RootRouteChildren {
   AuthCallbackRoute: typeof AuthCallbackRoute
   ICodeRoute: typeof ICodeRoute
   PIdRoute: typeof PIdRoute
+  RCodeRoute: typeof RCodeRoute
+  IIndexRoute: typeof IIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -179,6 +205,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/i/': {
+      id: '/i/'
+      path: '/i'
+      fullPath: '/i/'
+      preLoaderRoute: typeof IIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/i/$code': {
       id: '/i/$code'
       path: '/i/$code'
@@ -191,6 +224,13 @@ declare module '@tanstack/react-router' {
       path: '/p/$id'
       fullPath: '/p/$id'
       preLoaderRoute: typeof PIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/r/$code': {
+      id: '/r/$code'
+      path: '/r/$code'
+      fullPath: '/r/$code'
+      preLoaderRoute: typeof RCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -206,6 +246,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthCallbackRoute: AuthCallbackRoute,
   ICodeRoute: ICodeRoute,
   PIdRoute: PIdRoute,
+  RCodeRoute: RCodeRoute,
+  IIndexRoute: IIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

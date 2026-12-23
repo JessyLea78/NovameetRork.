@@ -1,8 +1,9 @@
 import SwiftUI
+import Supabase
 
 /// Screen 3 — founders (`owner_founders`): real counter x/100, n°001 OWNER,
 /// and direct assignment of the next number (`assign_personal_founder`)
-/// after searching a member by username.
+/// after searching existing members by name, username, or UUID.
 struct AdminFoundersView: View {
     @Environment(ToastCenter.self) private var toast
     @State private var founders: [AdminFounder] = []
@@ -15,6 +16,13 @@ struct AdminFoundersView: View {
     @State private var searched = false
     @State private var assigningId: UUID?
     @State private var pendingAssign: AdminUser?
+
+    /// UI preview only; the server recomputes under its transaction lock and
+    /// returns the number actually assigned, so stale screens cannot misreport it.
+    private var nextAvailableFounderNumber: Int? {
+        let occupied = Set(founders.compactMap(\.founder_number))
+        return (2...100).first { !occupied.contains($0) }
+    }
 
     var body: some View {
         List {
@@ -41,7 +49,7 @@ struct AdminFoundersView: View {
                         }
                         ProgressView(value: Double(min(founders.count, 100)), total: 100)
                             .tint(Nova.cyan)
-                        Text("N°001 : le compte OWNER. Le n°002 est réservé. Le prochain numéro libre est attribué par le serveur lors de l'attribution ci-dessous (maximum 100 fondateurs).")
+                        Text("N°001 est réservé au compte OWNER. Le serveur attribue le plus petit numéro libre de 002 à 100, dans la limite de 100 fondateurs au total.")
                             .font(.footnote).foregroundStyle(Nova.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -86,7 +94,7 @@ struct AdminFoundersView: View {
                 }
 
                 Section {
-                    NovaField(icon: "magnifyingglass", placeholder: "Nom d'utilisateur à rendre fondateur", text: $search)
+                    NovaField(icon: "magnifyingglass", placeholder: "Nom, nom d’utilisateur ou identifiant", text: $search)
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                     Button {
@@ -102,7 +110,7 @@ struct AdminFoundersView: View {
                     .adminRow()
 
                     if searched && results.isEmpty && !searching {
-                        Text("Aucun utilisateur trouvé pour « \(search) ». Vérifiez le nom d'utilisateur exact.")
+                        Text("Aucun membre trouvé pour « \(search) ». Essayez un nom, un nom d’utilisateur ou un identifiant.")
                             .font(.footnote).foregroundStyle(Nova.secondary)
                             .adminRow()
                     }
@@ -122,13 +130,14 @@ struct AdminFoundersView: View {
                                 Button {
                                     pendingAssign = candidate
                                 } label: {
-                                    Text(assigningId == candidate.id ? "Attribution…" : "Attribuer le n° suivant")
+                                    Text(assigningId == candidate.id ? "Attribution…" :
+                                         nextAvailableFounderNumber.map { String(format: "Attribuer N°%03d", $0) } ?? "Plafond atteint")
                                         .font(.caption.weight(.bold))
                                         .foregroundStyle(.white)
                                         .padding(.horizontal, 10).padding(.vertical, 6)
                                         .background(Nova.gradient, in: Capsule())
                                 }
-                                .disabled(assigningId != nil)
+                                .disabled(assigningId != nil || nextAvailableFounderNumber == nil)
                             }
                         }
                         .padding(.vertical, 4)
@@ -147,20 +156,25 @@ struct AdminFoundersView: View {
         .novaNavBar()
         .refreshable { await load() }
         .task { await load() }
+        .task { await listenForFounderUpdates() }
         .alert("Attribuer un numéro de fondateur ?", isPresented: Binding(
             get: { pendingAssign != nil },
             set: { if !$0 { pendingAssign = nil } }
         )) {
             Button("Annuler", role: .cancel) { pendingAssign = nil }
-            Button("Attribuer") {
+            Button("Confirmer l’attribution") {
                 if let candidate = pendingAssign {
                     pendingAssign = nil
                     Task { await assign(candidate) }
                 }
             }
+            .disabled(nextAvailableFounderNumber == nil)
         } message: {
-            if let candidate = pendingAssign {
-                Text("@\(candidate.username) recevra le prochain numéro de fondateur libre. Le compteur passera à \(founders.count) + 1 sur 100.")
+            if let candidate = pendingAssign, let number = nextAvailableFounderNumber {
+                let numberLabel = String(format: "%03d", number)
+                Text("@\(candidate.username) recevra le N°\(numberLabel). Le serveur vérifiera et renverra le numéro réellement attribué.")
+            } else if let candidate = pendingAssign {
+                Text("Aucun numéro fondateur n’est disponible pour @\(candidate.username).")
             }
         }
     }
@@ -175,6 +189,16 @@ struct AdminFoundersView: View {
             if AdminAPI.isMFAError(error) { founders = [] }
         }
         loading = false
+    }
+
+    private func listenForFounderUpdates() async {
+        guard let uid = Supa.base.auth.currentUser?.id else { return }
+        let channel = Supa.base.channel("owner-founders-\(UUID().uuidString.prefix(8))")
+        let inserts = channel.postgresChange(InsertAction.self, schema: "public", table: "notifications",
+            filter: "user_id=eq.\(uid.uuidString.lowercased())")
+        do { try await channel.subscribeWithError() } catch { return }
+        for await _ in inserts { await load() }
+        await channel.unsubscribe()
     }
 
     private func searchUsers() async {
@@ -193,14 +217,23 @@ struct AdminFoundersView: View {
         assigningId = candidate.id
         defer { assigningId = nil }
         do {
-            try await AdminAPI.assignPersonalFounder(candidate.id)
-            toast.show("@\(candidate.username) est maintenant fondateur.")
+            let assignedNumber = try await AdminAPI.assignPersonalFounder(candidate.id)
+            let assignedLabel = String(format: "%03d", assignedNumber)
+            toast.show("@\(candidate.username) est maintenant fondateur N°\(assignedLabel).")
             search = ""
             results = []
             searched = false
             await load()
         } catch {
-            toast.show(AdminAPI.isMFAError(error) ? "Vérification en deux étapes requise pour attribuer un numéro de fondateur." : friendlyMessage(error), error: true)
+            // Reconcile after any server/decoder error: legacy RPCs may have committed
+            // but returned no scalar, and the founder list is the authoritative state.
+            await load()
+            if let committed = founders.first(where: { $0.user_id == candidate.id }),
+               let number = committed.founder_number {
+                toast.show("@\(candidate.username) est maintenant fondateur N°\(String(format: "%03d", number)).")
+            } else {
+                toast.show(AdminAPI.isMFAError(error) ? "Vérification en deux étapes requise pour attribuer un numéro de fondateur." : friendlyMessage(error), error: true)
+            }
         }
     }
 }

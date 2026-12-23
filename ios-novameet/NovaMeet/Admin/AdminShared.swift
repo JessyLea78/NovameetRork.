@@ -17,7 +17,7 @@ struct AdminMFABanner: View {
                     Text("Vérification en deux étapes requise")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(.white)
-                    Text("Le Centre OWNER exige une session vérifiée en deux étapes (2FA). Activez-la, puis revenez ici et réessayez.")
+                    Text("Le serveur refuse cette action : la base de production exige encore une session vérifiée en deux étapes pour les opérations OWNER (règle posée par la migration 16, retirée par la migration 45 — non appliquée). L'application, elle, n'impose aucune 2FA, et Face ID ne peut pas remplacer cette vérification côté serveur. Deux issues : activer la 2FA ci-dessous (déblocage immédiat), ou faire appliquer la migration 45 pour que la 2FA redevienne facultative.")
                         .font(.subheadline)
                         .foregroundStyle(Nova.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -28,7 +28,7 @@ struct AdminMFABanner: View {
                 Haptics.tap()
                 router.push(.security)
             } label: {
-                Label("Ouvrir Sécurité et 2FA", systemImage: "key.fill")
+                Label("Activer la 2FA maintenant", systemImage: "key.fill")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(Nova.cyan)
             }

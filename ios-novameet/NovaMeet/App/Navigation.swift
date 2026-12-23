@@ -33,6 +33,8 @@ enum Route: Hashable {
     case security
     case ownerAdmin
     case founderSpace
+    case myFounderInvitations
+    case ownerFounderInvitations
     case rewards
     case referral
     case live
@@ -71,6 +73,7 @@ nonisolated struct PendingDeepLink: Hashable, Sendable {
     let matchId: UUID?
     let roomId: UUID?
     let liveId: UUID?
+    let founderInvitationId: UUID?
     let actorId: UUID?
     let notificationId: UUID?
     /// Compte destinataire annoncé par le serveur ; ignoré si différent du compte courant.
@@ -229,8 +232,10 @@ extension View {
                 case .onlineMatch(let id): OnlineMatchView(matchId: id)
                 case .room(let id): RoomView(roomId: id)
                 case .security: SecurityView()
-                case .ownerAdmin: OwnerAdminView()
-                case .founderSpace: FounderSpaceView()
+                case .ownerAdmin: OwnerGuard { OwnerAdminView() }
+                case .founderSpace: OwnerGuard(gateOwnerOnly: true) { FounderSpaceView() }
+                case .myFounderInvitations: MyFounderInvitationsView()
+                case .ownerFounderInvitations: OwnerGuard { AdminInvitationsView() }
                 case .rewards: NovaRewardsView()
                 case .referral: ReferralView()
                 case .live: LiveHubView()

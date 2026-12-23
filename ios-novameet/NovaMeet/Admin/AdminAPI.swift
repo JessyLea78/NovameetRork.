@@ -93,13 +93,27 @@ nonisolated struct FounderInvitationRow: Decodable, Identifiable, Hashable, Send
     let used_by: UUID?
     let used_at: Date?
     let revoked_at: Date?
+    let invited_user_id: UUID?
+    let invited_username: String?
+    let refused_at: Date?
+    let short_code: String?
+    let statut: String?
     var statusText: String {
+        switch statut {
+        case "acceptee": return "Acceptée"
+        case "refusee": return "Refusée"
+        case "annulee": return "Annulée"
+        case "expiree": return "Expirée"
+        case "en_attente": return "En attente"
+        default: break
+        }
         if used_at != nil { return "Utilisée" }
+        if refused_at != nil { return "Refusée" }
         if revoked_at != nil { return "Révoquée" }
         if let e = expires_at, e < Date() { return "Expirée" }
         return "Active"
     }
-    var isActive: Bool { used_at == nil && revoked_at == nil && (expires_at ?? .distantFuture) >= Date() }
+    var isActive: Bool { used_at == nil && refused_at == nil && revoked_at == nil && (expires_at ?? .distantFuture) >= Date() }
 }
 
 nonisolated struct AdminCertRequest: Decodable, Identifiable, Hashable, Sendable {
@@ -186,29 +200,65 @@ enum AdminAPI {
     static func founders() async throws -> [AdminFounder] {
         try await Supa.base.rpc("owner_founders").execute().value
     }
-    static func assignPersonalFounder(_ id: UUID) async throws {
-        _ = try await Supa.base.rpc("assign_personal_founder", params: ["p_user": id.uuidString]).execute()
+    /// Assigns the next free server-selected founder number to this existing account.
+    /// The scalar return is the number actually committed by the atomic server RPC.
+    static func assignPersonalFounder(_ id: UUID) async throws -> Int {
+        do {
+            return try await Supa.base.rpc("assign_personal_founder", params: ["p_user": id.uuidString.lowercased()]).execute().value
+        } catch {
+            // Older deployed signatures returned void. The call may have committed even
+            // if decoding that legacy response failed; reconcile against the authoritative
+            // founder list before showing an error or inviting a duplicate retry.
+            if let current = try? await founders(),
+               let existing = current.first(where: { $0.user_id == id }),
+               let number = existing.founder_number {
+                return number
+            }
+            throw error
+        }
     }
     static func invitations() async throws -> [FounderInvitationRow] {
-        try await Supa.base.rpc("owner_founder_invitations").execute().value
+        try await Supa.base.rpc("owner_founder_invitations_v2").execute().value
     }
     static func createInvitation(note: String?) async throws -> String {
         struct P: Encodable, Sendable { let p_note: String? }
         return try await Supa.base.rpc("create_founder_invitation", params: P(p_note: note)).execute().value
     }
+    static func createInvitationShare(note: String?) async throws -> FounderShareResult {
+        try await FoundersAPI.createFounderInvitationShare(note: note)
+    }
     static func revokeInvitation(_ id: UUID) async throws {
         _ = try await Supa.base.rpc("revoke_founder_invitation", params: ["p_id": id.uuidString]).execute()
     }
 
-    /// Lot 4 — invite une personne précise trouvée par nom ou identifiant.
-    /// Le mécanisme par jeton (`createInvitation`) n'est pas modifié.
-    /// La RPC correspondante est décrite dans `backend/migrations-audit/47_founder_invitation_target.sql`
-    /// et n'est pas appliquée : sans elle, l'appel échoue proprement et l'écran l'affiche.
-    static func createInvitationForProfile(userId: UUID, note: String? = nil) async throws {
+    nonisolated struct FounderInvitationDelivery: Decodable, Sendable {
+        let invitation_id: UUID
+        let notification_id: UUID
+        let in_app_notification_created: Bool
+    }
+
+    /// Invite le compte exact sélectionné par l'OWNER. Cette voie ne retombe jamais
+    /// sur une invitation partageable ou un DM : si la RPC/lifecycle serveur manque,
+    /// l'opération échoue sans créer un doublon. Le wrapper vérifie la ligne d'inbox.
+    @discardableResult
+    static func createInvitationForProfile(userId: UUID, note: String?) async throws -> String {
         struct P: Encodable, Sendable { let p_user_id: String; let p_note: String? }
-        _ = try await Supa.base
-            .rpc("create_founder_invitation_for_user", params: P(p_user_id: userId.uuidString, p_note: note))
-            .execute()
+        let result: FounderInvitationDelivery = try await Supa.base
+            .rpc("create_founder_invitation_for_user_v2", params: P(p_user_id: userId.uuidString.lowercased(), p_note: note))
+            .execute().value
+        guard result.in_app_notification_created else {
+            throw NovaError("founder_notification_missing : aucune notification n’a été ajoutée à l’inbox.")
+        }
+
+        // APNs is separate and best-effort. The text below confirms persisted in-app
+        // inbox state only and explicitly does not claim that a push reached a device.
+        struct PushRequest: Encodable, Sendable { let founder_invitation_id: String }
+        _ = try? await Supa.base.functions.invoke(
+            "push",
+            options: FunctionInvokeOptions(method: .post,
+                body: PushRequest(founder_invitation_id: result.invitation_id.uuidString.lowercased()))
+        )
+        return "Invitation liée à ce compte; notification enregistrée dans son inbox. Push non confirmé."
     }
     static func certifications() async throws -> [AdminCertRequest] {
         try await Supa.base.rpc("owner_certification_requests").execute().value

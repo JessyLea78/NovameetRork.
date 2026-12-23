@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import subprocess
 import sys
 import time
 
@@ -60,21 +61,112 @@ def token() -> str:
 def get(session: requests.Session, path: str, params: dict | None = None):
     r = session.get(f"{API}{path}", params=params or {}, timeout=30)
     if r.status_code == 401:
-        sys.exit("401 NOT_AUTHORIZED : clé invalide ou expirée.")
+        raise RuntimeError("401 NOT_AUTHORIZED : clé invalide ou expirée")
     if r.status_code == 403:
-        sys.exit("403 FORBIDDEN : le rôle de la clé ne permet pas cette lecture.")
+        raise RuntimeError("403 FORBIDDEN : le rôle de la clé ne permet pas cette lecture")
     r.raise_for_status()
     return r.json()
+
+
+def _essai(fn, defaut=None, etiquette=""):
+    """Lecture tolérante : un rôle de clé limité ne doit pas interrompre le diagnostic."""
+    try:
+        return fn()
+    except SystemExit:
+        raise
+    except Exception as exc:  # 403, 404, réseau
+        print(f"      {etiquette}indisponible : {str(exc).splitlines()[0][:120]}")
+        return defaut
+
+
+def etat_builds(session: requests.Session, app_id: str, corriger: bool = False) -> int:
+    """État réel des dernières livraisons côté Apple (traitement, conformité, groupes)."""
+    champs = ("version,uploadedDate,expirationDate,expired,minOsVersion,"
+              "processingState,usesNonExemptEncryption")
+    builds = get(session, "/builds", {
+        "filter[app]": app_id, "sort": "-uploadedDate", "limit": 5,
+        "fields[builds]": champs,
+    })["data"]
+    print(f"2) dernières livraisons pour l'app {app_id} : {len(builds)}")
+    for b in builds:
+        a = b["attributes"]
+        print(f"   build {a.get('version')} — traitement={a.get('processingState')} "
+              f"envoyé={a.get('uploadedDate')} expire={str(a.get('expirationDate'))[:10]} "
+              f"expiré={a.get('expired')}")
+        print(f"      conformité export (usesNonExemptEncryption) = "
+              f"{a.get('usesNonExemptEncryption')!r}")
+        detail = _essai(lambda b=b: get(session, f"/builds/{b['id']}/buildBetaDetail"),
+                        etiquette="détail TestFlight ")
+        if detail:
+            d = detail["data"]["attributes"]
+            print(f"      TestFlight interne = {d.get('internalBuildState')} | "
+                  f"externe = {d.get('externalBuildState')}")
+        groupes = _essai(lambda b=b: get(session, f"/builds/{b['id']}/betaGroups"),
+                         etiquette="groupes affectés ")
+        if groupes is not None:
+            print(f"      groupes affectés = "
+                  f"{[g['attributes'].get('name') for g in groupes['data']] or 'aucun'}")
+        sub = _essai(lambda b=b: get(session, f"/builds/{b['id']}/betaAppReviewSubmission"),
+                     etiquette="revue bêta externe ")
+        if sub and sub.get("data"):
+            print(f"      revue bêta externe = {sub['data']['attributes'].get('betaReviewState')}")
+        if corriger and a.get("usesNonExemptEncryption") is None:
+            r = session.patch(f"{API}/builds/{b['id']}", json={"data": {
+                "type": "builds", "id": b["id"],
+                "attributes": {"usesNonExemptEncryption": False}}}, timeout=30)
+            print(f"      conformité : réponse envoyée (HTTP {r.status_code})")
+    groupes_app = _essai(lambda: get(session, "/betaGroups", {"filter[app]": app_id, "limit": 20}),
+                         etiquette="groupes bêta de l'app ")
+    if groupes_app is not None:
+        print(f"   groupes bêta existants : "
+              f"{[g['attributes'].get('name') for g in groupes_app['data']] or 'aucun'}")
+    return 0
+
+
+def toutes_les_apps(session: requests.Session) -> None:
+    """Toutes les applications du compte : deux « NovaMeet » expliquent une absence."""
+    try:
+        apps = get(session, "/apps", {"limit": 50, "fields[apps]": "name,bundleId,sku"})["data"]
+    except Exception as exc:
+        print(f"   liste des applications indisponible : {str(exc)[:120]}")
+        return
+    print(f"   applications du compte : {len(apps)}")
+    for a in apps:
+        attrs = a["attributes"]
+        print(f"   • {attrs.get('name')} — {attrs.get('bundleId')} — id {a['id']} "
+              f"— sku {attrs.get('sku')}")
+        dernier = _essai(lambda a=a: get(session, "/builds", {
+            "filter[app]": a["id"], "sort": "-uploadedDate", "limit": 1,
+            "fields[builds]": "version,processingState"}), etiquette="builds ")
+        if dernier and dernier["data"]:
+            b = dernier["data"][0]["attributes"]
+            print(f"     dernier build : {b.get('version')} ({b.get('processingState')})")
+        else:
+            print("     dernier build : aucun")
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", action="store_true", help="démarrer un build (sinon diagnostic seul)")
     ap.add_argument("--branch", default="coordination/arena-handoff")
+    ap.add_argument("--builds", action="store_true",
+                    help="état TestFlight des dernières livraisons (lecture seule)")
+    ap.add_argument("--fix-compliance", action="store_true",
+                    help="répond à la question de conformité à l'export si elle manque")
     args = ap.parse_args()
 
     session = requests.Session()
     session.headers["Authorization"] = f"Bearer {token()}"
+
+    if args.builds:
+        print("1) Application App Store Connect")
+        apps = get(session, "/apps", {"filter[bundleId]": BUNDLE_ID,
+                                      "fields[apps]": "name,bundleId,sku"})["data"]
+        if not apps:
+            sys.exit(f"aucune application pour {BUNDLE_ID}")
+        app = apps[0]
+        print(f"   {app['attributes'].get('name')} — id {app['id']} — sku {app['attributes'].get('sku')}")
+        return etat_builds(session, app["id"], corriger=args.fix_compliance)
 
     print("1) Application App Store Connect")
     apps = get(session, "/apps", {"filter[bundleId]": BUNDLE_ID, "fields[apps]": "name,bundleId"})["data"]
@@ -84,7 +176,22 @@ def main() -> int:
     app = apps[0]
     print(f"   ✓ {app['attributes']['name']}  id={app['id']}")
 
-    print("2) Produits Xcode Cloud")
+    # État réel des livraisons TestFlight : c'est ce qui explique qu'un build envoyé
+    # avec succès puisse ne pas apparaître dans App Store Connect → TestFlight.
+    toutes_les_apps(session)
+    try:
+        etat_builds(session, app["id"], corriger=args.fix_compliance)
+    except Exception as exc:  # un diagnostic ne doit jamais interrompre le reste
+        print(f"   état des livraisons indisponible : {exc}")
+
+    # Préparation du retrait de la fiche parasite (simulation : rien n'est supprimé).
+    print("3) Préparation du retrait de la fiche parasite")
+    try:
+        subprocess.run([sys.executable, "ci/retirer-application.py"], check=False)
+    except Exception as exc:
+        print(f"   simulation indisponible : {str(exc)[:120]}")
+
+    print("4) Produits Xcode Cloud")
     products = get(session, "/ciProducts", {"limit": 50})["data"]
     if not products:
         print("   ✗ AUCUN produit Xcode Cloud.")

@@ -106,6 +106,9 @@ struct ProfileScreen: View {
                     identity
                     statsRow
                     buttons
+                    if isMe, session.accountId != nil, session.userId == session.accountId {
+                        FounderEnvelopeCard().padding(.horizontal, 16)
+                    }
                     HighlightsRowView(userId: profile.id)
                     tabPicker
                     grid
@@ -273,13 +276,24 @@ struct ProfileScreen: View {
         return "Échange possible : \(profile.firstName ?? profile.name) " + parts.joined(separator: " et ")
     }
 
+    /// « Abonnés » et « Abonnements » ouvrent enfin la liste réelle des personnes.
     private var statsRow: some View {
         HStack(spacing: 0) {
             stat(stats.posts, "Publications")
             Divider().frame(height: 30).overlay(.white.opacity(0.15))
-            stat(stats.followers, "Abonnés")
+            NavigationLink {
+                FollowListView(userId: profile.id, kind: .followers, isMe: isMe)
+            } label: {
+                stat(stats.followers, "Abonnés")
+            }
+            .buttonStyle(.plain)
             Divider().frame(height: 30).overlay(.white.opacity(0.15))
-            stat(stats.following, "Abonnements")
+            NavigationLink {
+                FollowListView(userId: profile.id, kind: .following, isMe: isMe)
+            } label: {
+                stat(stats.following, "Abonnements")
+            }
+            .buttonStyle(.plain)
         }
         .padding(.vertical, 14)
         .glass(22)
