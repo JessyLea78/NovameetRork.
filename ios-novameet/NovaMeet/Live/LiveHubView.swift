@@ -27,7 +27,7 @@ struct LiveHubView: View {
         listBody
             .sheet(isPresented: $pickGuests) {
                 FriendPickerSheet(title: "Inviter au LIVE", actionTitle: "Inviter") { p in
-                    if !guests.contains(where: { $0.id == p.id }) && guests.count < 3 { guests.append(p) }
+                    if !guests.contains(where: { $0.id == p.id }) && guests.count < 6 { guests.append(p) }
                     pickGuests = false
                     return "@\(p.username) ajouté"
                 }
@@ -59,9 +59,9 @@ struct LiveHubView: View {
                                     .buttonStyle(.borderless).foregroundStyle(Nova.secondary)
                             }
                         }
-                        if guests.count < 3 {
+                        if guests.count < 6 {
                             Button { pickGuests = true } label: {
-                                Label("Inviter un invité (\(guests.count)/3)", systemImage: "person.badge.plus")
+                                Label("Inviter un invité (\(guests.count)/6)", systemImage: "person.badge.plus")
                                     .foregroundStyle(Nova.cyan)
                             }
                         }
