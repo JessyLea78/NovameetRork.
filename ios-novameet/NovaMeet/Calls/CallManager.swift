@@ -56,6 +56,8 @@ final class CallManager: NSObject {
     private var heartbeatTask: Task<Void, Never>?
     private var ringTimeoutTask: Task<Void, Never>?
     private var reconnectTask: Task<Void, Never>?
+    private var iceRestartTask: Task<Void, Never>?
+    private var iceRestartAttempts = 0
     private var ringHapticsTask: Task<Void, Never>?
     private var dismissTask: Task<Void, Never>?
     private var reportedToCallKit = Set<UUID>()
@@ -464,6 +466,8 @@ final class CallManager: NSObject {
         switch state {
         case .connected, .completed:
             reconnectTask?.cancel()
+            iceRestartTask?.cancel(); iceRestartTask = nil
+            iceRestartAttempts = 0
             if connectedAt == nil {
                 connectedAt = Date()
                 Haptics.success()
@@ -474,23 +478,47 @@ final class CallManager: NSObject {
             }
             phase = .connected
             sendLocalState()
-        case .disconnected:
+        case .disconnected, .failed:
             phase = .reconnecting
+            scheduleIceRestartIfNeeded()
             reconnectTask?.cancel()
+            let callId = call?.id
             reconnectTask = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(15))
-                guard let self, !Task.isCancelled, self.phase == .reconnecting, let row = self.call else { return }
+                try? await Task.sleep(for: .seconds(18))
+                guard let self, !Task.isCancelled, self.call?.id == callId,
+                      self.phase == .reconnecting, let row = self.call else { return }
                 _ = try? await API.updateCall(row.id, "fail")
-                await self.teardown("Connexion perdue", reportReason: .failed)
-            }
-        case .failed:
-            guard let row = call else { return }
-            Task {
-                _ = try? await API.updateCall(row.id, "fail")
-                await teardown("La connexion n'a pas pu être établie. Vérifiez votre réseau.", reportReason: .failed)
+                await self.teardown("Connexion perdue. Vérifiez votre réseau puis relancez l’appel.", reportReason: .failed)
             }
         default:
             break
+        }
+    }
+
+    private func scheduleIceRestartIfNeeded() {
+        guard isOutgoing, iceRestartTask == nil, iceRestartAttempts < 2,
+              let row = call, let rtc else { return }
+        iceRestartAttempts += 1
+        let callId = row.id
+        iceRestartTask = Task { [weak self] in
+            guard let self else { return }
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled, self.call?.id == callId,
+                  self.phase == .reconnecting, let peer = self.rtc, peer.isStable else {
+                self.iceRestartTask = nil
+                return
+            }
+            do {
+                let offer = try await peer.makeIceRestartOffer()
+                guard self.call?.id == callId, self.phase == .reconnecting else {
+                    self.iceRestartTask = nil
+                    return
+                }
+                try await API.sendSignal(callId, kind: "offer", payload: SignalPayload(sdp: offer))
+            } catch {
+                print("[NovaMeet] ICE restart offer failed: \(error)")
+            }
+            self.iceRestartTask = nil
         }
     }
 
@@ -625,6 +653,8 @@ final class CallManager: NSObject {
 
     private func resetState() {
         dismissTask?.cancel()
+        iceRestartTask?.cancel(); iceRestartTask = nil
+        iceRestartAttempts = 0
         connectedAt = nil
         muted = false
         speakerOn = false
@@ -651,6 +681,7 @@ final class CallManager: NSObject {
         ringTimeoutTask?.cancel()
         heartbeatTask?.cancel()
         reconnectTask?.cancel()
+        iceRestartTask?.cancel(); iceRestartTask = nil
         signalTask?.cancel()
         signalTask = nil
         rtc?.close()

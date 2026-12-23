@@ -25,6 +25,7 @@ enum Route: Hashable {
     case newMessage
     case post(Post)
     case sharedPost(UUID)
+    case storyComments(UUID)
     case games
     case gameDetail(GameKind)
     case playGame(GameLaunch)
@@ -226,6 +227,7 @@ extension View {
                 case .newMessage: NewMessageView()
                 case .post(let post): PostDetailView(post: post)
                 case .sharedPost(let id): SharedPostView(postId: id)
+                case .storyComments(let id): StoryCommentsSheet(storyId: id)
                 case .games: GamesHubView()
                 case .gameDetail(let kind): GameDetailView(kind: kind)
                 case .playGame(let launch): GamePlayView(launch: launch)

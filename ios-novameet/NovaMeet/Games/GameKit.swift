@@ -473,15 +473,19 @@ enum ScoreStore {
 
     /// Returns true when this is a new personal best.
     @discardableResult
-    static func record(_ kind: GameKind, score: Int) -> Bool {
+    static func record(_ kind: GameKind, score: Int, detail: JSONValue = .object([:])) -> Bool {
         let isBest = score > best(kind)
         if isBest { UserDefaults.standard.set(score, forKey: "game.best.\(kind.rawValue)") }
-        if let key = kind.scoreKey, score > 0 {
+        if let key = kind.scoreKey {
             Task {
-                do { _ = try await API.submitGameScore(key, score: score) }
-                catch { print("[NovaMeet] score upload failed: \(error)") }
+                do { try await API.recordSoloGame(key, score: score, detail: detail) }
+                catch { print("[NovaMeet] solo game history upload failed: \(error)") }
+                if score > 0 {
+                    do { _ = try await API.submitGameScore(key, score: score) }
+                    catch { print("[NovaMeet] score upload failed: \(error)") }
+                }
             }
-            GameCenterManager.shared.submit(score: score, for: kind)
+            if score > 0 { GameCenterManager.shared.submit(score: score, for: kind) }
         }
         return isBest
     }

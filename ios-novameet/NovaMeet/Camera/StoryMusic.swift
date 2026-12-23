@@ -667,7 +667,10 @@ struct StoryMusicPanel: View {
     var onChangeMusic: () -> Void
     var onRemoveMusic: () -> Void
 
-    private var clipLength: Double { isVideo ? max(1, trimEnd - trimStart) : photoSeconds }
+    private var clipLength: Double {
+        if isVideo { return max(1, trimEnd - trimStart) }
+        return photoSeconds == 0 ? max(1, trackLength - start) : photoSeconds
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -707,13 +710,13 @@ struct StoryMusicPanel: View {
                                in: 1...max(1.1, videoDuration), step: 0.1).tint(Nova.amber)
                     }
                 }
-            } else if music != nil {
+            } else {
                 HStack {
                     Text("Durée").font(.caption.weight(.semibold)).foregroundStyle(Nova.secondary)
                     Picker("Durée", selection: $photoSeconds) {
-                        Text("5 s").tag(5.0)
-                        Text("10 s").tag(10.0)
-                        Text("15 s").tag(15.0)
+                        ForEach(StoryPhotoDurationPolicy.choices, id: \.self) { seconds in
+                            Text(seconds == 0 ? "Manuel" : "\(Int(seconds)) s").tag(seconds)
+                        }
                     }
                     .pickerStyle(.segmented)
                 }

@@ -20,6 +20,14 @@ nonisolated enum ServerFeature {
         return false
     }
 
+    /// Narrow compatibility fallback for one known optional column only. Permission/RLS
+    /// errors (including 403) are never treated as missing schema and are never bypassed.
+    static func isMissingColumn(_ message: String, column: String) -> Bool {
+        let text = message.lowercased()
+        guard text.contains(column.lowercased()) else { return false }
+        return text.contains("schema cache") || text.contains("42703") || text.contains("column") && text.contains("does not exist")
+    }
+
     /// Message affiché une seule fois, puis la commande disparaît.
     static let replyUnavailableMessage =
         "Les réponses aux stories seront disponibles dans une prochaine mise à jour."

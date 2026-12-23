@@ -137,10 +137,27 @@ nonisolated final class WebRTCClient: NSObject, @unchecked Sendable {
         ], optionalConstraints: nil)
     }
 
+    var isStable: Bool { peer.signalingState == .stable }
+
     func makeOffer() async throws -> String {
         let sdp = try await withCheckedThrowingContinuation { (cont: CheckedContinuation<RTCSessionDescription, Error>) in
             peer.offer(for: offerConstraints) { sdp, error in
                 if let sdp { cont.resume(returning: sdp) } else { cont.resume(throwing: error ?? NovaError("Offre WebRTC impossible.")) }
+            }
+        }
+        try await setLocal(sdp)
+        return sdp.sdp
+    }
+
+    /// ICE restart renegotiation keeps the existing peer and media tracks while refreshing candidates.
+    func makeIceRestartOffer() async throws -> String {
+        let constraints = RTCMediaConstraints(mandatoryConstraints: [
+            kRTCMediaConstraintsOfferToReceiveAudio: kRTCMediaConstraintsValueTrue,
+            kRTCMediaConstraintsOfferToReceiveVideo: video ? kRTCMediaConstraintsValueTrue : kRTCMediaConstraintsValueFalse,
+        ], optionalConstraints: ["IceRestart": kRTCMediaConstraintsValueTrue])
+        let sdp = try await withCheckedThrowingContinuation { (cont: CheckedContinuation<RTCSessionDescription, Error>) in
+            peer.offer(for: constraints) { sdp, error in
+                if let sdp { cont.resume(returning: sdp) } else { cont.resume(throwing: error ?? NovaError("Redémarrage ICE impossible.")) }
             }
         }
         try await setLocal(sdp)

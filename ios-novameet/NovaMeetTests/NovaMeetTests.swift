@@ -15,6 +15,53 @@ struct NovaMeetTests {
         // Write your test here and use APIs like `#expect(...)` to check expected conditions.
     }
 
+    @Test func historiqueJeuDecodeResultatEtDetailQuiz() throws {
+        let payload = #"{"id":"11111111-1111-1111-1111-111111111111","source_kind":"room","source_id":"22222222-2222-2222-2222-222222222222","sequence":1,"game":"quiz","started_at":"2026-11-28T10:00:00Z","finished_at":"2026-11-28T10:05:00Z","winner_id":"33333333-3333-3333-3333-333333333333","end_reason":"win","participants":["33333333-3333-3333-3333-333333333333"],"results":[{"user_id":"33333333-3333-3333-3333-333333333333","seat":0,"score":125,"points":3,"result":"win"}],"detail":{"quiz":{"questions":[{"q":"Capital?","a":["Paris","Rome"],"c":"geo","d":3}],"answers":{"0":{"0":{"choice":"Paris","remaining":8}}}}}}"#.data(using: .utf8)!
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let row = try decoder.decode(GameHistoryEntry.self, from: payload)
+        #expect(row.game == "quiz")
+        #expect(row.results.first?.result == "win")
+        #expect(row.results.first?.score == 125)
+        #expect(row.detail["quiz"]["questions"].array.first?["d"].int == 3)
+        #expect(row.detail["quiz"]["answers"]["0"]["0"]["choice"].string == "Paris")
+    }
+
+    @Test func storyReplyDMDeletionRejectsForeignAndEscapingStoragePaths() {
+        let owner = UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA")!
+        let other = UUID(uuidString: "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB")!
+        let conversation = UUID(uuidString: "CCCCCCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC")!
+        #expect(StoryReplyDraftStoragePath.isOwnedDMPath("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/dm/cccccccc-cccc-cccc-cccc-cccccccccccc/audio.m4a", userId: owner, conversationId: conversation))
+        #expect(!StoryReplyDraftStoragePath.isOwnedDMPath("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb/dm/cccccccc-cccc-cccc-cccc-cccccccccccc/audio.m4a", userId: owner, conversationId: conversation))
+        #expect(!StoryReplyDraftStoragePath.isOwnedDMPath("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/dm/cccccccc-cccc-cccc-cccc-cccccccccccc/../audio.m4a", userId: owner, conversationId: conversation))
+    }
+
+    @Test func soloQuizHistoryRetainsQuestionAnswerThemeDifficultyAndExactPoints() {
+        let question = QuizQuestion(q: "Capitale ?", answers: ["Paris", "Rome"], category: "Géographie",
+                                    categoryKey: "geo", difficulty: 3)
+        let row = QuizHistorySnapshot.record(question: question, selected: "Paris", remaining: 8.2, points: 127)
+        let detail = QuizHistorySnapshot.detail(questions: [row.question], answers: [row.answers])
+        #expect(detail["quiz"]["questions"].array.first?["q"].string == "Capitale ?")
+        #expect(detail["quiz"]["questions"].array.first?["c"].string == "geo")
+        #expect(detail["quiz"]["questions"].array.first?["d"].int == 3)
+        #expect(detail["quiz"]["answers"]["0"]["0"]["choice"].string == "Paris")
+        #expect(detail["quiz"]["answers"]["0"]["0"]["points"].int == 127)
+    }
+
+    @Test func photoTagCoordinatesRespectFitAndFillCropping() {
+        let frame = CGSize(width: 100, height: 100)
+        let fitPoint = PhotoTagPlacement.point(x: 0.5, y: 0.5, mediaAspect: 2, frame: frame, fill: false)
+        #expect(fitPoint?.x == 50 && fitPoint?.y == 50)
+        let fitCoordinates = PhotoTagPlacement.coordinates(at: CGPoint(x: 50, y: 50), mediaAspect: 2, frame: frame, fill: false)
+        #expect(fitCoordinates?.x == 0.5 && fitCoordinates?.y == 0.5)
+        #expect(PhotoTagPlacement.coordinates(at: CGPoint(x: 50, y: 5), mediaAspect: 2, frame: frame, fill: false)?.y == nil)
+        #expect(PhotoTagPlacement.point(x: 0.1, y: 0.5, mediaAspect: 2, frame: frame, fill: true) == nil)
+        let fillPoint = PhotoTagPlacement.point(x: 0.5, y: 0.5, mediaAspect: 2, frame: frame, fill: true)
+        #expect(fillPoint?.x == 50 && fillPoint?.y == 50)
+        let fillCoordinates = PhotoTagPlacement.coordinates(at: CGPoint(x: 50, y: 50), mediaAspect: 2, frame: frame, fill: true)
+        #expect(fillCoordinates?.x == 0.5 && fillCoordinates?.y == 0.5)
+    }
+
     @Test func founderInvitationDeliveryRequiresPersistedInboxIds() throws {
         let payload = #"{"invitation_id":"11111111-1111-1111-1111-111111111111","notification_id":"22222222-2222-2222-2222-222222222222","in_app_notification_created":true}"#.data(using: .utf8)!
         let response = try JSONDecoder().decode(AdminAPI.FounderInvitationDelivery.self, from: payload)
@@ -36,6 +83,22 @@ struct NovaMeetTests {
         #expect(draft.canSend)
         #expect(draft.normalized == "trop belle cette photo")
         #expect(draft.validationMessage == nil)
+    }
+
+    @Test func upsertTexteEffaceExplicitementUnAncienCheminAudio() throws {
+        let row = StoryReplyDraftServerUpsert(userId: UUID(), storyId: UUID(), body: "texte",
+                                              audioPath: nil, audioDuration: nil, updatedAt: Date())
+        let object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(row)) as? [String: Any])
+        #expect(object["audio_path"] is NSNull)
+        #expect(object["audio_duration"] is NSNull)
+    }
+
+    @Test func brouillonVocalServeurDecodeCheminEtDuree() throws {
+        let data = #"{"body":"","audio_path":"11111111-1111-1111-1111-111111111111/story-drafts/clip.m4a","audio_duration":4.25}"#.data(using: .utf8)!
+        let row = try JSONDecoder().decode(StoryReplyDraftServerRow.self, from: data)
+        #expect(row.body.isEmpty)
+        #expect(row.audioPath?.hasSuffix("/story-drafts/clip.m4a") == true)
+        #expect(row.audioDuration == 4.25)
     }
 
     @Test func reponseLimite500() {
@@ -194,5 +257,111 @@ struct ConfigurationServeurTests {
             attente += 1
         }
         #expect(session.phase != .loading, "l'app resterait bloquée sur le logo")
+    }
+}
+
+struct Build51FocusedTests {
+    @Test func commentaireVocalDecodeEtConstruitUnMediaPrive() throws {
+        let user = UUID().uuidString, post = UUID().uuidString
+        let json = "{\"id\":\"\\(UUID().uuidString)\",\"post_id\":\"\\(post)\",\"user_id\":\"\\(user)\",\"body\":\"🎤 Commentaire vocal\",\"created_at\":0,\"media_path\":\"\\(user.lowercased())/comment-audio/voice.m4a\",\"media_bucket\":\"private-media\",\"media_duration\":3.5}"
+        let comment = try JSONDecoder().decode(Comment.self, from: Data(json.utf8))
+        #expect(comment.audio?.bucket == "private-media")
+        #expect(comment.audio?.path?.hasSuffix("/comment-audio/voice.m4a") == true)
+        #expect(comment.mediaDuration == 3.5)
+    }
+
+    @Test func cheminAudioBrouillonResteDansLeDossierPriveDuCompte() {
+        let owner = UUID(), other = UUID()
+        let valid = "\(owner.uuidString.lowercased())/story-drafts/clip.m4a"
+        #expect(StoryReplyDraftStoragePath.isOwnerPath(valid, userId: owner))
+        #expect(!StoryReplyDraftStoragePath.isOwnerPath(valid, userId: other))
+        #expect(!StoryReplyDraftStoragePath.isOwnerPath("\(owner.uuidString)/dm/clip.m4a", userId: owner))
+        #expect(!StoryReplyDraftStoragePath.isOwnerPath("\(owner.uuidString)/story-drafts/../clip.m4a", userId: owner))
+    }
+
+    @Test func deduplicationStoryNeMasqueQueLeMessageLieEquivalent() {
+        let storyId = UUID(), sender = UUID(), owner = UUID(), conversation = UUID()
+        let now = Date()
+        let legacy = StoryReply(id: UUID(), storyId: storyId, userId: sender, body: "  coucou  ", createdAt: now, storyOwnerId: owner)
+        func message(senderId: UUID = sender, body: String = "coucou", date: Date = now, linkedStory: UUID? = storyId) -> Message {
+            Message(id: UUID(), conversationId: conversation, senderId: senderId, body: body,
+                    mediaUrl: nil, mediaPath: nil, mediaBucket: nil, mediaKind: nil, createdAt: date,
+                    sharedPostId: nil, storyId: linkedStory)
+        }
+        #expect(StoryReplyDeduplication.legacyOnly([legacy], messages: [message()]).isEmpty)
+        #expect(StoryReplyDeduplication.legacyOnly([legacy], messages: [message(senderId: owner)]) == [legacy])
+        #expect(StoryReplyDeduplication.legacyOnly([legacy], messages: [message(body: "autre")]) == [legacy])
+        #expect(StoryReplyDeduplication.legacyOnly([legacy], messages: [message(date: now.addingTimeInterval(121))]) == [legacy])
+    }
+
+    @Test func marquagePositionneValideUniquementSurUnePhotoClassique() throws {
+        let id = UUID()
+        let valid = PostPhotoTag(profileId: id, x: 0, y: 1)
+        let invalid = PostPhotoTag(profileId: id, x: 1.01, y: 0.5)
+        #expect(valid.isNormalized)
+        #expect(!invalid.isNormalized)
+        let payload = try JSONEncoder().encode([valid])
+        let object = try #require(JSONSerialization.jsonObject(with: payload) as? [[String: Any]])
+        #expect(object.first?["profile_id"] as? String == id.uuidString)
+    }
+
+    @Test func mentionsAssocieesAuxProfilsExactementSelectionnes() {
+        let alice = UUID()
+        let aliceTwo = UUID()
+        let selected = ["alice": alice, "alice2": aliceTwo]
+        let actual = MentionSelection.resolve("@Alice @alice2 @alice @missing", selectedProfiles: ["alice": alice])
+        #expect(actual == [ResolvedMention(username: "alice", profileId: alice)])
+        let bothSelected = MentionSelection.resolve("@alice2 puis @alice", selectedProfiles: selected)
+        #expect(Set(bothSelected.map(\.profileId)) == Set([alice, aliceTwo]))
+    }
+
+    @Test func dureePhotoBorneesEtModeManuelDistinctDeLaVideo() {
+        #expect(StoryPhotoDurationPolicy.choices == [0, 5, 10, 15])
+        #expect(StoryPhotoDurationPolicy.normalized(nil) == 5)
+        #expect(StoryPhotoDurationPolicy.normalized(-4) == 0)
+        #expect(StoryPhotoDurationPolicy.normalized(18) == 15)
+        #expect(StoryPhotoDurationPolicy.isManual(kind: "photo", duration: 0))
+        #expect(!StoryPhotoDurationPolicy.isManual(kind: "video", duration: 0))
+        #expect(!StoryPhotoDurationPolicy.isManual(kind: "photo", duration: 5))
+    }
+
+    @MainActor
+    @Test func brouillonsStoryPersistesParCompteEtEffacablesApresEnvoi() {
+        let account = UUID()
+        let otherAccount = UUID()
+        let story = UUID()
+        StoryReplyDraftStore.save([story: "réponse conservée"], accountId: account)
+        #expect(StoryReplyDraftStore.load(accountId: account)[story] == "réponse conservée")
+        #expect(StoryReplyDraftStore.load(accountId: otherAccount)[story] == nil)
+        StoryReplyDraftStore.save([:], accountId: account)
+        #expect(StoryReplyDraftStore.load(accountId: account).isEmpty)
+    }
+}
+
+extension Build51FocusedTests {
+    @Test func repliCompatibiliteStoryNeContourneJamaisUnePermission() {
+        #expect(ServerFeature.isMissingColumn("Could not find the 'story_id' column in the schema cache", column: "story_id"))
+        #expect(ServerFeature.isMissingColumn("column story_id does not exist (42703)", column: "story_id"))
+        #expect(!ServerFeature.isMissingColumn("permission denied for column story_id", column: "story_id"))
+        #expect(!ServerFeature.isMissingColumn("HTTP 403 story_id forbidden", column: "story_id"))
+        #expect(!ServerFeature.isMissingColumn("Could not find the 'media_path' column", column: "story_id"))
+    }
+}
+
+extension Build51FocusedTests {
+    @MainActor
+    @Test func brouillonVocalStoryEstCopieEtSupprimeParStory() throws {
+        let account = UUID()
+        let story = UUID()
+        let source = FileManager.default.temporaryDirectory.appendingPathComponent("build51-\(UUID().uuidString).m4a")
+        defer { try? FileManager.default.removeItem(at: source) }
+        try Data([0x4D, 0x34, 0x41]).write(to: source)
+        StoryReplyDraftStore.saveAudio(source, accountId: account, storyId: story)
+        let saved = try #require(StoryReplyDraftStore.audioURL(accountId: account, storyId: story))
+        #expect(try Data(contentsOf: saved) == Data([0x4D, 0x34, 0x41]))
+        StoryReplyDraftStore.saveAudio(Data([0x01, 0x02]), accountId: account, storyId: story)
+        #expect(try Data(contentsOf: saved) == Data([0x01, 0x02]))
+        StoryReplyDraftStore.removeAudio(accountId: account, storyId: story)
+        #expect(StoryReplyDraftStore.audioURL(accountId: account, storyId: story) == nil)
     }
 }

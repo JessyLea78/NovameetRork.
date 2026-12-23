@@ -106,6 +106,14 @@ struct ProfileScreen: View {
                     identity
                     statsRow
                     buttons
+                    if isMe {
+                        NavigationLink { GameHistoryView() } label: {
+                            Label("Historique de mes parties", systemImage: "clock.arrow.circlepath")
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                                .frame(maxWidth: .infinity).padding(13).glass(18)
+                        }
+                        .buttonStyle(.plain).padding(.horizontal, 16)
+                    }
                     if isMe, session.accountId != nil, session.userId == session.accountId {
                         FounderEnvelopeCard().padding(.horizontal, 16)
                     }

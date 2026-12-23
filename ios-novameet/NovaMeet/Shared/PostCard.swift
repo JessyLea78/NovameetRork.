@@ -71,6 +71,11 @@ struct PostCard: View {
 
     @Environment(AppSession.self) private var session
     @Environment(ToastCenter.self) private var toast
+    @Environment(Router.self) private var router
+    @State private var photoTagProfiles: [UUID: Profile] = [:]
+    @State private var currentPhotoTags: [PostPhotoTag] = []
+    @State private var currentTaggedProfileIds: [UUID] = []
+    @State private var showEditPhotoTags = false
     @State private var showComments = false
     @State private var showReport = false
     @State private var confirmDelete = false
@@ -105,8 +110,20 @@ struct PostCard: View {
         .padding(.top, 14)
         .padding(.bottom, 8)
         .glass(24)
+        .task(id: post.id) {
+            currentPhotoTags = post.photoTags ?? []
+            currentTaggedProfileIds = post.taggedProfileIds ?? []
+            await loadPhotoTagProfiles()
+        }
         .sheet(isPresented: $showComments) {
             CommentsSheet(post: post) { delta in engagement.commentDelta[post.id, default: 0] += delta }
+        }
+        .sheet(isPresented: $showEditPhotoTags) {
+            EditPhotoTagsSheet(post: post) { tags, ids in
+                currentPhotoTags = tags
+                currentTaggedProfileIds = ids
+                Task { await loadPhotoTagProfiles() }
+            }
         }
         .confirmationDialog("Signaler cette publication", isPresented: $showReport, titleVisibility: .visible) {
             ForEach(ReportReason.all, id: \.self) { reason in
@@ -165,6 +182,11 @@ struct PostCard: View {
                     Toggle(isOn: Binding(get: { showsOnProfile }, set: { setOnProfile($0) })) {
                         Label("Afficher sur mon profil", systemImage: "person.crop.square")
                     }
+                    if post.kind == "photo" {
+                        Button("Modifier les marquages photo", systemImage: "person.crop.circle.badge.plus") {
+                            showEditPhotoTags = true
+                        }
+                    }
                     let isPinned = pinned ?? (post.pinnedAt != nil)
                     Button(isPinned ? "Désépingler du profil" : "Épingler sur mon profil", systemImage: isPinned ? "pin.slash" : "pin") { togglePin(!isPinned) }
                     Picker("Qui peut commenter", selection: Binding(get: { policy ?? post.commentsPolicy ?? "everyone" }, set: { setPolicy($0) })) {
@@ -203,6 +225,18 @@ struct PostCard: View {
         }
     }
 
+    private func loadPhotoTagProfiles() async {
+        guard post.kind == "photo" else {
+            photoTagProfiles = [:]
+            return
+        }
+        let ids = Array(Set(currentTaggedProfileIds + currentPhotoTags.map(\.profileId)))
+        guard !ids.isEmpty else { photoTagProfiles = [:]; return }
+        guard let profiles = try? await API.profiles(ids: ids) else { return }
+        guard !Task.isCancelled else { return }
+        photoTagProfiles = Dictionary(uniqueKeysWithValues: profiles.map { ($0.id, $0) })
+    }
+
     @ViewBuilder
     private func media(_ ref: MediaRef) -> some View {
         ZStack {
@@ -211,6 +245,30 @@ struct PostCard: View {
                     InlineVideo(url: url)
                 } else {
                     RemoteImage(url: url, contentMode: post.fillsFrame ? .fill : .fit)
+                }
+            }
+            if post.kind == "photo", !currentPhotoTags.isEmpty {
+                let tags = currentPhotoTags
+                GeometryReader { geo in
+                    ZStack {
+                        ForEach(tags.filter(\.isNormalized)) { tag in
+                            if let profile = photoTagProfiles[tag.profileId],
+                               let point = PhotoTagPlacement.point(
+                                x: tag.x, y: tag.y,
+                                mediaAspect: post.mediaAspect ?? Double(post.displayAspect),
+                                frame: geo.size, fill: post.fillsFrame) {
+                                Button { router.push(.profile(profile.id)) } label: {
+                                    Text("@\(profile.username)")
+                                        .font(.caption2.weight(.bold)).foregroundStyle(.white)
+                                        .padding(.horizontal, 8).padding(.vertical, 5)
+                                        .background(.black.opacity(0.76), in: Capsule())
+                                        .overlay(Capsule().strokeBorder(.white.opacity(0.85), lineWidth: 1))
+                                }
+                                .buttonStyle(.plain)
+                                .position(point)
+                            }
+                        }
+                    }
                 }
             }
             if heartBurst {
@@ -376,20 +434,44 @@ enum ReportReason {
 /// Caption with highlighted #hashtags and @mentions that navigate.
 struct CaptionText: View {
     let text: String
+    @Environment(Router.self) private var router
+
     var body: some View {
         Text(attributed)
             .font(.system(size: 16))
             .foregroundStyle(.white)
             .tint(Nova.cyan)
-            .environment(\.openURL, OpenURLAction { _ in .discarded })
+            .environment(\.openURL, OpenURLAction { url in
+                guard url.scheme == "novameet", url.host == "profile",
+                      let username = url.pathComponents.dropFirst().first,
+                      !username.isEmpty else { return .discarded }
+                Task { @MainActor in
+                    guard let profile = try? await API.profile(username: username) else { return }
+                    router.push(.profile(profile.id))
+                }
+                return .handled
+            })
     }
 
     private var attributed: AttributedString {
         var result = AttributedString()
         for (i, word) in text.split(separator: " ", omittingEmptySubsequences: false).enumerated() {
             if i > 0 { result += AttributedString(" ") }
+            if word.hasPrefix("@") {
+                let remainder = word.dropFirst()
+                let username = remainder.prefix { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "." }
+                if !username.isEmpty {
+                    var mention = AttributedString("@\(username)")
+                    mention.foregroundColor = Nova.cyan
+                    mention.font = .system(size: 16, weight: .semibold)
+                    mention.link = URL(string: "novameet://profile/\(username)")
+                    result += mention
+                    result += AttributedString(String(remainder.dropFirst(username.count)))
+                    continue
+                }
+            }
             var piece = AttributedString(String(word))
-            if word.hasPrefix("#") || word.hasPrefix("@") {
+            if word.hasPrefix("#") {
                 piece.foregroundColor = Nova.cyan
                 piece.font = .system(size: 16, weight: .semibold)
             }

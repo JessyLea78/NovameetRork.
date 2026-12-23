@@ -16,7 +16,7 @@ struct NotificationsView: View {
         return items.filter { n in
             switch n.kind {
             case "like": prefs.notifyLikes
-            case "comment": prefs.notifyComments
+            case "comment", "story_comment": prefs.notifyComments
             case "follow": prefs.notifyFollows
             case "message": prefs.notifyMessages
             case "mention": prefs.notifyMentions ?? true
@@ -94,6 +94,9 @@ struct NotificationsView: View {
             return .unavailable
         case "follow":
             if let actor = n.actor { return .profile(actor.id) }
+            return .unavailable
+        case "story_comment":
+            if let storyId = n.storyId { return .storyComments(storyId) }
             return .unavailable
         case "like", "comment", "mention", "story", "collab_invite", "collab_response":
             if let postId = n.postId { return .sharedPost(postId) }
@@ -241,7 +244,7 @@ struct NotificationsView: View {
     private func icon(_ kind: String) -> String {
         switch kind {
         case "like": "heart.fill"
-        case "comment": "bubble.right.fill"
+        case "comment", "story_comment": "bubble.right.fill"
         case "follow": "person.fill.badge.plus"
         case "mention": "at"
         case "message": "envelope.fill"
@@ -263,7 +266,7 @@ struct NotificationsView: View {
     private func color(_ kind: String) -> Color {
         switch kind {
         case "like": Nova.pink
-        case "comment", "mention": Nova.blue
+        case "comment", "story_comment", "mention": Nova.blue
         case "follow": Nova.violet
         case "call": Nova.danger
         case "invite": Nova.violet

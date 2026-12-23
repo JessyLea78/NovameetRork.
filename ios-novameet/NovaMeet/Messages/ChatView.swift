@@ -24,6 +24,7 @@ struct ChatView: View {
     @Environment(Router.self) private var router
 
     @State private var messages: [Message] = []
+    @State private var legacyStoryReplies: [StoryReply] = []
     @State private var inviting = false
     @State private var callLog: [CallRow] = []
     @State private var otherReadAt: Date?
@@ -55,6 +56,7 @@ struct ChatView: View {
     @State private var recorder = VoiceRecorder()
     @State private var holdStarted = false
     @State private var showPermissionAlert = false
+    @State private var messagePendingRetraction: Message?
 
     init(conversationId: UUID, other: Profile?) {
         self.conversationId = conversationId
@@ -85,7 +87,7 @@ struct ChatView: View {
                         }
                         if loading { ProgressView().tint(Nova.secondary).padding(.top, 40) }
                         if let error { ErrorBanner(message: error).padding() }
-                        if !loading && messages.isEmpty && callLog.isEmpty && error == nil {
+                        if !loading && messages.isEmpty && legacyStoryReplies.isEmpty && callLog.isEmpty && error == nil {
                             VStack(spacing: 10) {
                                 Avatar(url: other?.avatarURL, name: other?.name ?? "", size: 84, ring: true)
                                 HStack(spacing: 6) {
@@ -110,6 +112,7 @@ struct ChatView: View {
                             }
                             switch item {
                             case .message(let m): bubble(m)
+                            case .legacyStoryReply(let r): legacyStoryReplyBubble(r)
                             case .call(let c): callEntry(c)
                             }
                         }
@@ -196,6 +199,15 @@ struct ChatView: View {
                 }
             }
         }
+        .confirmationDialog("Supprimer ce message ?", isPresented: Binding(
+            get: { messagePendingRetraction != nil },
+            set: { if !$0 { messagePendingRetraction = nil } }
+        ), titleVisibility: .visible) {
+            Button("Supprimer pour tout le monde", role: .destructive) { retractStoryVoiceReply() }
+            Button("Annuler", role: .cancel) { messagePendingRetraction = nil }
+        } message: {
+            Text("Le contenu et les médias privés de ce message seront retirés de la conversation.")
+        }
         .confirmationDialog("Signaler cette personne", isPresented: $showReport, titleVisibility: .visible) {
             ForEach(ReportReason.all, id: \.self) { r in Button(r) { report(r) } }
             Button("Annuler", role: .cancel) {}
@@ -230,6 +242,7 @@ struct ChatView: View {
             await load()
         }
         .task { await listen() }
+        .task { await listenLegacyStoryReplies() }
         .task { await typing.run() }
         .miniNovaTip(.calls)
         .onChange(of: draft) { _, text in if session.profile?.invisible != true { typing.draftChanged(text) } }
@@ -261,14 +274,20 @@ struct ChatView: View {
 
     private enum TimelineItem: Identifiable {
         case message(Message)
+        case legacyStoryReply(StoryReply)
         case call(CallRow)
-        var id: UUID { switch self { case .message(let m): m.id; case .call(let c): c.id } }
-        var date: Date { switch self { case .message(let m): m.createdAt; case .call(let c): c.createdAt } }
+        var id: UUID { switch self { case .message(let m): m.id; case .legacyStoryReply(let r): r.id; case .call(let c): c.id } }
+        var date: Date { switch self { case .message(let m): m.createdAt; case .legacyStoryReply(let r): r.createdAt; case .call(let c): c.createdAt } }
     }
 
-    /// Messages and call history in one chronological thread (calls are read from the calls table, never copied into messages).
+    /// A legacy reply may already have a canonical DM copy from a rollout/restore window.
+    private var deduplicatedLegacyStoryReplies: [StoryReply] {
+        StoryReplyDeduplication.legacyOnly(legacyStoryReplies, messages: messages)
+    }
+
+    /// Messages, legacy table-only Story replies, and call history in one chronological thread.
     private var timeline: [TimelineItem] {
-        let all = messages.map(TimelineItem.message) + callLog.map(TimelineItem.call)
+        let all = messages.map(TimelineItem.message) + deduplicatedLegacyStoryReplies.map(TimelineItem.legacyStoryReply) + callLog.map(TimelineItem.call)
         return all.sorted { $0.date < $1.date }
     }
 
@@ -386,6 +405,26 @@ struct ChatView: View {
         }
     }
 
+    private func legacyStoryReplyBubble(_ reply: StoryReply) -> some View {
+        let mine = reply.userId == session.userId
+        return HStack {
+            if mine { Spacer(minLength: 60) }
+            VStack(alignment: mine ? .trailing : .leading, spacing: 6) {
+                Text(mine ? "Vous avez répondu à une story" : "\(other?.name ?? "Votre contact") a répondu à une story")
+                    .font(.caption2.weight(.semibold)).foregroundStyle(Nova.secondary)
+                StoryReplyPreview(storyId: reply.storyId, senderName: mine ? "Vous" : (other?.name ?? "Votre contact"))
+                Text(reply.body)
+                    .font(.system(size: 16)).foregroundStyle(.white)
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(mine ? Nova.violet.opacity(0.85) : Color.white.opacity(0.09),
+                                in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }
+            if !mine { Spacer(minLength: 60) }
+        }
+        .padding(.horizontal, 12)
+        .transition(.opacity)
+    }
+
     private func bubble(_ m: Message) -> some View {
         let mine = m.senderId == session.userId
         return HStack {
@@ -395,16 +434,24 @@ struct ChatView: View {
                     Text(groupMembers.first(where: { $0.id == m.senderId })?.name ?? "Membre")
                         .font(.caption2.weight(.semibold)).foregroundStyle(Nova.secondary).padding(.leading, 4)
                 }
-                if m.isAudio, m.media != nil {
+                if m.retractedAt != nil {
+                    Text("Message supprimé")
+                        .font(.subheadline.italic()).foregroundStyle(Nova.secondary)
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                } else if let storyId = m.storyId {
+                    StoryReplyPreview(storyId: storyId, senderName: mine ? "Vous" : (other?.name ?? "Votre contact"))
+                }
+                if m.retractedAt == nil, m.isAudio, m.media != nil {
                     VoiceMessageBubble(message: m, mine: mine)
-                } else if let ref = m.media {
+                } else if m.retractedAt == nil, let ref = m.media {
                     Group {
                         if m.isVideo { DMVideoBubble(message: m) } else { MediaImage(ref: ref, fit: true) }
                     }
                     .frame(width: 220, height: 260)
                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
-                if let pid = m.sharedPostId {
+                if m.retractedAt == nil, let pid = m.sharedPostId {
                     SharedPostCard(postId: pid)
                 }
                 if !m.body.isEmpty && !isMediaPlaceholder(m) {
@@ -425,9 +472,18 @@ struct ChatView: View {
                 }
             }
             .contextMenu {
-                if !m.body.isEmpty && !isMediaPlaceholder(m) {
-                    Button("Copier", systemImage: "doc.on.doc") { UIPasteboard.general.string = m.body }
-                    Button("Traduire", systemImage: "translate") { translateText = m.body }
+                if m.retractedAt != nil {
+                    Label("Message supprimé", systemImage: "trash")
+                } else {
+                    if !m.body.isEmpty && !isMediaPlaceholder(m) {
+                        Button("Copier", systemImage: "doc.on.doc") { UIPasteboard.general.string = m.body }
+                        Button("Traduire", systemImage: "translate") { translateText = m.body }
+                    }
+                    if mine {
+                        Button("Supprimer pour tout le monde", systemImage: "trash", role: .destructive) {
+                            messagePendingRetraction = m
+                        }
+                    }
                 }
             }
             if !mine { Spacer(minLength: 60) }
@@ -524,11 +580,39 @@ struct ChatView: View {
         Haptics.tap()
     }
 
+    private func refreshLegacyStoryReplies() async {
+        guard let other, let uid = session.userId else { legacyStoryReplies = []; return }
+        let sentRows = (try? await API.storyReplies(storyOwner: other.id, replier: uid)) ?? []
+        let receivedRows = (try? await API.storyReplies(storyOwner: uid, replier: other.id)) ?? []
+        legacyStoryReplies = sentRows + receivedRows
+    }
+
+    /// Best-effort legacy stream is isolated from the message channel: on an older server
+    /// without migration 46, its failure cannot break ordinary chat Realtime.
+    private func listenLegacyStoryReplies() async {
+        guard let other, let uid = session.userId else { return }
+        let channel = Supa.base.channel("legacy-story-replies-\(conversationId.uuidString.lowercased())-\(UUID().uuidString.prefix(6))")
+        let sent = channel.postgresChange(InsertAction.self, schema: "public", table: "story_replies",
+                                          filter: "user_id=eq.\(uid.uuidString.lowercased())")
+        let received = channel.postgresChange(InsertAction.self, schema: "public", table: "story_replies",
+                                              filter: "user_id=eq.\(other.id.uuidString.lowercased())")
+        do { try await channel.subscribeWithError() } catch {
+            print("[NovaMeet] legacy Story reply Realtime unavailable: \(error)")
+            return
+        }
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { for await _ in sent { await self.refreshLegacyStoryReplies() } }
+            group.addTask { for await _ in received { await self.refreshLegacyStoryReplies() } }
+        }
+        await channel.unsubscribe()
+    }
+
     private func load() async {
         error = nil
         do {
             let recent = try await API.messagesPage(conversationId, limit: pageSize)
             messages = recent
+            await refreshLegacyStoryReplies()
             hasMoreOlder = recent.count == pageSize
             callLog = (try? await API.calls(in: conversationId)) ?? []
             if other == nil, let conv = try? await API.conversation(conversationId) {
@@ -571,6 +655,26 @@ struct ChatView: View {
         otherReadAt = rows?.first?.lastReadAt
     }
 
+    private func refreshMessageStates() async {
+        for (index, current) in messages.enumerated() {
+            guard let fresh = try? await API.message(current.id),
+                  fresh.retractedAt != current.retractedAt else { continue }
+            messages[index] = fresh
+        }
+    }
+
+    private func retractStoryVoiceReply() {
+        guard let message = messagePendingRetraction else { return }
+        messagePendingRetraction = nil
+        Task {
+            do {
+                try await API.retractMessage(message)
+                await refreshMessageStates()
+                toast.show("Réponse vocale supprimée pour tout le monde.")
+            } catch { toast.error(error) }
+        }
+    }
+
     private func fetchNew() async {
         do {
             let fresh = try await API.messages(conversationId, after: messages.last?.createdAt)
@@ -588,6 +692,7 @@ struct ChatView: View {
     private func listen() async {
         let channel = Supa.base.channel("chat-\(conversationId.uuidString.lowercased())-\(UUID().uuidString.prefix(6))")
         let inserts = channel.postgresChange(InsertAction.self, schema: "public", table: "messages", filter: "conversation_id=eq.\(conversationId.uuidString.lowercased())")
+        let messageUpdates = channel.postgresChange(UpdateAction.self, schema: "public", table: "messages", filter: "conversation_id=eq.\(conversationId.uuidString.lowercased())")
         let reads = channel.postgresChange(UpdateAction.self, schema: "public", table: "conversation_members", filter: "conversation_id=eq.\(conversationId.uuidString.lowercased())")
         let callChanges = channel.postgresChange(AnyAction.self, schema: "public", table: "calls", filter: "conversation_id=eq.\(conversationId.uuidString.lowercased())")
         do { try await channel.subscribeWithError() } catch {
@@ -596,6 +701,7 @@ struct ChatView: View {
         }
         await withTaskGroup(of: Void.self) { group in
             group.addTask { for await _ in inserts { await fetchNew() } }
+            group.addTask { for await _ in messageUpdates { await refreshMessageStates() } }
             group.addTask { for await _ in reads { await refreshRead() } }
             group.addTask { for await _ in callChanges { await refreshCalls() } }
         }

@@ -16,6 +16,19 @@ struct GamesHubView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     hero
+                    NavigationLink { GameHistoryView() } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "clock.arrow.circlepath").font(.title3).foregroundStyle(Nova.cyan)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Historique des parties").font(.subheadline.weight(.bold)).foregroundStyle(.white)
+                                Text("Résultats, scores et réponses aux Quiz").font(.caption).foregroundStyle(Nova.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Nova.secondary)
+                        }
+                        .padding(14).glass(18)
+                    }
+                    .buttonStyle(.plain)
                     ProfileBannerFestive()
                     GameCenterRow()
                     if !matches.isEmpty || !rooms.isEmpty { ongoing }

@@ -61,7 +61,7 @@ final class StoryPublisher {
                     if kind == "video" { insert.originalVolume = min(max(extras.originalVolume, 0), 1) }
                 }
                 if kind == "photo", extras.music != nil || extras.photoSeconds != 5 {
-                    insert.durationSeconds = min(max(extras.photoSeconds, 1), 60)
+                    insert.durationSeconds = StoryPhotoDurationPolicy.normalized(extras.photoSeconds)
                 }
                 try await API.addStory(insert)
             } catch {

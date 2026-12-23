@@ -41,6 +41,31 @@ struct QuizQuestion: Hashable {
     let q: String
     let answers: [String] // first is correct
     let category: String
+    let categoryKey: String
+    let difficulty: Int
+}
+
+nonisolated enum QuizHistorySnapshot {
+    static func record(question: QuizQuestion, selected: String, remaining: Double, points: Int) -> (question: JSONValue, answers: JSONValue) {
+        let questionRow = JSONValue.object([
+            "q": .string(question.q),
+            "a": .array([.string(question.answers.first ?? "")]),
+            "shuffled": .array(question.answers.map { JSONValue.string($0) }),
+            "c": .string(question.categoryKey),
+            "d": .number(Double(question.difficulty)),
+        ])
+        let answerRow = JSONValue.object(["0": .object([
+            "choice": .string(selected),
+            "remaining": .number(max(0, remaining)),
+            "points": .number(Double(points)),
+        ])])
+        return (questionRow, answerRow)
+    }
+
+    static func detail(questions: [JSONValue], answers: [JSONValue]) -> JSONValue {
+        let answerMap = Dictionary(uniqueKeysWithValues: answers.enumerated().map { (String($0.offset), $0.element) })
+        return .object(["quiz": .object(["questions": .array(questions), "answers": .object(answerMap)])])
+    }
 }
 
 nonisolated enum QuizBank {
@@ -91,7 +116,7 @@ nonisolated enum QuizBank {
         let previous = UserDefaults.standard.stringArray(forKey: usedKey) ?? []
         let newUsed = previous.filter { q in !picked.contains { $0.q == q } } + picked.map(\.q)
         UserDefaults.standard.set(Array(newUsed.suffix(300)), forKey: usedKey)
-        return picked.map { QuizQuestion(q: $0.q, answers: $0.a, category: label($0.c)) }
+        return picked.map { QuizQuestion(q: $0.q, answers: $0.a, category: label($0.c), categoryKey: $0.c, difficulty: $0.d) }
     }
 }
 

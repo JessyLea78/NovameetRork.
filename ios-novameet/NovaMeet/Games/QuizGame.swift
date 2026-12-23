@@ -11,6 +11,8 @@ struct QuizGameView: View {
     @State private var remaining: Double = 15
     @State private var score = [0, 0]
     @State private var correct = [0, 0]
+    @State private var quizQuestionsHistory: [JSONValue] = []
+    @State private var quizAnswersHistory: [JSONValue] = []
     @State private var finished = false
     @State private var newBest = false
     @State private var timerTask: Task<Void, Never>?
@@ -126,6 +128,8 @@ struct QuizGameView: View {
         index = 0
         score = [0, 0]
         correct = [0, 0]
+        quizQuestionsHistory = []
+        quizAnswersHistory = []
         finished = false
         newBest = false
         load()
@@ -151,12 +155,18 @@ struct QuizGameView: View {
         guard picked == nil, let current else { return }
         timerTask?.cancel()
         picked = a
-        if a == current.answers[0] {
-            score[player] += 100 + Int((max(0, remaining) / limit) * 50)
+        let points = a == current.answers[0] ? 100 + Int((max(0, remaining) / limit) * 50) : 0
+        if points > 0 {
+            score[player] += points
             correct[player] += 1
             GameFeedback.success()
         } else {
             GameFeedback.error()
+        }
+        if !local2 {
+            let snapshot = QuizHistorySnapshot.record(question: current, selected: a, remaining: remaining, points: points)
+            quizQuestionsHistory.append(snapshot.question)
+            quizAnswersHistory.append(snapshot.answers)
         }
         let e = epoch
         Task {
@@ -164,7 +174,8 @@ struct QuizGameView: View {
             guard e == epoch else { return }
             if index + 1 >= total {
                 if !local2 {
-                    newBest = ScoreStore.record(.quiz, score: score[0])
+                    let detail = QuizHistorySnapshot.detail(questions: quizQuestionsHistory, answers: quizAnswersHistory)
+                    newBest = ScoreStore.record(.quiz, score: score[0], detail: detail)
                     GameCenterManager.shared.reportWin(.quiz)
                 }
                 finished = true

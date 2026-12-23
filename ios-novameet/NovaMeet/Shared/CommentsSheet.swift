@@ -1,5 +1,6 @@
 import SwiftUI
 import Supabase
+import AVFoundation
 
 /// Real comments between accounts: one level of replies, likes, edit / delete own, report others,
 /// live updates. Visibility and blocks are enforced by the database (RLS), never only by the UI.
@@ -16,6 +17,9 @@ struct CommentsSheet: View {
     @State private var error: String?
     @State private var draft = ""
     @State private var sending = false
+    @State private var voiceRecorder = VoiceRecorder()
+    @State private var voiceSending = false
+    @State private var showVoicePermissionAlert = false
     @State private var replyTo: Comment?
     @State private var editing: Comment?
     @State private var reporting: Comment?
@@ -65,6 +69,11 @@ struct CommentsSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationBackground(Nova.bg)
+        .permissionAlert([.microphone], isPresented: $showVoicePermissionAlert)
+        .onChange(of: voiceRecorder.phase) { _, phase in
+            if phase == .denied { showVoicePermissionAlert = true }
+        }
+        .onDisappear { voiceRecorder.discard() }
         .task { await load() }
         .task { await listen() }
         .confirmationDialog("Signaler ce commentaire", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
@@ -97,6 +106,10 @@ struct CommentsSheet: View {
                     if c.editedAt != nil { Text("· modifié").font(.caption).foregroundStyle(Nova.secondary) }
                 }
                 CaptionText(text: c.body)
+                if let audio = c.audio {
+                    VoiceCommentPlayer(ref: audio, duration: c.mediaDuration ?? 0)
+                        .frame(maxWidth: 210, alignment: .leading)
+                }
                 HStack(spacing: 16) {
                     if !isReply {
                         Button("Répondre") { startReply(c) }
@@ -162,13 +175,43 @@ struct CommentsSheet: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16).padding(.vertical, 12)
                     .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .disabled(voiceSending || voiceRecorder.phase == .recording || voiceRecorder.phase == .recorded)
+                if editing == nil {
+                    if voiceRecorder.phase == .recorded {
+                        Button { voiceRecorder.discard() } label: {
+                            Image(systemName: "trash").foregroundStyle(Nova.danger).frame(width: 32, height: 40)
+                        }
+                        .accessibilityLabel("Supprimer l’enregistrement vocal")
+                        Button { voiceRecorder.togglePreview() } label: {
+                            Image(systemName: voiceRecorder.previewing ? "pause.fill" : "play.fill")
+                                .foregroundStyle(Nova.cyan).frame(width: 32, height: 40)
+                        }
+                        .accessibilityLabel(voiceRecorder.previewing ? "Mettre en pause l’écoute" : "Écouter l’enregistrement")
+                        Button(action: sendVoiceComment) {
+                            Image(systemName: voiceSending ? "hourglass" : "arrow.up.circle.fill")
+                                .font(.system(size: 28)).foregroundStyle(Nova.cyan)
+                        }
+                        .disabled(voiceSending)
+                        .accessibilityLabel("Envoyer le commentaire vocal")
+                    } else {
+                        if voiceRecorder.phase == .recording {
+                            Text(String.clock(voiceRecorder.elapsed)).font(.caption.monospacedDigit()).foregroundStyle(Nova.danger)
+                        }
+                        Button(action: toggleVoiceRecording) {
+                            Image(systemName: voiceRecorder.phase == .recording ? "stop.circle.fill" : "mic.circle.fill")
+                                .font(.system(size: 27)).foregroundStyle(voiceRecorder.phase == .recording ? Nova.danger : Nova.cyan)
+                        }
+                        .disabled(voiceSending || sending || !trimmed.isEmpty || editing != nil || replyTo != nil)
+                        .accessibilityLabel(voiceRecorder.phase == .recording ? "Arrêter l’enregistrement" : "Enregistrer un commentaire vocal")
+                    }
+                }
                 Button(action: send) {
                     if sending { ProgressView().tint(.white).frame(width: 44, height: 44) } else {
                         Image(systemName: editing != nil ? "checkmark" : "arrow.up").font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
                             .frame(width: 44, height: 44).background(Nova.gradient, in: Circle())
                     }
                 }
-                .disabled(trimmed.isEmpty || trimmed.count > 1000 || sending)
+                .disabled(trimmed.isEmpty || trimmed.count > 1000 || sending || voiceSending || voiceRecorder.phase == .recording || voiceRecorder.phase == .recorded)
                 .accessibilityLabel(editing != nil ? "Enregistrer" : "Envoyer")
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
@@ -229,6 +272,36 @@ struct CommentsSheet: View {
         await channel.unsubscribe()
     }
 
+    private func toggleVoiceRecording() {
+        if voiceRecorder.phase == .recording {
+            voiceRecorder.stop()
+            return
+        }
+        guard trimmed.isEmpty, editing == nil, replyTo == nil else { return }
+        guard !CallManager.shared.isPresented else {
+            toast.show("Le micro est déjà utilisé par l’appel en cours.", error: true)
+            return
+        }
+        focused = false
+        Task { await voiceRecorder.start() }
+    }
+
+    private func sendVoiceComment() {
+        guard voiceRecorder.phase == .recorded, let file = voiceRecorder.file, !voiceSending else { return }
+        voiceSending = true
+        Task {
+            defer { voiceSending = false }
+            do {
+                let duration = voiceRecorder.elapsed
+                try await API.addVoiceComment(post.id, file: file, duration: duration)
+                voiceRecorder.discard()
+                onCountChange(1)
+                await load()
+                Haptics.success()
+            } catch { toast.error(error) }
+        }
+    }
+
     private func send() {
         let body = trimmed
         guard !body.isEmpty, !sending else { return }
@@ -287,5 +360,48 @@ struct CommentsSheet: View {
                 toast.show("Merci, votre signalement a été envoyé à la modération.")
             } catch { toast.error(error) }
         }
+    }
+}
+
+struct VoiceCommentPlayer: View {
+    let ref: MediaRef
+    let duration: Double
+    @State private var player: AVPlayer?
+    @State private var playing = false
+    @State private var failed = false
+
+    var body: some View {
+        Button {
+            if let player {
+                if playing { player.pause(); playing = false }
+                else { player.play(); playing = true }
+            } else {
+                Task {
+                    do {
+                        let url = try await MediaURLStore.shared.url(for: ref)
+                        let next = AVPlayer(url: url)
+                        player = next
+                        next.play()
+                        playing = true
+                    } catch { failed = true }
+                }
+            }
+        } label: {
+            HStack(spacing: 9) {
+                Image(systemName: failed ? "exclamationmark.triangle.fill" : (playing ? "pause.fill" : "play.fill"))
+                    .font(.system(size: 13, weight: .bold)).frame(width: 28, height: 28)
+                    .background(Nova.cyan.opacity(0.18), in: Circle())
+                Text(failed ? "Audio indisponible" : "Message vocal")
+                    .font(.caption.weight(.semibold)).lineLimit(1)
+                Spacer(minLength: 4)
+                Text(String.clock(duration)).font(.caption2.monospacedDigit())
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .background(Color.white.opacity(0.07), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(failed)
+        .onDisappear { player?.pause() }
     }
 }

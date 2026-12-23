@@ -494,6 +494,9 @@ export type Database = {
           edited_at: string | null
           id: string
           like_count: number
+          media_bucket: string | null
+          media_duration: number | null
+          media_path: string | null
           parent_id: string | null
           post_id: string
           user_id: string
@@ -505,6 +508,9 @@ export type Database = {
           edited_at?: string | null
           id?: string
           like_count?: number
+          media_bucket?: string | null
+          media_duration?: number | null
+          media_path?: string | null
           parent_id?: string | null
           post_id: string
           user_id: string
@@ -515,6 +521,9 @@ export type Database = {
           edited_at?: string | null
           id?: string
           like_count?: number
+          media_bucket?: string | null
+          media_duration?: number | null
+          media_path?: string | null
           parent_id?: string | null
           post_id?: string
           user_id?: string
@@ -862,6 +871,59 @@ export type Database = {
           used_by?: string | null
         }
         Relationships: []
+      }
+      game_history: {
+        Row: {
+          detail: NonNullable<Json>
+          end_reason: string | null
+          finished_at: string
+          game: string
+          id: string
+          participants: string[]
+          results: NonNullable<Json>
+          sequence: number
+          source_id: string
+          source_kind: string
+          started_at: string
+          winner_id: string | null
+        }
+        Insert: {
+          detail?: NonNullable<Json>
+          end_reason?: string | null
+          finished_at?: string
+          game: string
+          id?: string
+          participants: string[]
+          results?: NonNullable<Json>
+          sequence?: number
+          source_id: string
+          source_kind: string
+          started_at: string
+          winner_id?: string | null
+        }
+        Update: {
+          detail?: NonNullable<Json>
+          end_reason?: string | null
+          finished_at?: string
+          game?: string
+          id?: string
+          participants?: string[]
+          results?: NonNullable<Json>
+          sequence?: number
+          source_id?: string
+          source_kind?: string
+          started_at?: string
+          winner_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_history_winner_id_fkey"
+            columns: ["winner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       game_matches: {
         Row: {
@@ -1583,6 +1645,7 @@ export type Database = {
           media_url: string | null
           sender_id: string
           shared_post_id: string | null
+          story_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1598,6 +1661,7 @@ export type Database = {
           media_url?: string | null
           sender_id: string
           shared_post_id?: string | null
+          story_id?: string | null
         }
         Update: {
           body?: string
@@ -1612,6 +1676,7 @@ export type Database = {
           media_url?: string | null
           sender_id?: string
           shared_post_id?: string | null
+          story_id?: string | null
         }
         Relationships: [
           {
@@ -1635,6 +1700,13 @@ export type Database = {
             referencedRelation: "posts"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "messages_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: false
+            referencedRelation: "stories"
+            referencedColumns: ["id"]
+          },
         ]
       }
       notifications: {
@@ -1651,6 +1723,8 @@ export type Database = {
           post_id: string | null
           read: boolean
           room_id: string | null
+          story_id: string | null
+          story_comment_id: string | null
           user_id: string
         }
         ComputedFields: never
@@ -1667,6 +1741,8 @@ export type Database = {
           post_id?: string | null
           read?: boolean
           room_id?: string | null
+          story_id?: string | null
+          story_comment_id?: string | null
           user_id: string
         }
         Update: {
@@ -1682,6 +1758,8 @@ export type Database = {
           post_id?: string | null
           read?: boolean
           room_id?: string | null
+          story_id?: string | null
+          story_comment_id?: string | null
           user_id?: string
         }
         Relationships: [
@@ -1725,6 +1803,20 @@ export type Database = {
             columns: ["room_id"]
             isOneToOne: false
             referencedRelation: "game_rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: false
+            referencedRelation: "stories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_story_comment_id_fkey"
+            columns: ["story_comment_id"]
+            isOneToOne: false
+            referencedRelation: "story_comments"
             referencedColumns: ["id"]
           },
           {
@@ -1989,11 +2081,13 @@ export type Database = {
           media_fit: string
           media_path: string | null
           media_url: string | null
+          photo_tags: Json
           pinned_at: string | null
           publish_at: string | null
           repost_count: number
           show_on_profile: boolean
           source_url: string | null
+          tagged_profile_ids: string[]
           tagged_usernames: string[]
           user_id: string
           view_count: number
@@ -2017,11 +2111,13 @@ export type Database = {
           media_fit?: string
           media_path?: string | null
           media_url?: string | null
+          photo_tags?: Json
           pinned_at?: string | null
           publish_at?: string | null
           repost_count?: number
           show_on_profile?: boolean
           source_url?: string | null
+          tagged_profile_ids?: string[]
           tagged_usernames?: string[]
           user_id: string
           view_count?: number
@@ -2044,11 +2140,13 @@ export type Database = {
           media_fit?: string
           media_path?: string | null
           media_url?: string | null
+          photo_tags?: Json
           pinned_at?: string | null
           publish_at?: string | null
           repost_count?: number
           show_on_profile?: boolean
           source_url?: string | null
+          tagged_profile_ids?: string[]
           tagged_usernames?: string[]
           user_id?: string
           view_count?: number
@@ -2577,6 +2675,148 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "story_highlights_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      story_reply_drafts: {
+        Row: {
+          audio_duration: number | null
+          audio_path: string | null
+          body: string
+          story_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          audio_duration?: number | null
+          audio_path?: string | null
+          body?: string
+          story_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          audio_duration?: number | null
+          audio_path?: string | null
+          body?: string
+          story_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "story_reply_drafts_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: false
+            referencedRelation: "stories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "story_reply_drafts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      story_comments: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          media_bucket: string | null
+          media_duration: number | null
+          media_path: string | null
+          story_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          media_bucket?: string | null
+          media_duration?: number | null
+          media_path?: string | null
+          story_id: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          media_bucket?: string | null
+          media_duration?: number | null
+          media_path?: string | null
+          story_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "story_comments_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: false
+            referencedRelation: "stories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "story_comments_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      story_replies: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          story_id: string
+          story_owner_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          story_id: string
+          story_owner_id?: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          story_id?: string
+          story_owner_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "story_replies_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: false
+            referencedRelation: "stories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "story_replies_story_owner_id_fkey"
+            columns: ["story_owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "story_replies_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -3188,6 +3428,10 @@ export type Database = {
       profile_stats: {
         Args: { p_days?: number; p_profile: string }
         Returns: Json
+      }
+      record_solo_game_history: {
+        Args: { p_detail?: Json; p_game: string; p_score: number; p_source_id: string }
+        Returns: string
       }
       record_post_share: { Args: { p_post: string }; Returns: undefined }
       record_post_view: { Args: { target: string }; Returns: undefined }

@@ -67,6 +67,44 @@ nonisolated struct GameMatch: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+nonisolated struct GameHistoryResult: Codable, Hashable, Sendable, Identifiable {
+    let userId: UUID
+    let seat: Int
+    let score: Double
+    let points: Double
+    let result: String
+    var id: UUID { userId }
+    enum CodingKeys: String, CodingKey {
+        case seat, score, points, result
+        case userId = "user_id"
+    }
+}
+
+/// Immutable per-match snapshot shared to participants and synchronized by Postgres.
+nonisolated struct GameHistoryEntry: Codable, Hashable, Sendable, Identifiable {
+    let id: UUID
+    let sourceKind: String
+    let sourceId: UUID
+    let sequence: Int
+    let game: String
+    let startedAt: Date
+    let finishedAt: Date
+    let winnerId: UUID?
+    let endReason: String?
+    let participants: [UUID]
+    let results: [GameHistoryResult]
+    let detail: JSONValue
+    enum CodingKeys: String, CodingKey {
+        case id, sequence, game, participants, results, detail
+        case sourceKind = "source_kind"
+        case sourceId = "source_id"
+        case startedAt = "started_at"
+        case finishedAt = "finished_at"
+        case winnerId = "winner_id"
+        case endReason = "end_reason"
+    }
+}
+
 nonisolated struct GameMove: Encodable, Sendable {
     var cell: Int?
     var col: Int?
@@ -111,6 +149,27 @@ extension API {
             .in("status", values: ["invited", "active"])
             .order("last_move_at", ascending: false).limit(20).execute().value
         return rows.filter(\.isOpen)
+    }
+
+    static func recordSoloGame(_ game: String, score: Int, detail: JSONValue = .object([:])) async throws {
+        struct P: Encodable {
+            let p_source_id: UUID
+            let p_game: String
+            let p_score: Int
+            let p_detail: JSONValue
+        }
+        try await db.rpc("record_solo_game_history", params: P(p_source_id: UUID(), p_game: game, p_score: score, p_detail: detail)).execute()
+    }
+
+    /// RLS returns only durable history rows that contain the signed-in account as a participant.
+    static func gameHistory(game: String? = nil, limit: Int = 100) async throws -> [GameHistoryEntry] {
+        let uid = try me().uuidString
+        var query = db.from("game_history").select()
+            .contains("participants", value: [uid])
+            .order("finished_at", ascending: false)
+            .limit(max(1, min(limit, 200)))
+        if let game { query = query.eq("game", value: game) }
+        return try await query.execute().value
     }
 
     static func pendingGameInvites() async throws -> [GameMatch] {

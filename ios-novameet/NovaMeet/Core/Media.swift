@@ -60,7 +60,15 @@ enum MediaService {
         return try await upload(data: data, ext: ext, contentType: type, isPrivate: isPrivate)
     }
 
-    /// Best-effort removal of a stored file (after deleting the row that referenced it).
+    /// Removal for privacy-sensitive delete flows. Unlike `remove`, this only reports success
+    /// after Storage confirms the object deletion, so callers can keep the DB reference and offer retry.
+    static func removeRequired(_ ref: MediaRef) async throws {
+        guard let path = ref.path else { return }
+        _ = try await Supa.client.storage.from(ref.bucket).remove(paths: [path])
+        await MediaURLStore.shared.forget(ref)
+    }
+
+    /// Best-effort cleanup for rollback after a failed upload/insert.
     static func remove(_ ref: MediaRef) async {
         guard let path = ref.path else { return }
         _ = try? await Supa.client.storage.from(ref.bucket).remove(paths: [path])

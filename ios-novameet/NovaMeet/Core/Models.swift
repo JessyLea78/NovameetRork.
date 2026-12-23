@@ -54,6 +54,101 @@ nonisolated struct Profile: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+nonisolated struct ResolvedMention: Hashable, Sendable {
+    let username: String
+    let profileId: UUID
+}
+
+/// Resolves only exact, explicitly selected @username tokens. This is deliberately the same
+/// boundary rule as the server trigger; similar prefixes and hand-typed unknown handles do not tag.
+nonisolated enum MentionSelection {
+    static func resolve(_ text: String, selectedProfiles: [String: UUID]) -> [ResolvedMention] {
+        guard !text.isEmpty, !selectedProfiles.isEmpty,
+              let regex = try? NSRegularExpression(pattern: "(?:^|[^A-Za-z0-9_.])@([A-Za-z0-9_.]{2,30})(?=$|[^A-Za-z0-9_.])") else { return [] }
+        let ns = text as NSString
+        let matches = regex.matches(in: text, range: NSRange(location: 0, length: ns.length))
+        var seen = Set<UUID>()
+        return matches.compactMap { match in
+            guard match.numberOfRanges > 1 else { return nil }
+            let username = ns.substring(with: match.range(at: 1))
+            guard let profileId = selectedProfiles[username.lowercased()], seen.insert(profileId).inserted else { return nil }
+            return ResolvedMention(username: username.lowercased(), profileId: profileId)
+        }
+    }
+}
+
+nonisolated struct PostPhotoTag: Codable, Hashable, Sendable, Identifiable {
+    let profileId: UUID
+    let x: Double
+    let y: Double
+    var id: UUID { profileId }
+    enum CodingKeys: String, CodingKey {
+        case x, y
+        case profileId = "profile_id"
+    }
+    var isNormalized: Bool { (0...1).contains(x) && (0...1).contains(y) }
+}
+
+/// Maps normalized source-image coordinates to/from the visible preview/feed frame,
+/// accounting for aspect-fit letterboxing and aspect-fill cropping.
+nonisolated enum PhotoTagPlacement {
+    static func point(x: Double, y: Double, mediaAspect: Double, frame: CGSize, fill: Bool) -> CGPoint? {
+        guard frame.width > 0, frame.height > 0, mediaAspect > 0 else { return nil }
+        let frameAspect = Double(frame.width / frame.height)
+        var fractionX = 1.0, fractionY = 1.0, offsetX = 0.0, offsetY = 0.0
+        if fill {
+            if mediaAspect > frameAspect {
+                fractionX = frameAspect / mediaAspect
+                offsetX = (1 - fractionX) / 2
+            } else if mediaAspect < frameAspect {
+                fractionY = mediaAspect / frameAspect
+                offsetY = (1 - fractionY) / 2
+            }
+        } else {
+            if mediaAspect > frameAspect {
+                fractionY = frameAspect / mediaAspect
+                offsetY = (1 - fractionY) / 2
+            } else if mediaAspect < frameAspect {
+                fractionX = mediaAspect / frameAspect
+                offsetX = (1 - fractionX) / 2
+            }
+        }
+        let px = fill ? (x - offsetX) / fractionX : offsetX + x * fractionX
+        let py = fill ? (y - offsetY) / fractionY : offsetY + y * fractionY
+        guard (0...1).contains(px), (0...1).contains(py) else { return nil }
+        return CGPoint(x: frame.width * px, y: frame.height * py)
+    }
+
+    static func coordinates(at point: CGPoint, mediaAspect: Double, frame: CGSize, fill: Bool) -> (x: Double, y: Double)? {
+        guard frame.width > 0, frame.height > 0, mediaAspect > 0 else { return nil }
+        let px = Double(point.x / frame.width), py = Double(point.y / frame.height)
+        guard (0...1).contains(px), (0...1).contains(py) else { return nil }
+        let frameAspect = Double(frame.width / frame.height)
+        var fractionX = 1.0, fractionY = 1.0, offsetX = 0.0, offsetY = 0.0
+        if fill {
+            if mediaAspect > frameAspect {
+                fractionX = frameAspect / mediaAspect
+                offsetX = (1 - fractionX) / 2
+            } else if mediaAspect < frameAspect {
+                fractionY = mediaAspect / frameAspect
+                offsetY = (1 - fractionY) / 2
+            }
+        } else {
+            if mediaAspect > frameAspect {
+                fractionY = frameAspect / mediaAspect
+                offsetY = (1 - fractionY) / 2
+            } else if mediaAspect < frameAspect {
+                fractionX = mediaAspect / frameAspect
+                offsetX = (1 - fractionX) / 2
+            }
+        }
+        let x = fill ? offsetX + px * fractionX : (px - offsetX) / fractionX
+        let y = fill ? offsetY + py * fractionY : (py - offsetY) / fractionY
+        guard (0...1).contains(x), (0...1).contains(y) else { return nil }
+        return (x, y)
+    }
+}
+
 nonisolated struct Post: Codable, Identifiable, Hashable, Sendable {
     let id: UUID
     let userId: UUID
@@ -79,6 +174,8 @@ nonisolated struct Post: Codable, Identifiable, Hashable, Sendable {
     /// Publication épinglée en tête du profil (date d'épinglage) et qui peut commenter.
     var pinnedAt: Date? = nil
     var commentsPolicy: String? = nil
+    var photoTags: [PostPhotoTag]? = nil
+    var taggedProfileIds: [UUID]? = nil
     /// Carousel items loaded separately (one grouped query via PostEngagement), not a posts column.
     var mediaList: [PostMedia]? = nil
 
@@ -86,6 +183,8 @@ nonisolated struct Post: Codable, Identifiable, Hashable, Sendable {
         case id, kind, caption, hashtags, visibility, author
         case pinnedAt = "pinned_at"
         case commentsPolicy = "comments_policy"
+        case photoTags = "photo_tags"
+        case taggedProfileIds = "tagged_profile_ids"
         case userId = "user_id"
         case mediaUrl = "media_url"
         case mediaPath = "media_path"
@@ -129,11 +228,13 @@ nonisolated struct PostInsert: Encodable, Sendable {
     let mediaBucket: String
     let hashtags: [String]
     let taggedUsernames: [String]
+    let taggedProfileIds: [UUID]
     let visibility: String
     let allowDownload: Bool
     var showOnProfile: Bool = true
     var mediaFit: String = "original"
     var mediaAspect: Double? = nil
+    var photoTags: [PostPhotoTag] = []
 
     enum CodingKeys: String, CodingKey {
         case kind, caption, hashtags, visibility
@@ -142,10 +243,21 @@ nonisolated struct PostInsert: Encodable, Sendable {
         case mediaPath = "media_path"
         case mediaBucket = "media_bucket"
         case taggedUsernames = "tagged_usernames"
+        case taggedProfileIds = "tagged_profile_ids"
         case allowDownload = "allow_download"
         case showOnProfile = "show_on_profile"
         case mediaFit = "media_fit"
         case mediaAspect = "media_aspect"
+        case photoTags = "photo_tags"
+    }
+}
+
+nonisolated struct PostPhotoTagsUpdate: Encodable, Sendable {
+    let taggedProfileIds: [UUID]
+    let photoTags: [PostPhotoTag]
+    enum CodingKeys: String, CodingKey {
+        case taggedProfileIds = "tagged_profile_ids"
+        case photoTags = "photo_tags"
     }
 }
 
@@ -327,6 +439,9 @@ nonisolated struct Comment: Codable, Identifiable, Hashable, Sendable {
     var parentId: UUID? = nil
     var likeCount: Int? = nil
     var editedAt: Date? = nil
+    var mediaPath: String? = nil
+    var mediaBucket: String? = nil
+    var mediaDuration: Double? = nil
     enum CodingKeys: String, CodingKey {
         case id, body, author
         case postId = "post_id"
@@ -335,6 +450,55 @@ nonisolated struct Comment: Codable, Identifiable, Hashable, Sendable {
         case parentId = "parent_id"
         case likeCount = "like_count"
         case editedAt = "edited_at"
+        case mediaPath = "media_path"
+        case mediaBucket = "media_bucket"
+        case mediaDuration = "media_duration"
+    }
+    var audio: MediaRef? {
+        guard mediaPath != nil, let mediaBucket else { return nil }
+        return MediaRef(bucket: mediaBucket, path: mediaPath, publicURL: nil)
+    }
+}
+
+nonisolated struct StoryComment: Codable, Identifiable, Hashable, Sendable {
+    let id: UUID
+    let storyId: UUID
+    let userId: UUID
+    var body: String
+    let createdAt: Date
+    var author: Profile?
+    var mediaPath: String? = nil
+    var mediaBucket: String? = nil
+    var mediaDuration: Double? = nil
+    enum CodingKeys: String, CodingKey {
+        case id, body, author
+        case storyId = "story_id"
+        case userId = "user_id"
+        case createdAt = "created_at"
+        case mediaPath = "media_path"
+        case mediaBucket = "media_bucket"
+        case mediaDuration = "media_duration"
+    }
+    var audio: MediaRef? {
+        guard mediaPath != nil, let mediaBucket else { return nil }
+        return MediaRef(bucket: mediaBucket, path: mediaPath, publicURL: nil)
+    }
+}
+
+nonisolated struct StoryCommentInsert: Encodable, Sendable {
+    let storyId: UUID
+    let userId: UUID
+    let body: String
+    var mediaPath: String? = nil
+    var mediaBucket: String? = nil
+    var mediaDuration: Double? = nil
+    enum CodingKeys: String, CodingKey {
+        case body
+        case storyId = "story_id"
+        case userId = "user_id"
+        case mediaPath = "media_path"
+        case mediaBucket = "media_bucket"
+        case mediaDuration = "media_duration"
     }
 }
 
@@ -343,11 +507,17 @@ nonisolated struct CommentInsert: Encodable, Sendable {
     let userId: UUID
     let body: String
     var parentId: UUID? = nil
+    var mediaPath: String? = nil
+    var mediaBucket: String? = nil
+    var mediaDuration: Double? = nil
     enum CodingKeys: String, CodingKey {
         case body
         case postId = "post_id"
         case userId = "user_id"
         case parentId = "parent_id"
+        case mediaPath = "media_path"
+        case mediaBucket = "media_bucket"
+        case mediaDuration = "media_duration"
     }
 }
 
@@ -546,6 +716,8 @@ nonisolated struct Message: Codable, Identifiable, Hashable, Sendable {
     var mediaDuration: Double? = nil
     let createdAt: Date
     var sharedPostId: UUID? = nil
+    var storyId: UUID? = nil
+    var retractedAt: Date? = nil
     enum CodingKeys: String, CodingKey {
         case id, body
         case conversationId = "conversation_id"
@@ -558,6 +730,8 @@ nonisolated struct Message: Codable, Identifiable, Hashable, Sendable {
         case mediaDuration = "media_duration"
         case createdAt = "created_at"
         case sharedPostId = "shared_post_id"
+        case storyId = "story_id"
+        case retractedAt = "retracted_at"
     }
     var media: MediaRef? {
         guard mediaPath != nil || mediaUrl != nil else { return nil }
@@ -582,6 +756,7 @@ nonisolated struct MessageInsert: Encodable, Sendable {
     var mediaThumbPath: String? = nil
     var mediaDuration: Double? = nil
     var sharedPostId: UUID? = nil
+    var storyId: UUID? = nil
     enum CodingKeys: String, CodingKey {
         case body
         case conversationId = "conversation_id"
@@ -592,6 +767,60 @@ nonisolated struct MessageInsert: Encodable, Sendable {
         case mediaThumbPath = "media_thumb_path"
         case mediaDuration = "media_duration"
         case sharedPostId = "shared_post_id"
+        case storyId = "story_id"
+    }
+}
+
+nonisolated struct StoryReply: Codable, Identifiable, Hashable, Sendable {
+    let id: UUID
+    let storyId: UUID
+    let userId: UUID
+    let body: String
+    let createdAt: Date
+    let storyOwnerId: UUID
+    enum CodingKeys: String, CodingKey {
+        case id, body
+        case storyId = "story_id"
+        case userId = "user_id"
+        case createdAt = "created_at"
+        case storyOwnerId = "story_owner_id"
+    }
+}
+
+nonisolated struct StoryReplyDraftServerRow: Decodable, Sendable {
+    let body: String
+    let audioPath: String?
+    let audioDuration: Double?
+    enum CodingKeys: String, CodingKey {
+        case body
+        case audioPath = "audio_path"
+        case audioDuration = "audio_duration"
+    }
+}
+
+nonisolated struct StoryReplyDraftServerUpsert: Encodable, Sendable {
+    let userId: UUID
+    let storyId: UUID
+    let body: String
+    let audioPath: String?
+    let audioDuration: Double?
+    let updatedAt: Date
+    enum CodingKeys: String, CodingKey {
+        case body
+        case userId = "user_id"
+        case storyId = "story_id"
+        case audioPath = "audio_path"
+        case audioDuration = "audio_duration"
+        case updatedAt = "updated_at"
+    }
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(userId, forKey: .userId)
+        try container.encode(storyId, forKey: .storyId)
+        try container.encode(body, forKey: .body)
+        try container.encode(audioPath, forKey: .audioPath)
+        try container.encode(audioDuration, forKey: .audioDuration)
+        try container.encode(updatedAt, forKey: .updatedAt)
     }
 }
 
@@ -614,6 +843,8 @@ nonisolated struct AppNotification: Codable, Identifiable, Hashable, Sendable {
     let matchId: UUID?
     let roomId: UUID?
     let liveId: UUID?
+    var storyId: UUID? = nil
+    var storyCommentId: UUID? = nil
     let createdAt: Date
     var actor: Profile?
     enum CodingKeys: String, CodingKey {
@@ -625,6 +856,8 @@ nonisolated struct AppNotification: Codable, Identifiable, Hashable, Sendable {
         case matchId = "match_id"
         case roomId = "room_id"
         case liveId = "live_id"
+        case storyId = "story_id"
+        case storyCommentId = "story_comment_id"
         case createdAt = "created_at"
     }
 }

@@ -57,7 +57,7 @@ struct MediaEditorView: View {
     private var isStory: Bool { purpose == .story }
     private var clipLength: Double {
         if draft.isVideo { return isStory ? max(1, trimEnd - trimStart) : (duration ?? 0) }
-        return photoSeconds
+        return photoSeconds == 0 ? max(1, musicLength - musicStart) : photoSeconds
     }
     private var musicPreviewKey: String {
         "\(music?.url ?? music?.path ?? "")|\(musicStart)|\(clipLength)"
@@ -317,7 +317,11 @@ struct MediaEditorView: View {
                         withAnimation(.spring(response: 0.3)) { showLooks = false; showMusicPanel.toggle() }
                     }
                 }
-                if draft.isVideo && music == nil {
+                if !draft.isVideo {
+                    tool("timer", "Durée de la story photo", active: showMusicPanel) {
+                        withAnimation(.spring(response: 0.3)) { showLooks = false; showMusicPanel.toggle() }
+                    }
+                } else if music == nil {
                     tool("timeline.selection", "Découper la vidéo", active: showMusicPanel) {
                         withAnimation(.spring(response: 0.3)) { showLooks = false; showMusicPanel.toggle() }
                     }
@@ -441,7 +445,7 @@ struct MediaEditorView: View {
     private var panelHeight: CGFloat {
         var rows = 0
         if music != nil { rows += 2 + (musicLength > clipLength + 0.5 ? 1 : 0) }
-        if draft.isVideo { rows += (music != nil ? 1 : 0) + ((duration ?? 0) > 1.5 ? 2 : 0) } else if music != nil { rows += 1 }
+        if draft.isVideo { rows += (music != nil ? 1 : 0) + ((duration ?? 0) > 1.5 ? 2 : 0) } else { rows += 1 }
         return CGFloat(rows) * 40 + 36
     }
 

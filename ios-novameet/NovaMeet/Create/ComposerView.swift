@@ -69,6 +69,11 @@ struct ComposerView: View {
     @State private var carouselItems: [PhotosPickerItem] = []
     @State private var showCarouselPicker = false
     @State private var savingDraft = false
+    @State private var mentionSuggestions: [Profile] = []
+    @State private var selectedMentionProfiles: [String: UUID] = [:]
+    @State private var selectedMentionProfileDetails: [UUID: Profile] = [:]
+    @State private var photoTags: [PostPhotoTag] = []
+    @State private var pendingPhotoTag: UUID?
 
     init(draft: ComposeDraft, visibility: String, hashtags: String, onDone: @escaping () -> Void) {
         self.draft = draft
@@ -100,6 +105,9 @@ struct ComposerView: View {
                     preview
                     if draft.kind != .story {
                         captionEditor
+                        if !mentionSuggestions.isEmpty {
+                            mentionSuggestionsView
+                        }
                         let tags = extractHashtags(caption)
                         let mentions = extractMentions(caption)
                         if !tags.isEmpty || !mentions.isEmpty {
@@ -110,6 +118,7 @@ struct ComposerView: View {
                                 }
                             }
                         }
+                        if draft.kind == .photo { photoTaggingSection }
                         if draft.kind == .photo || draft.kind == .video { framingPicker }
                         Picker("Visibilité", selection: $visibility) {
                             Label("Public", systemImage: "globe").tag("public")
@@ -177,6 +186,7 @@ struct ComposerView: View {
         .navigationBarBackButtonHidden(publishing)
         .photosPicker(isPresented: $showCarouselPicker, selection: $carouselItems, maxSelectionCount: 10, matching: .any(of: [.images, .videos]), preferredItemEncoding: .compatible)
         .onChange(of: carouselItems) { _, items in loadCarousel(items) }
+        .task(id: mentionQuery) { await refreshMentionSuggestions() }
     }
 
     private var carouselSection: some View {
@@ -319,6 +329,39 @@ struct ComposerView: View {
             }
             .frame(width: frame.width, height: frame.height)
             .clipped()
+            .overlay {
+                GeometryReader { tagArea in
+                    ZStack {
+                        ForEach(photoTags) { tag in
+                            if let profile = selectedMentionProfileDetails[tag.profileId],
+                               let point = PhotoTagPlacement.point(
+                                x: tag.x, y: tag.y,
+                                mediaAspect: framing == .crop ? Double(cropRatio.rawValue) : Double(natural),
+                                frame: tagArea.size, fill: framing == .fill) {
+                                Button { pendingPhotoTag = tag.profileId } label: {
+                                    Text("@\(profile.username)")
+                                        .font(.caption.weight(.bold)).foregroundStyle(.white)
+                                        .padding(.horizontal, 9).padding(.vertical, 6)
+                                        .background(.black.opacity(0.72), in: Capsule())
+                                        .overlay(Capsule().strokeBorder(.white.opacity(0.75), lineWidth: 1))
+                                }
+                                .buttonStyle(.plain)
+                                .position(point)
+                            }
+                        }
+                        if let pendingPhotoTag {
+                            Color.clear.contentShape(Rectangle())
+                                .onTapGesture(coordinateSpace: .local) { point in
+                                    guard let coordinates = PhotoTagPlacement.coordinates(
+                                        at: point,
+                                        mediaAspect: framing == .crop ? Double(cropRatio.rawValue) : Double(natural),
+                                        frame: tagArea.size, fill: framing == .fill) else { return }
+                                    placePhotoTag(pendingPhotoTag, x: coordinates.x, y: coordinates.y)
+                                }
+                        }
+                    }
+                }
+            }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { previewSize = $0 }
         .aspectRatio(ratio, contentMode: .fit)
@@ -327,6 +370,65 @@ struct ComposerView: View {
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.12)))
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: framing)
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: cropRatio)
+    }
+
+    private var photoTaggingSection: some View {
+        let candidates = selectedMentionProfileDetails.values.sorted { $0.username.localizedCaseInsensitiveCompare($1.username) == .orderedAscending }
+        return VStack(alignment: .leading, spacing: 10) {
+            Label("Marquer sur la photo", systemImage: "person.crop.circle.badge.plus")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+            Text("Sélectionnez un profil avec @ dans la légende, puis touchez sa position sur la photo. Les Stories ne sont pas concernées.")
+                .font(.caption).foregroundStyle(Nova.secondary)
+            if candidates.isEmpty {
+                Text("Aucun profil sélectionné pour le moment.")
+                    .font(.caption).foregroundStyle(Nova.secondary)
+            } else {
+                ForEach(candidates) { profile in
+                    HStack(spacing: 8) {
+                        Button {
+                            pendingPhotoTag = profile.id
+                        } label: {
+                            HStack(spacing: 8) {
+                                Avatar(url: profile.avatarURL, name: profile.name, size: 28)
+                                Text("@\(profile.username)").font(.caption.weight(.semibold))
+                                Spacer()
+                                if photoTags.contains(where: { $0.profileId == profile.id }) {
+                                    Text("Placé").font(.caption2.weight(.bold)).foregroundStyle(Nova.mint)
+                                } else {
+                                    Image(systemName: "hand.tap").foregroundStyle(Nova.cyan)
+                                }
+                            }
+                            .foregroundStyle(.white).padding(8)
+                            .background(pendingPhotoTag == profile.id ? Nova.cyan.opacity(0.18) : Color.white.opacity(0.06), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        if photoTags.contains(where: { $0.profileId == profile.id }) {
+                            Button {
+                                photoTags.removeAll { $0.profileId == profile.id }
+                                if pendingPhotoTag == profile.id { pendingPhotoTag = nil }
+                            } label: {
+                                Image(systemName: "xmark.circle.fill").foregroundStyle(Nova.secondary)
+                            }
+                            .accessibilityLabel("Retirer le marquage de @\(profile.username)")
+                        }
+                    }
+                }
+            }
+            if pendingPhotoTag != nil {
+                Label("Touchez la photo pour placer le nom.", systemImage: "hand.tap")
+                    .font(.caption.weight(.semibold)).foregroundStyle(Nova.cyan)
+            }
+        }
+        .padding(12)
+        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func placePhotoTag(_ profileId: UUID, x: Double, y: Double) {
+        guard (0...1).contains(x), (0...1).contains(y) else { return }
+        let tag = PostPhotoTag(profileId: profileId, x: x, y: y)
+        photoTags.removeAll { $0.profileId == profileId }
+        photoTags.append(tag)
+        pendingPhotoTag = nil
     }
 
     private var cropGrid: some View {
@@ -420,6 +522,82 @@ struct ComposerView: View {
         .glass(20)
     }
 
+    private var mentionTokenRange: Range<String.Index>? {
+        guard draft.kind != .story, let at = caption.lastIndex(of: "@") else { return nil }
+        let suffix = caption[caption.index(after: at)..<caption.endIndex]
+        guard suffix.allSatisfy(isMentionCharacter) else { return nil }
+        if at > caption.startIndex {
+            let previous = caption[caption.index(before: at)]
+            guard previous.isWhitespace || "([{\"'".contains(previous) else { return nil }
+        }
+        return at..<caption.endIndex
+    }
+
+    private var mentionQuery: String? {
+        guard let range = mentionTokenRange else { return nil }
+        return String(caption[range].dropFirst())
+    }
+
+    private func isMentionCharacter(_ character: Character) -> Bool {
+        character.isLetter || character.isNumber || character == "_" || character == "."
+    }
+
+    private var mentionSuggestionsView: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(mentionSuggestions) { profile in
+                Button { insertMention(profile) } label: {
+                    HStack(spacing: 10) {
+                        Avatar(url: profile.avatarURL, name: profile.name, size: 36)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("@\(profile.username)").font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                            Text(profile.name).font(.caption).foregroundStyle(Nova.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "arrow.turn.down.left").font(.caption.weight(.bold)).foregroundStyle(Nova.cyan)
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 7)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(8)
+        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func refreshMentionSuggestions() async {
+        guard draft.kind != .story, let query = mentionQuery, !query.isEmpty else {
+            mentionSuggestions = []
+            return
+        }
+        do {
+            try await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            let profiles = try await API.searchProfiles(query)
+            guard !Task.isCancelled else { return }
+            let needle = query.lowercased()
+            mentionSuggestions = Array(profiles.filter { profile in
+                guard profile.id != session.userId else { return false }
+                let names = [profile.username, profile.name, profile.firstName ?? "", profile.lastName ?? ""]
+                return names.contains { $0.localizedCaseInsensitiveContains(needle) }
+            }.prefix(6))
+        } catch {
+            if !Task.isCancelled { mentionSuggestions = [] }
+        }
+    }
+
+    private func insertMention(_ profile: Profile) {
+        guard let range = mentionTokenRange else { return }
+        caption.replaceSubrange(range, with: "@\(profile.username) ")
+        selectedMentionProfiles[profile.username.lowercased()] = profile.id
+        selectedMentionProfileDetails[profile.id] = profile
+        mentionSuggestions = []
+    }
+
+    private func selectedMentions(in text: String) -> [ResolvedMention] {
+        MentionSelection.resolve(text, selectedProfiles: selectedMentionProfiles)
+    }
+
     private func chip(_ text: String) -> some View {
         Text(text).font(.caption.weight(.semibold)).foregroundStyle(Nova.cyan)
             .padding(.horizontal, 10).padding(.vertical, 6)
@@ -509,6 +687,11 @@ struct ComposerView: View {
 
     @discardableResult
     private func createPost(uid: UUID, kind: String, text: String, media: MediaService.Uploaded?, aspect: Double?) async throws -> UUID {
+        let resolvedMentions = selectedMentions(in: text)
+        let photoTaggedIds = kind == "photo" ? photoTags.map(\.profileId) : []
+        let allSelectedIds = Array(Set(resolvedMentions.map(\.profileId) + photoTaggedIds)).sorted { $0.uuidString < $1.uuidString }
+        let photoTaggedNames = photoTaggedIds.compactMap { selectedMentionProfileDetails[$0]?.username }
+        let allSelectedNames = Array(Set(resolvedMentions.map(\.username) + photoTaggedNames)).sorted()
         try await API.createPost(PostInsert(
             userId: uid,
             kind: kind,
@@ -517,13 +700,15 @@ struct ComposerView: View {
             mediaPath: media?.path,
             mediaBucket: media?.bucket ?? Supa.mediaBucket,
             hashtags: extractHashtags(text),
-            taggedUsernames: extractMentions(text),
+            taggedUsernames: allSelectedNames,
+            taggedProfileIds: allSelectedIds,
             visibility: visibility,
             allowDownload: kind == "text" ? false : allowDownload,
             showOnProfile: showOnProfile,
             // A cropped photo is published as its own (new) original shape.
             mediaFit: framing == .crop ? "original" : framing.rawValue,
-            mediaAspect: aspect.map { min(max($0, 0.2), 5) }
+            mediaAspect: aspect.map { min(max($0, 0.2), 5) },
+            photoTags: kind == "photo" ? photoTags : []
         ))
     }
 }

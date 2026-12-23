@@ -19,7 +19,7 @@ enum API {
     /// couvre tous les champs optionnels lus par l'app. Post exige ses compteurs/hashtags/
     /// visibilité ; `tagged_usernames` et autres colonnes serveur inutilisées ne sont plus ramenées.
     static let profileSelect = "id,username,first_name,last_name,display_name,bio,avatar_url,banner_url,country,city,language,timezone,spoken_languages,learning_languages,profile_music,show_location,is_private,is_verified,invisible,created_at"
-    static let postColumns = "id,user_id,kind,caption,media_url,media_path,media_bucket,hashtags,visibility,allow_download,like_count,comment_count,view_count,created_at,show_on_profile,media_fit,media_aspect,pinned_at,comments_policy"
+    static let postColumns = "id,user_id,kind,caption,media_url,media_path,media_bucket,hashtags,visibility,allow_download,like_count,comment_count,view_count,created_at,show_on_profile,media_fit,media_aspect,pinned_at,comments_policy,photo_tags,tagged_profile_ids"
     /// Explicit foreign key: likes/saves also link posts to profiles, so a bare `profiles(*)` is ambiguous (PGRST201).
     static let postSelect = "\(postColumns), author:profiles!posts_user_id_fkey(\(profileSelect))"
 
@@ -133,6 +133,21 @@ enum API {
         return id
     }
 
+    static func updatePhotoTags(post: UUID, taggedProfileIds: [UUID], photoTags: [PostPhotoTag]) async throws {
+        let uid = try me()
+        guard taggedProfileIds.count <= 100, photoTags.count <= 20,
+              Set(taggedProfileIds).count == taggedProfileIds.count,
+              Set(photoTags.map(\.profileId)).count == photoTags.count,
+              photoTags.allSatisfy(\.isNormalized),
+              photoTags.allSatisfy({ taggedProfileIds.contains($0.profileId) }) else {
+            throw NovaError("Marquages photo invalides.")
+        }
+        let rows: [IdRow] = try await db.from("posts").update(PostPhotoTagsUpdate(taggedProfileIds: taggedProfileIds, photoTags: photoTags))
+            .eq("id", value: post.uuidString).eq("user_id", value: uid.uuidString).eq("kind", value: "photo")
+            .select("id").execute().value
+        guard rows.first != nil else { throw NovaError("Publication introuvable ou marquages non modifiables.") }
+    }
+
     /// Carousel items for many posts in ONE query (grouped by post id, ordered by position).
     static func postMedia(for ids: [UUID]) async throws -> [UUID: [PostMedia]] {
         guard !ids.isEmpty else { return [:] }
@@ -211,19 +226,57 @@ enum API {
     // `profiles` est joignable depuis `comments` par plusieurs chemins : sans indication de
     // contrainte, PostgREST renvoie PGRST201 (« ambiguous embedding »). Même correctif que
     // pour les posts : on nomme la clé étrangère `comments_user_id_fkey`.
+    private static var commentSelect: String {
+        "id,post_id,user_id,body,created_at,parent_id,like_count,edited_at,media_path,media_bucket,media_duration, author:profiles!comments_user_id_fkey(\(profileSelect))"
+    }
+    private static var legacyCommentSelect: String {
+        "id,post_id,user_id,body,created_at,parent_id,like_count,edited_at, author:profiles!comments_user_id_fkey(\(profileSelect))"
+    }
+
     static func comments(_ post: UUID) async throws -> [Comment] {
-        try await db.from("comments").select("id,post_id,user_id,body,created_at,parent_id,like_count,edited_at, author:profiles!comments_user_id_fkey(\(profileSelect))").eq("post_id", value: post.uuidString)
-            .order("created_at", ascending: true).limit(200).execute().value
+        do {
+            return try await db.from("comments").select(commentSelect).eq("post_id", value: post.uuidString)
+                .order("created_at", ascending: true).limit(200).execute().value
+        } catch {
+            guard ServerFeature.isMissingColumn(String(describing: error), column: "media_path") else { throw error }
+            return try await db.from("comments").select(legacyCommentSelect).eq("post_id", value: post.uuidString)
+                .order("created_at", ascending: true).limit(200).execute().value
+        }
     }
 
     static func comment(_ id: UUID) async throws -> Comment? {
-        let rows: [Comment] = try await db.from("comments").select("id,post_id,user_id,body,created_at,parent_id,like_count,edited_at, author:profiles!comments_user_id_fkey(\(profileSelect))")
-            .eq("id", value: id.uuidString).limit(1).execute().value
-        return rows.first
+        do {
+            let rows: [Comment] = try await db.from("comments").select(commentSelect)
+                .eq("id", value: id.uuidString).limit(1).execute().value
+            return rows.first
+        } catch {
+            guard ServerFeature.isMissingColumn(String(describing: error), column: "media_path") else { throw error }
+            let rows: [Comment] = try await db.from("comments").select(legacyCommentSelect)
+                .eq("id", value: id.uuidString).limit(1).execute().value
+            return rows.first
+        }
     }
 
     static func addComment(_ post: UUID, body: String, parent: UUID? = nil) async throws {
         try await db.from("comments").insert(CommentInsert(postId: post, userId: try me(), body: body, parentId: parent)).execute()
+    }
+
+    /// Adds a voice comment to an ordinary post; audio is private and governed by post visibility.
+    static func addVoiceComment(_ post: UUID, file: URL, duration: Double) async throws {
+        let uid = try me()
+        guard duration >= 0.5, duration <= 60 else { throw NovaError("Durée de commentaire vocal invalide.") }
+        let data = try Data(contentsOf: file)
+        guard !data.isEmpty, data.count <= 20 * 1024 * 1024 else { throw NovaError("Le commentaire vocal dépasse la taille autorisée.") }
+        let uploaded = try await MediaService.upload(data: data, ext: "m4a", contentType: "audio/mp4",
+                                                     isPrivate: true, subfolder: "comment-audio")
+        do {
+            try await db.from("comments").insert(CommentInsert(postId: post, userId: uid,
+                body: "🎤 Commentaire vocal", mediaPath: uploaded.path,
+                mediaBucket: uploaded.bucket, mediaDuration: duration)).execute()
+        } catch {
+            await MediaService.remove(MediaRef(bucket: uploaded.bucket, path: uploaded.path, publicURL: nil))
+            throw error
+        }
     }
 
     static func editComment(_ id: UUID, body: String) async throws {
@@ -232,7 +285,26 @@ enum API {
     }
 
     static func deleteComment(_ id: UUID) async throws {
-        try await db.from("comments").delete().eq("id", value: id.uuidString).execute()
+        guard let root = try await comment(id) else { throw NovaError("Commentaire introuvable.") }
+        let attached: [Comment]
+        if root.parentId == nil {
+            let all = try await comments(root.postId)
+            attached = all.filter { $0.id == root.id || $0.parentId == root.id }
+        } else {
+            attached = [root]
+        }
+        // Do not cascade-delete DB rows when any referenced private recording could not be
+        // removed; the author/owner can retry while the DB references still identify the object.
+        for item in attached {
+            if let ref = item.audio { try await MediaService.removeRequired(ref) }
+        }
+        do {
+            try await db.from("comments").delete().eq("id", value: id.uuidString).execute()
+        } catch {
+            // A DELETE is idempotent: retry once if the server committed but the response was lost.
+            try await Task.sleep(for: .milliseconds(350))
+            try await db.from("comments").delete().eq("id", value: id.uuidString).execute()
+        }
     }
 
     static func likedCommentIds(_ ids: [UUID]) async throws -> Set<UUID> {
@@ -267,6 +339,141 @@ enum API {
 
     static func addStory(_ insert: StoryInsert) async throws {
         try await db.from("stories").insert(insert).execute()
+    }
+
+    /// Fetches a Story for its private conversation preview. Owners retain access after expiry.
+    static func story(_ id: UUID) async throws -> Story? {
+        let rows: [Story] = try await db.from("stories")
+            .select("id,user_id,media_url,media_path,media_bucket,kind,created_at,expires_at,music_url,music_path,music_title,music_start,music_volume,original_volume,duration_seconds,clip_start, author:profiles!stories_user_id_fkey(\(profileSelect))")
+            .eq("id", value: id.uuidString).limit(1).execute().value
+        return rows.first
+    }
+
+    static func storyComments(_ story: UUID) async throws -> [StoryComment] {
+        try await db.from("story_comments")
+            .select("id,story_id,user_id,body,created_at,media_path,media_bucket,media_duration,author:profiles!story_comments_user_id_fkey(\(profileSelect))")
+            .eq("story_id", value: story.uuidString)
+            .order("created_at", ascending: true).limit(200).execute().value
+    }
+
+    static func addStoryComment(_ story: UUID, body: String) async throws {
+        let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, text.count <= 1000 else { throw NovaError("Le commentaire doit contenir entre 1 et 1 000 caractères.") }
+        try await db.from("story_comments").insert(StoryCommentInsert(storyId: story, userId: try me(), body: text)).execute()
+    }
+
+    static func addVoiceStoryComment(_ story: UUID, file: URL, duration: Double) async throws {
+        let uid = try me()
+        guard duration >= 0.5, duration <= 60 else { throw NovaError("Durée de commentaire vocal invalide.") }
+        let data = try Data(contentsOf: file)
+        guard !data.isEmpty, data.count <= 20 * 1024 * 1024 else { throw NovaError("Le commentaire vocal dépasse la taille autorisée.") }
+        let uploaded = try await MediaService.upload(data: data, ext: "m4a", contentType: "audio/mp4",
+                                                     isPrivate: true, subfolder: "comment-audio")
+        do {
+            try await db.from("story_comments").insert(StoryCommentInsert(storyId: story, userId: uid,
+                body: "🎤 Commentaire vocal", mediaPath: uploaded.path,
+                mediaBucket: uploaded.bucket, mediaDuration: duration)).execute()
+        } catch {
+            await MediaService.remove(MediaRef(bucket: uploaded.bucket, path: uploaded.path, publicURL: nil))
+            throw error
+        }
+    }
+
+    static func deleteStoryComment(_ id: UUID) async throws {
+        let uid = try me()
+        let rows: [StoryComment] = try await db.from("story_comments")
+            .select("id,story_id,user_id,body,created_at,media_path,media_bucket,media_duration")
+            .eq("id", value: id.uuidString).eq("user_id", value: uid.uuidString).limit(1).execute().value
+        guard let comment = rows.first else { throw NovaError("Commentaire introuvable ou suppression non autorisée.") }
+        if let audio = comment.audio { try await MediaService.removeRequired(audio) }
+        do {
+            try await db.from("story_comments").delete().eq("id", value: id.uuidString).eq("user_id", value: uid.uuidString).execute()
+        } catch {
+            // Idempotent retry covers a lost response after commit; owner/RLS filters remain applied.
+            try await Task.sleep(for: .milliseconds(350))
+            try await db.from("story_comments").delete().eq("id", value: id.uuidString).eq("user_id", value: uid.uuidString).execute()
+        }
+    }
+
+    /// Historical table-only replies, filtered to one direct conversation's two participants.
+    /// Paginated so old replies remain reachable rather than stopping at a single REST page.
+    static func storyReplies(storyOwner: UUID, replier: UUID) async throws -> [StoryReply] {
+        var rows: [StoryReply] = []
+        var offset = 0
+        let pageSize = 200
+        while true {
+            let page: [StoryReply] = try await db.from("story_replies")
+                .select("id,story_id,user_id,body,created_at,story_owner_id")
+                .eq("story_owner_id", value: storyOwner.uuidString)
+                .eq("user_id", value: replier.uuidString)
+                .order("created_at", ascending: true).order("id", ascending: true)
+                .range(from: offset, to: offset + pageSize - 1).execute().value
+            rows.append(contentsOf: page)
+            if page.count < pageSize { break }
+            offset += page.count
+        }
+        return rows
+    }
+
+    static func fetchStoryReplyDraft(story: UUID) async throws -> StoryReplyDraftServerRow? {
+        let uid = try me()
+        let rows: [StoryReplyDraftServerRow] = try await db.from("story_reply_drafts")
+            .select("body,audio_path,audio_duration")
+            .eq("user_id", value: uid.uuidString).eq("story_id", value: story.uuidString)
+            .limit(1).execute().value
+        return rows.first
+    }
+
+    static func saveStoryReplyDraft(story: UUID, body: String) async throws {
+        guard body.count <= StoryReplyDraft.maxLength else { throw NovaError("Brouillon de réponse trop long pour la synchronisation.") }
+        let uid = try me()
+        let previous = try await fetchStoryReplyDraft(story: story)
+        let row = StoryReplyDraftServerUpsert(userId: uid, storyId: story, body: body,
+                                              audioPath: nil, audioDuration: nil, updatedAt: Date())
+        try await db.from("story_reply_drafts").upsert(row, onConflict: "user_id,story_id").execute()
+        if let path = previous?.audioPath { await removeStoryReplyDraftAudio(path: path) }
+    }
+
+    /// Uploads audio under an owner-only private-media folder; no conversation member can read it.
+    static func saveStoryReplyAudioDraft(story: UUID, file: URL, duration: Double) async throws -> String {
+        let uid = try me()
+        guard duration >= 0.5, duration <= 60 else { throw NovaError("Durée de brouillon vocal invalide.") }
+        let data = try Data(contentsOf: file)
+        guard !data.isEmpty, data.count <= 20 * 1024 * 1024 else { throw NovaError("Le brouillon vocal dépasse la taille autorisée.") }
+        let previous = try await fetchStoryReplyDraft(story: story)
+        let uploaded = try await MediaService.upload(data: data, ext: "m4a", contentType: "audio/mp4",
+                                                     isPrivate: true, subfolder: "story-drafts")
+        let row = StoryReplyDraftServerUpsert(userId: uid, storyId: story, body: "",
+                                              audioPath: uploaded.path, audioDuration: duration, updatedAt: Date())
+        do {
+            try await db.from("story_reply_drafts").upsert(row, onConflict: "user_id,story_id").execute()
+        } catch {
+            await MediaService.remove(MediaRef(bucket: uploaded.bucket, path: uploaded.path, publicURL: nil))
+            throw error
+        }
+        if let old = previous?.audioPath, old != uploaded.path { await removeStoryReplyDraftAudio(path: old) }
+        return uploaded.path
+    }
+
+    static func downloadStoryReplyDraftAudio(path: String) async throws -> Data {
+        let uid = try me()
+        guard StoryReplyDraftStoragePath.isOwnerPath(path, userId: uid) else {
+            throw NovaError("Chemin de brouillon vocal non autorisé.")
+        }
+        return try await Supa.client.storage.from(Supa.privateBucket).download(path: path)
+    }
+
+    static func removeStoryReplyDraftAudio(path: String) async {
+        guard let uid = try? me(), StoryReplyDraftStoragePath.isOwnerPath(path, userId: uid) else { return }
+        await MediaService.remove(MediaRef(bucket: Supa.privateBucket, path: path, publicURL: nil))
+    }
+
+    static func deleteStoryReplyDraft(story: UUID) async throws {
+        let uid = try me()
+        let previous = try await fetchStoryReplyDraft(story: story)
+        try await db.from("story_reply_drafts").delete()
+            .eq("user_id", value: uid.uuidString).eq("story_id", value: story.uuidString).execute()
+        if let path = previous?.audioPath { await removeStoryReplyDraftAudio(path: path) }
     }
 
     static func deleteStory(_ id: UUID) async throws {
@@ -517,6 +724,11 @@ enum API {
         return rows.reversed()
     }
 
+    static func message(_ id: UUID) async throws -> Message? {
+        let rows: [Message] = try await db.from("messages").select().eq("id", value: id.uuidString).limit(1).execute().value
+        return rows.first
+    }
+
     static func conversation(_ id: UUID) async throws -> Conversation? {
         let rows: [Conversation] = try await db.from("conversations")
             .select("*, conversation_members(user_id, last_read_at, profiles(*))")
@@ -535,8 +747,47 @@ enum API {
             .eq("id", value: try me().uuidString).execute()
     }
 
-    static func send(_ conv: UUID, body: String, mediaPath: String? = nil, mediaBucket: String? = nil, mediaKind: String? = nil, thumbPath: String? = nil, duration: Double? = nil) async throws {
-        try await db.from("messages").insert(MessageInsert(conversationId: conv, senderId: try me(), body: body, mediaPath: mediaPath, mediaBucket: mediaBucket, mediaKind: mediaKind, mediaThumbPath: thumbPath, mediaDuration: duration)).execute()
+    static func send(_ conv: UUID, body: String, mediaPath: String? = nil, mediaBucket: String? = nil, mediaKind: String? = nil, thumbPath: String? = nil, duration: Double? = nil, storyId: UUID? = nil) async throws {
+        try await db.from("messages").insert(MessageInsert(conversationId: conv, senderId: try me(), body: body, mediaPath: mediaPath, mediaBucket: mediaBucket, mediaKind: mediaKind, mediaThumbPath: thumbPath, mediaDuration: duration, storyId: storyId)).execute()
+    }
+
+    /// Retracts any own DM message. Private media and a video thumbnail must both be in the
+    /// sender's exact conversation folder; Storage is confirmed before the row is cleared.
+    /// The idempotent RPC is retried once for a lost response after server commit.
+    static func retractMessage(_ message: Message) async throws {
+        let uid = try me()
+        guard message.senderId == uid else { throw NovaError("Vous ne pouvez retirer que vos propres messages.") }
+        if message.retractedAt != nil { return }
+
+        var paths: [String] = []
+        for path in [message.mediaPath, message.mediaThumbPath].compactMap({ $0 }) {
+            guard message.mediaBucket == Supa.privateBucket,
+                  StoryReplyDraftStoragePath.isOwnedDMPath(path, userId: uid, conversationId: message.conversationId) else {
+                throw NovaError("Chemin de média privé invalide; le message n'a pas été modifié.")
+            }
+            if !paths.contains(path) { paths.append(path) }
+        }
+        for path in paths {
+            try await MediaService.removeRequired(MediaRef(bucket: Supa.privateBucket, path: path, publicURL: nil))
+        }
+
+        struct P: Encodable { let p_message: UUID }
+        do {
+            try await db.rpc("retract_message", params: P(p_message: message.id)).execute()
+        } catch {
+            // The function returns successfully when the first request committed but its response
+            // was lost. Retrying this owner-checked RPC is safe and avoids a dangling message row.
+            try await Task.sleep(for: .milliseconds(350))
+            try await db.rpc("retract_message", params: P(p_message: message.id)).execute()
+        }
+    }
+
+    /// Compatibility guard for the Story-specific action; it delegates to the general DM path.
+    static func retractStoryVoiceReply(_ message: Message) async throws {
+        guard message.storyId != nil, message.isAudio else {
+            throw NovaError("Cette réponse vocale ne peut pas être supprimée depuis ce compte.")
+        }
+        try await retractMessage(message)
     }
 
     /// Sends a post into a conversation. The recipient only sees its content if the post's own
@@ -555,17 +806,6 @@ enum API {
 
     // MARK: Stories — réponses (migration 46)
 
-    private nonisolated struct StoryReplyInsert: Encodable, Sendable {
-        let storyId: UUID
-        let userId: UUID
-        let body: String
-        enum CodingKeys: String, CodingKey {
-            case body
-            case storyId = "story_id"
-            case userId = "user_id"
-        }
-    }
-
     /// Où la réponse a réellement été enregistrée.
     nonisolated enum StoryReplyTransport: Sendable, Equatable {
         /// Table dédiée `story_replies` (migration 46 déployée).
@@ -574,29 +814,46 @@ enum API {
         case directMessage(UUID)
     }
 
-    /// Répond à une story. La règle de saisie est vérifiée avant l'appel pour éviter
-    /// un aller-retour inutile ; le serveur applique la même contrainte (1 à 500 caractères).
-    ///
-    /// La table `story_replies` n'existe pas encore en production (vérifié le 2026-11-28
-    /// par `ci/schema-audit.py` : `404 PGRST205`). Dans ce cas la réponse n'est plus
-    /// refusée : elle part en message privé vers l'auteur, donc elle est réellement
-    /// enregistrée, affichée immédiatement chez lui, synchronisée en temps réel par le
-    /// canal de la conversation et notifiée par la fonction `push`.
+    /// New replies are canonical private messages (one row, never dual-written to
+    /// `story_replies`). The Story foreign key gives the chat its preview and keeps replies
+    /// synchronized across devices; the migration-only fallback remains an explicit caption.
     static func replyToStory(_ story: UUID, author: UUID, draft: StoryReplyDraft) async throws -> StoryReplyTransport {
         guard draft.canSend else { throw NovaError(draft.validationMessage ?? "Message invalide.") }
         let uid = try me()
-        do {
-            try await db.from("story_replies")
-                .insert(StoryReplyInsert(storyId: story, userId: uid, body: draft.normalized))
-                .execute()
-            return .storyReplies
-        } catch {
-            guard ServerFeature.isMissingServerObject(String(describing: error)) else { throw error }
-        }
+        guard uid != author else { throw NovaError("Vous ne pouvez pas répondre à votre propre story.") }
         let conversation = try await directConversation(with: author)
-        try await send(conversation, body: "Réponse à votre story : \(draft.normalized)")
+        do {
+            try await send(conversation, body: draft.normalized, storyId: story)
+        } catch {
+            let detail = String(describing: error)
+            if ServerFeature.isMissingColumn(detail, column: "story_id") {
+                throw NovaError("La réponse ne peut pas être liée à la story : le serveur doit appliquer la migration Build 51.")
+            }
+            throw error
+        }
         await pushConversation(conversation)
         return .directMessage(conversation)
+    }
+
+    /// Uploads a recorded voice reply into the same direct conversation and links the Story.
+    static func replyWithAudioToStory(_ story: UUID, author: UUID, file: URL, duration: Double) async throws -> UUID {
+        let uid = try me()
+        guard uid != author, duration >= 0.5, duration <= 60 else { throw NovaError("Message vocal invalide.") }
+        let conversation = try await directConversation(with: author)
+        let uploaded = try await MediaService.uploadDMFile(file, ext: "m4a", contentType: "audio/mp4", conversation: conversation)
+        do {
+            try await send(conversation, body: "🎤 Message vocal", mediaPath: uploaded.path,
+                           mediaBucket: uploaded.bucket, mediaKind: "audio", duration: duration, storyId: story)
+        } catch {
+            await MediaService.remove(MediaRef(bucket: uploaded.bucket, path: uploaded.path, publicURL: nil))
+            let detail = String(describing: error)
+            if ServerFeature.isMissingColumn(detail, column: "story_id") {
+                throw NovaError("La réponse vocale ne peut pas être liée à la story : le serveur doit appliquer la migration Build 51.")
+            }
+            throw error
+        }
+        await pushConversation(conversation)
+        return conversation
     }
 
     /// Notification push aux autres membres d'une conversation (fonction `push`).
