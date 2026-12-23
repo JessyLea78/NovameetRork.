@@ -92,6 +92,8 @@ assert "canonical messages row" in reply_migration
 assert "story_owner_id" in reply_migration and "guard_message_story_context" in reply_migration
 assert "story_reply_drafts" in reply_migration and "own update" in reply_migration
 assert "story linked DM participants read" in reply_migration and "linked conversation participant cannot read expired Story preview" in reply_sql_test
+assert "legacy reply DM participants cannot read its expired Story preview" in reply_sql_test and "legacy-linked expired Story preview" in reply_sql_test
+assert "Migration-46 replies have no canonical message row" in reply_migration
 assert "listenLegacyStoryReplies" in chat and "story_replies" in chat
 assert "deduplicatedLegacyStoryReplies" in chat and "StoryReplyDeduplication.legacyOnly" in chat
 assert "timeIntervalSince(reply.createdAt)) <= tolerance" in draft_logic

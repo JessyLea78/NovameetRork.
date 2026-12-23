@@ -243,6 +243,22 @@ AS $$
          OR (p_owner_id = (SELECT public.acting_uid()) AND m.sender_id = sender_member.user_id))
        AND NOT public.is_blocked_between(p_owner_id, (SELECT public.acting_uid()))
        AND (SELECT count(*) FROM public.conversation_members cm WHERE cm.conversation_id = c.id) = 2
+  ) OR EXISTS (
+    -- Migration-46 replies have no canonical message row. Let only the two users in their
+    -- existing direct conversation view that specific expired Story preview in chat.
+    SELECT 1
+      FROM public.story_replies r
+      JOIN public.conversations c ON c.kind = 'direct'
+      JOIN public.conversation_members owner_member
+        ON owner_member.conversation_id = c.id AND owner_member.user_id = p_owner_id
+      JOIN public.conversation_members replier_member
+        ON replier_member.conversation_id = c.id AND replier_member.user_id = r.user_id
+     WHERE r.story_id = p_story_id
+       AND r.story_owner_id = p_owner_id
+       AND r.user_id <> p_owner_id
+       AND ((r.user_id = (SELECT public.acting_uid())) OR p_owner_id = (SELECT public.acting_uid()))
+       AND NOT public.is_blocked_between(p_owner_id, r.user_id)
+       AND (SELECT count(*) FROM public.conversation_members cm WHERE cm.conversation_id = c.id) = 2
   );
 $$;
 REVOKE ALL ON FUNCTION public.can_read_linked_story_dm_context(uuid, uuid) FROM PUBLIC, anon;
