@@ -52,9 +52,10 @@ ALTER TABLE public.notifications
   DROP CONSTRAINT IF EXISTS notifications_kind_check;
 ALTER TABLE public.notifications
   ADD CONSTRAINT notifications_kind_check CHECK (kind = ANY (ARRAY[
-    'follow','like','comment','mention','message','story','live','invite','call',
-    'world','match','founder_welcome','live_cohost','collab_invite','collab_response',
-    'channel_post','live_invite','story_comment']));
+    'call','channel_post','collab_invite','collab_response','comment','follow',
+    'founder_accepted','founder_invitation','founder_refused','founder_welcome',
+    'invite','like','live','live_cohost','live_invite','match','mention','message',
+    'story','story_comment','world']));
 
 -- ---------------------------------------------------------------------------
 -- Helpers internes (même règle 18+ que start_live, migration 37 : date NULL refusée).
