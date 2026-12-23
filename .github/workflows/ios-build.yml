@@ -227,7 +227,7 @@ jobs:
       # Envoi vers TestFlight UNIQUEMENT : aucune soumission à la revue App Store,
       # aucune création de version App Store. La build 1.0.5 (38) reste intacte.
       - name: Envoyer sur TestFlight (aucune soumission App Store)
-        if: env.HAS_SIGNING == 'true' && (github.event_name == 'push' || inputs.submit_testflight)
+        if: env.HAS_SIGNING == 'true' && github.event_name == 'workflow_dispatch' && inputs.submit_testflight
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
