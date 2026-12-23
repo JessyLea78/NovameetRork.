@@ -269,13 +269,28 @@ struct ConfigurationServeurTests {
     }
 
     @Test func serveurRéellementJoignable() async throws {
-        var requete = URLRequest(url: URL(string: Config.EXPO_PUBLIC_SUPABASE_URL + "/auth/v1/health")!)
-        requete.timeoutInterval = 30
-        requete.setValue(Config.EXPO_PUBLIC_SUPABASE_ANON_KEY, forHTTPHeaderField: "apikey")
-        let (donnees, reponse) = try await URLSession.shared.data(for: requete)
-        let code = (reponse as? HTTPURLResponse)?.statusCode ?? 0
-        #expect(code == 200, "le serveur Supabase n'a pas répondu 200 (code \(code))")
-        #expect(String(decoding: donnees, as: UTF8.self).contains("GoTrue"))
+        var dernierCode = 0
+        var dernierCorps = ""
+        var derniereErreur: Error?
+        // A genuine TLS/HTTP health request, with bounded retries for transient edge closes
+        // (NSURLError -1200 / errSSLClosedNoNotify); all attempts failing still fails this test.
+        for tentative in 1...3 {
+            var requete = URLRequest(url: URL(string: Config.EXPO_PUBLIC_SUPABASE_URL + "/auth/v1/health")!)
+            requete.timeoutInterval = 15
+            requete.setValue(Config.EXPO_PUBLIC_SUPABASE_ANON_KEY, forHTTPHeaderField: "apikey")
+            do {
+                let (donnees, reponse) = try await URLSession.shared.data(for: requete)
+                dernierCode = (reponse as? HTTPURLResponse)?.statusCode ?? 0
+                dernierCorps = String(decoding: donnees, as: UTF8.self)
+                if dernierCode == 200 && dernierCorps.contains("GoTrue") { return }
+            } catch {
+                derniereErreur = error
+            }
+            if tentative < 3 { try await Task.sleep(for: .seconds(1)) }
+        }
+        if dernierCode == 0, let derniereErreur { throw derniereErreur }
+        #expect(dernierCode == 200, "le serveur Supabase n'a pas répondu 200 (code \(dernierCode)) : \(dernierCorps)")
+        #expect(dernierCorps.contains("GoTrue"))
     }
 
     @MainActor
