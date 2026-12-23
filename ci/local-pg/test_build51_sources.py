@@ -239,5 +239,14 @@ assert "notifyLiveCohostInvitations(live.id)" in live_hub and "live_cohost_live_
 print("PASS: LIVE seven-broadcaster capacity proposals, voluntary invitations, and push/in-app routes are present")
 workflow = read(".github/workflows/ios-build.yml")
 assert "workflow_dispatch:" in workflow and "xcodebuild test" in workflow
-assert "-only-testing:NovaMeetTests" in workflow and "build-tests.log" in workflow
-print("PASS: macOS workflow exposes unit-test and archive steps for the selected ref")
+assert "-only-testing:" not in workflow and "build-tests.log" in workflow
+unit_step = workflow[workflow.index("- name: Tests unitaires complets"):workflow.index("- name: Journaux en artefact")]
+assert "continue-on-error" not in unit_step and "exit 0" not in unit_step
+assert "Aucun simulateur iPhone disponible" in unit_step and "exit 1" in unit_step
+assert "continue-on-error:" not in workflow and "exit 0" not in workflow
+assert "github.event_name == 'workflow_dispatch' && inputs.submit_testflight" in workflow
+assert "verify_app_store_build.py" in workflow and "APPLE_BUILD_CONFIRMED" in workflow
+assert "Aucune IPA n'a été créée" in workflow
+assert "python3 ci/local-pg/test_build51_sources.py" in workflow
+assert "apple-confirmation.log" in workflow
+print("PASS: full XCTest, Release/IPA, and Apple confirmation gates fail closed; TestFlight upload is manual-only")

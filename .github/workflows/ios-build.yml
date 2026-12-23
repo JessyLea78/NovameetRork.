@@ -45,13 +45,16 @@ jobs:
           mkdir -p ci-reports
           echo "$(date -u +%FT%TZ) démarrage ${GITHUB_SHA}" >> ci-reports/run-status.log
           git add ci-reports/run-status.log
-          git commit -q -m "ci: démarrage ${GITHUB_SHA:0:7} [skip ci]" || exit 0
-          for i in 1 2 3; do
-            git pull --rebase --autostash -q origin "${GITHUB_REF_NAME}" || true
-            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then echo "marqueur poussé"; exit 0; fi
-            sleep 5
-          done
-          echo "marqueur non poussé (sans conséquence)"
+          if ! git diff --cached --quiet; then
+            git commit -q -m "ci: démarrage ${GITHUB_SHA:0:7} [skip ci]"
+            PUSHED=false
+            for i in 1 2 3; do
+              git pull --rebase --autostash -q origin "${GITHUB_REF_NAME}" || true
+              if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then echo "marqueur poussé"; PUSHED=true; break; fi
+              sleep 5
+            done
+            if [ "$PUSHED" != true ]; then echo "marqueur non poussé (sans conséquence)"; fi
+          fi
 
       - name: Environnement Xcode
         run: |
@@ -73,6 +76,12 @@ jobs:
       - name: Contrôles de pré-soumission
         run: bash ci/preflight.sh
 
+      - name: Contrats source et tests du vérificateur App Store Connect
+        run: |
+          set -euo pipefail
+          python3 ci/local-pg/test_build51_sources.py
+          PYTHONPATH=ci python3 -m unittest -v test_verify_app_store_build
+
       - name: Résoudre les dépendances Swift Package
         run: |
           set -o pipefail
@@ -88,21 +97,19 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build | tee build-simulator.log | tail -120
 
-      # Tests unitaires (Swift Testing). Trois garde-fous contre un simulateur qui ne démarre
-      # pas : destination déterministe, pré-démarrage borné, et alarme dure autour de xcodebuild.
-      - name: Tests unitaires
+      # Full suite: missing simulator, boot errors, timeouts, and test failures are fatal.
+      - name: Tests unitaires complets
         timeout-minutes: 18
         run: |
-          set -o pipefail
+          set -euo pipefail
           UDID=$(xcrun simctl list devices available | grep -m1 "iPhone" | grep -oE "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}")
           if [ -z "$UDID" ]; then echo "Aucun simulateur iPhone disponible" | tee build-tests.log; exit 1; fi
           echo "Simulateur : $UDID"
-          xcrun simctl boot "$UDID" 2>/dev/null || true
-          perl -e 'alarm 240; exec @ARGV' xcrun simctl bootstatus "$UDID" -b 2>&1 | tail -5 || echo "bootstatus interrompu"
+          xcrun simctl boot "$UDID" 2>/dev/null || xcrun simctl list devices | grep "$UDID" | grep -q "Booted"
+          perl -e 'alarm 240; exec @ARGV' xcrun simctl bootstatus "$UDID" -b 2>&1 | tee -a build-tests.log | tail -5
           perl -e 'alarm 780; exec @ARGV' xcodebuild test \
             -project "$PROJECT" -scheme "$SCHEME" \
             -destination "id=$UDID" \
-            -only-testing:NovaMeetTests \
             -parallel-testing-enabled NO \
             -test-timeouts-enabled YES \
             -maximum-test-execution-time-allowance 180 \
@@ -116,6 +123,12 @@ jobs:
           path: |
             build-simulator.log
             build-tests.log
+            build-archive.log
+            export.log
+            signing.log
+            testflight.log
+            apple-confirmation.log
+            ${{ runner.temp }}/export/*.ipa
           if-no-files-found: warn
           retention-days: 7
 
@@ -136,7 +149,12 @@ jobs:
             | grep -iE "CODE_SIGN|DEVELOPMENT_TEAM|PROVISIONING|PRODUCT_BUNDLE_ID" | sort -u || true
           echo "--- profils installés ---"
           ls -1 ~/Library/MobileDevice/Provisioning\ Profiles 2>/dev/null || echo aucun
-        continue-on-error: true
+
+      - name: Vérifier la signature requise pour l'archive Release
+        if: env.HAS_SIGNING != 'true'
+        run: |
+          echo "Secrets App Store Connect absents : impossible de produire une archive Release signée et une IPA." >&2
+          exit 1
 
       - name: Préparer la signature (certificat + profil de distribution)
         if: env.HAS_SIGNING == 'true'
@@ -146,7 +164,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           REQUIRE_CERT_SLOT: "1"
         run: |
-          set +e
+          set -euo pipefail
           {
             echo "python3 : $(command -v python3) $(python3 -V 2>&1)"
             echo "pip     : $(python3 -m pip -V 2>&1)"
@@ -160,11 +178,10 @@ jobs:
           if [ -f ci-reports/signing.env ]; then
             cat ci-reports/signing.env >> "$GITHUB_ENV"
           else
-            echo "aucun profil de distribution : archivage et envoi désactivés" | tee -a signing.log
-            echo "HAS_SIGNING=false" >> "$GITHUB_ENV"
+            echo "Aucun profil de distribution : échec de la préparation de signature." | tee -a signing.log
+            exit 1
           fi
           echo "fin de la preparation de signature"
-        continue-on-error: true
 
       - name: Archiver (Release, signé)
         if: env.HAS_SIGNING == 'true'
@@ -221,23 +238,32 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             OTHER_CODE_SIGN_FLAGS="--keychain $HOME/ci-signing.keychain-db" \
             2>&1 | tee export.log | tail -80
-          echo "--- IPA produite ---"; ls -l "$RUNNER_TEMP/export" || true
+          IPA=$(find "$RUNNER_TEMP/export" -type f -name '*.ipa' -print -quit)
+          if [ -z "$IPA" ]; then echo "Aucune IPA n'a été créée par xcodebuild -exportArchive" >&2; exit 1; fi
+          echo "IPA exportée: $IPA"
+          shasum -a 256 "$IPA"
 
       # Envoi vers TestFlight UNIQUEMENT : aucune soumission à la revue App Store,
-      # aucune création de version App Store. La build 1.0.5 (38) reste intacte.
+      # aucune création de version App Store. Le canal App Store ne sera jamais soumis ici.
       - name: Envoyer sur TestFlight (aucune soumission App Store)
-        if: env.HAS_SIGNING == 'true' && (github.event_name == 'push' || inputs.submit_testflight)
+        if: env.HAS_SIGNING == 'true' && github.event_name == 'workflow_dispatch' && inputs.submit_testflight
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
-          set -o pipefail
-          IPA=$(find "$RUNNER_TEMP/export" -name '*.ipa' | head -1)
+          set -euo pipefail
+          IPA=$(find "$RUNNER_TEMP/export" -type f -name '*.ipa' -print -quit)
           if [ -z "$IPA" ]; then echo "Aucune IPA exportée" | tee testflight.log; exit 1; fi
           echo "IPA : $IPA ($(du -h "$IPA" | cut -f1))"
-          VERSION=$(grep -m1 "MARKETING_VERSION" "$PROJECT/project.pbxproj" | tr -d "\t; " | cut -d= -f2)
-          BUILD=$(grep -m1 "CURRENT_PROJECT_VERSION" "$PROJECT/project.pbxproj" | tr -d "\t; " | cut -d= -f2)
-          echo "Version envoyée : $VERSION ($BUILD)" | tee testflight.log
+          IPA_DIR=$(mktemp -d)
+          unzip -q "$IPA" -d "$IPA_DIR"
+          APP_INFO=$(find "$IPA_DIR/Payload" -maxdepth 2 -path '*/NovaMeet.app/Info.plist' -print -quit)
+          if [ -z "$APP_INFO" ]; then echo "Info.plist NovaMeet introuvable dans l'IPA" | tee testflight.log; exit 1; fi
+          BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP_INFO")
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP_INFO")
+          BUILD=$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$APP_INFO")
+          if [ "$BUNDLE" != "app.rork.vfshalqd7dzrrfyc7qzi1" ]; then echo "Bundle ID inattendu: $BUNDLE" | tee testflight.log; exit 1; fi
+          echo "Version vérifiée dans l'IPA : $VERSION ($BUILD), bundle $BUNDLE" | tee testflight.log
           # --upload-app dépose la build sur App Store Connect pour TestFlight.
           # Aucune option de soumission à la revue n'est utilisée ici, volontairement.
           if xcrun --find altool >/dev/null 2>&1; then
@@ -259,6 +285,12 @@ jobs:
               -authenticationKeyID "$ASC_KEY_ID" \
               -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tee -a testflight.log
           fi
+          echo "Téléversement accepté par l'outil d'envoi; confirmation API App Store Connect requise..." | tee -a testflight.log
+          ASC_KEY_PATH="$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8" \
+          ASC_KEY_ID="$ASC_KEY_ID" ASC_ISSUER_ID="$ASC_ISSUER_ID" \
+          APP_BUNDLE_ID="$BUNDLE" APP_MARKETING_VERSION="$VERSION" APP_BUILD_NUMBER="$BUILD" \
+          ASC_PROCESSING_TIMEOUT_SECONDS=1800 \
+            python3 ci/verify_app_store_build.py 2>&1 | tee apple-confirmation.log | tee -a testflight.log
 
       # Distribution TestFlight : volontairement désactivée.
       # Consigne explicite : ne pas configurer TestFlight, ne créer aucun groupe de testeurs.
@@ -287,7 +319,7 @@ jobs:
             echo "signature_disponible: ${HAS_SIGNING}"
             echo "archive: ${ARCHIVE_ETAT}"
             echo "ipa: $(find "$RUNNER_TEMP/export" -name '*.ipa' 2>/dev/null | head -1 || echo aucune)"
-            echo "envoi_testflight: $(grep -qiE 'UPLOAD SUCCEEDED|No errors uploading' testflight.log 2>/dev/null && echo OK || echo 'non effectue ou en echec')"
+            echo "confirmation_apple: $(grep -m1 'APPLE_BUILD_CONFIRMED' apple-confirmation.log 2>/dev/null || echo 'aucune confirmation App Store Connect')"
             echo
             echo "## ERREURS ET AVERTISSEMENTS"
             grep -nE "error:|BUILD (SUCCEEDED|FAILED)|The following build commands failed" build-simulator.log 2>/dev/null | tail -80 || echo "aucune ligne d'erreur"
@@ -326,15 +358,19 @@ jobs:
             else
               echo "aucun résumé Swift Testing trouvé"
             fi
-            grep -cE "✘|failed" build-tests.log 2>/dev/null | sed 's/^/lignes en échec: /'
+            FAILURE_COUNT=$(grep -cE "✘|failed" build-tests.log 2>/dev/null || true)
+            echo "lignes d'échec: ${FAILURE_COUNT:-0}"
           } > ci-reports/last-build.log
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add ci-reports
-          git commit -q -m "ci: compiler report for ${GITHUB_SHA:0:7} [skip ci]" || exit 0
-          for i in 1 2 3; do
-            git pull --rebase --autostash -q origin "${GITHUB_REF_NAME}" || true
-            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then echo "rapport poussé"; exit 0; fi
-            sleep 5
-          done
-          echo "rapport non poussé"
+          if ! git diff --cached --quiet; then
+            git commit -q -m "ci: compiler report for ${GITHUB_SHA:0:7} [skip ci]"
+            PUSHED=false
+            for i in 1 2 3; do
+              git pull --rebase --autostash -q origin "${GITHUB_REF_NAME}" || true
+              if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then echo "rapport poussé"; PUSHED=true; break; fi
+              sleep 5
+            done
+            if [ "$PUSHED" != true ]; then echo "rapport non poussé"; fi
+          fi
