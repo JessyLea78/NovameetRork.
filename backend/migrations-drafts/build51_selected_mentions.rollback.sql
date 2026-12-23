@@ -7,8 +7,7 @@ DO $safe_drop$
 BEGIN
   IF EXISTS (
     SELECT 1 FROM public.posts
-     WHERE photo_tags <> '[]'::jsonb
-        OR tagged_profile_ids <> '{}'::uuid[]
+     WHERE tagged_profile_ids <> '{}'::uuid[]
   ) THEN
     RAISE EXCEPTION 'posts contain photo-position tags or selected-profile IDs; export/retain them before rollback';
   END IF;
@@ -55,9 +54,8 @@ CREATE TRIGGER posts_mentions_trg
   AFTER INSERT OR UPDATE OF caption ON public.posts
   FOR EACH ROW EXECUTE FUNCTION public.posts_mentions_trg();
 
-REVOKE INSERT (tagged_profile_ids, photo_tags) ON public.posts FROM authenticated;
-REVOKE UPDATE (tagged_profile_ids, photo_tags) ON public.posts FROM authenticated;
-ALTER TABLE public.posts DROP COLUMN IF EXISTS photo_tags;
+REVOKE INSERT (tagged_profile_ids) ON public.posts FROM authenticated;
+REVOKE UPDATE (tagged_profile_ids) ON public.posts FROM authenticated;
 ALTER TABLE public.posts DROP COLUMN IF EXISTS tagged_profile_ids;
 
 COMMIT;
