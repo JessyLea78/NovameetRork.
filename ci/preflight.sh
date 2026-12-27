@@ -84,6 +84,26 @@ else
   echo "  (audit non exécuté : réseau indisponible depuis cet environnement)"
 fi
 
+if [ "$(uname -s 2>/dev/null)" = "Darwin" ] && command -v xcrun >/dev/null 2>&1; then
+  echo "== Pré-démarrage du simulateur pour laisser finir les migrations iOS =="
+  UDID=$(xcrun simctl list devices available 2>/dev/null | grep -m1 "iPhone" | grep -oE "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}")
+  if [ -n "$UDID" ]; then
+    if ! xcrun simctl boot "$UDID" >/dev/null 2>&1 \
+       && ! xcrun simctl list devices available 2>/dev/null | grep -F "$UDID" | grep "Booted" >/dev/null; then
+      check "démarrage du simulateur iPhone avant XCTest" false
+    else
+      # Le workflow central laisse 240 s avant XCTest, insuffisants sur un runner
+      # macOS neuf quand CoreSimulator effectue ses migrations de premier démarrage.
+      # On les termine ici pendant le préflight; le build et les tests réutilisent
+      # ensuite ce simulateur déjà démarré.
+      check "simulateur iPhone complètement démarré avant la limite du workflow" \
+        perl -e 'alarm 1200; exec @ARGV' xcrun simctl bootstatus "$UDID" -b
+    fi
+  else
+    check "simulateur iPhone disponible sur le runner macOS" false
+  fi
+fi
+
 echo
 echo "Résultat : $PASS PASS, $FAIL ECHEC"
 [ "$FAIL" -eq 0 ]
