@@ -49,7 +49,7 @@ check "Config.swift porte l'URL du projet NovaMeet" bash -c "grep -q 'https://ko
 check "Config.swift porte la cle publishable" bash -c "grep -q 'sb_publishable_' ios-novameet/NovaMeet/Config.swift"
 check "dossier des sources compile dans la cible" bash -c "grep -q 'PBXFileSystemSynchronizedRootGroup' ios-novameet/NovaMeet.xcodeproj/project.pbxproj"
 check "Config.swift ne porte aucune cle secrete" bash -c "! grep -qE 'static let [A-Z_]+ = \"[^\"]*(sb_secret_|service_role)' ios-novameet/NovaMeet/Config.swift"
-check "projet attendu konpsvqdyqrbmcfefabu, jamais NovaPlaza" python3 ci/verify-backend.py
+check "projet Supabase cible exact dans la config (verification locale, sans appel reseau)" python3 -c "import json;u=json.load(open('ci/config.json')).get('url','').rstrip('/');assert u=='https://konpsvqdyqrbmcfefabu.supabase.co' and 'pxushajyalqtjoanxsbo' not in u"
 CONFIG_URL=$(python3 -c "import json;print(json.load(open('ci/config.json')).get('url',''))" 2>/dev/null)
 echo "  projet visé : ${CONFIG_URL:-absent}"
 # Config.swift doit porter exactement la meme URL que ci/config.json

@@ -7,9 +7,10 @@
 
 ## Runner macOS / GitHub Actions
 
-- Le workflow existant `.github/workflows/ios-build.yml` utilise le runner GitHub hébergé `macos-26-intel`, Xcode 26, tests simulateur, archive Release, export IPA et validation App Store Connect.
-- Le push direct de la définition de workflow est refusé par GitHub avec ce jeton (« workflow scope » manquant). Pour ne pas contourner ce verrou ni modifier les Builds 50/52, le plan est de pousser uniquement les sources sur `build/53-correction`, puis de lancer le `workflow_dispatch` existant en sélectionnant cette branche et `submit_testflight=true`.
-- L’envoi prévu est limité à TestFlight (pas de soumission App Store). Secrets Apple requis : `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_API_KEY_P8`, `APPLE_TEAM_ID`; ils ne sont jamais ajoutés au dépôt.
+- Le workflow existant `.github/workflows/ios-build.yml` utilise le runner GitHub hébergé `macos-26-intel`, Xcode 26, tests simulateur, archive Release, export IPA et validation App Store Connect. Le runner a bien démarré; les secrets de signature étaient présents.
+- Le push direct de la définition de workflow est refusé par GitHub avec ce jeton (« workflow scope » manquant). Le commit source `9d8aca5` est donc poussé exclusivement sur `build/53-correction`, puis le `workflow_dispatch` existant est appelé sur cette branche avec `submit_testflight=true`.
+- Premier run réel `52183726848` : échec du préflight (36 PASS / 1 ECHEC) avant résolution Swift et compilation. Le garde de préflight appelait `ci/verify-backend.py`, qui mêle validation de référence et sondes réseau; sa sortie était masquée par le wrapper. Correction préparée : vérification locale stricte de l’URL exacte du projet, sans requête réseau ni effet de bord. Aucun build/IPA/upload ne s’est produit dans ce run.
+- L’envoi demandé est limité à TestFlight (pas de soumission App Store). Secrets Apple requis : `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_API_KEY_P8`, `APPLE_TEAM_ID`; ils ne sont jamais ajoutés au dépôt.
 
 ## Modifications préparées dans le code
 
