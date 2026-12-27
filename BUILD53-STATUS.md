@@ -1,0 +1,64 @@
+# NovaMeet — état de préparation Build 53
+
+**Branche locale :** `build/53-correction`  
+**Branche Build 52 actuellement en revue :** non modifiée; toutes les actions distantes prévues ciblent uniquement `build/53-correction`.  
+**Projet Supabase ciblé :** `konpsvqdyqrbmcfefabu` uniquement.  
+**État de déploiement :** aucun changement de production, aucune migration exécutée, aucun upload TestFlight/App Store à la préparation de cette version locale.
+
+## Runner macOS / GitHub Actions
+
+- Le workflow existant `.github/workflows/ios-build.yml` utilise le runner GitHub hébergé `macos-26-intel`, Xcode 26, tests simulateur, archive Release, export IPA et validation App Store Connect.
+- Le push direct de la définition de workflow est refusé par GitHub avec ce jeton (« workflow scope » manquant). Pour ne pas contourner ce verrou ni modifier les Builds 50/52, le plan est de pousser uniquement les sources sur `build/53-correction`, puis de lancer le `workflow_dispatch` existant en sélectionnant cette branche et `submit_testflight=true`.
+- L’envoi prévu est limité à TestFlight (pas de soumission App Store). Secrets Apple requis : `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_API_KEY_P8`, `APPLE_TEAM_ID`; ils ne sont jamais ajoutés au dépôt.
+
+## Modifications préparées dans le code
+
+### Publication photo — diagnostic de l’autorisation
+
+- Ajout d’un marqueur d’étape lors de la publication (`upload`, insertion Story/Post, insertion carrousel).
+- En cas d’échec, le journal local indique l’étape et des codes d’erreur limités/filtrés; il n’écrit ni légende, ni chemin de fichier, ni URL signée, ni identifiant membre. L’interface existante conserve son message traduit.
+- Cela doit permettre de départager Storage, `posts`, `stories` et `post_media` lors des essais. **Cela ne corrige pas une policy de production inconnue** : la cause RLS doit être établie sur le bon projet avant un ajustement serveur.
+
+### Vidéo — upload fichier et plafond préparé
+
+- L’upload vidéo ne charge plus le fichier entier dans un `Data`; il utilise un transfert depuis fichier avec le JWT de la session et l’en-tête d’identité managée.
+- La politique côté app passe de 100 MiB à **250 MiB**; au-delà, un message indique clairement le dépassement et confirme que la qualité du fichier n’est pas réduite. La réponse HTTP Storage `413` et les refus `401/403` ont aussi des messages explicites.
+- Migration préparée uniquement : `backend/migrations-proposed/65_private_video_size_limit.sql`, avec préflight strict (bucket privé, valeur de départ 100 MiB, allowlist vidéo) et rollback de configuration associé. **Le seuil serveur réel n’a pas été modifié.** Le plan/projet doit permettre 250 MiB et la migration doit être approuvée avant toute application; sans cela, les vidéos au-dessus de l’ancienne limite échoueront encore côté serveur.
+- Le transfert actuel est fichier-vers-HTTP, mais **n’est pas encore un upload TUS reprenable** après coupure réseau; ce test/choix reste ouvert.
+
+### Historique des parties
+
+- Ajout d’un message compréhensible lorsque PostgREST répond précisément `PGRST205` pour `game_history`; les autres erreurs restent distinguées.
+- La migration d’archive `61_game_history.sql` et son test SQL existaient déjà dans les propositions du dépôt. Aucun changement ni DDL de production n’a été fait. La réparation réelle dépend de la comparaison entre catalogue, cache PostgREST et historique de migrations du projet cible.
+- Préflight de catalogue read-only préparé : `diagnostics/build53_backend_readonly.sql`. Il ne lit pas les lignes utilisateur et se termine par `ROLLBACK`; il n’a pas été exécuté.
+
+### Partage iOS entrant
+
+- Ajout d’une cible Share Extension pour médias image/vidéo, du stockage temporaire App Group, et du code d’import vers le composeur existant Story/publication.
+- **Limite iOS importante :** une Share Extension ne dispose pas d’une API prise en charge pour forcer l’ouverture de l’app hôte. Le flux livré ici garde donc le média en attente, affiche « Ouvrez NovaMeet… », puis l’app le récupère à sa prochaine ouverture/activation et ouvre le composeur. Il ne faut pas promettre l’ouverture automatique depuis la feuille de partage.
+- L’identifiant App Group doit être enregistré/activé dans le compte Apple Developer et inclus dans les profils de signature de l’app et de l’extension. Les sources et le projet sont prêts pour cette intégration, mais elle n’a pas été validée par signature Xcode.
+- Compatibilité effective Snapchat/Instagram et import depuis leurs éléments partagés non testés; les apps source peuvent choisir de ne pas exposer le média.
+
+### Badge LIVE sur bulles Story
+
+- Les bulles d’autres comptes avec un LIVE actif reçu du serveur affichent maintenant un badge rouge « LIVE ».
+- Toucher la bulle d’un diffuseur LIVE ouvre la route de sa salle; sinon le comportement Story reste identique.
+- L’état est rafraîchi toutes les 15 secondes à partir des diffusions serveur; le code garde l’état précédent en cas d’erreur réseau et l’écran LIVE doit revalider le statut au moment de l’entrée. Un test multi-comptes reste requis.
+- Le bouton LIVE existant en bas de la navigation a été conservé.
+
+## Tests ajoutés / vérifications réellement exécutées
+
+- Tests XCTest ajoutés pour les limites taille vidéo et réponses Storage, la confidentialité du diagnostic de publication, le message `PGRST205`, et le rattachement du badge LIVE à l’hôte/diffusion active.
+- Vérifications statiques exécutées : `git diff --check` réussi; fichiers plist/entitlements parsés; `.pbxproj` chargé avec succès par le parseur Python `pbxproj`; vérification statique du périmètre de la migration 65.
+- Suite Python CI locale exécutée : `python3 -m unittest discover -s ci -p 'test_*.py'` — 4 tests réussis; `ci/local-pg/test_build51_sources.py` et `ci/local-pg/test_ios_referral_wiring.py` — assertions de contrats réussies; `python3 ci/schema-audit.py --quick` — 0 objet absent détecté; `git diff --check` réussi.
+- Test isolé supplémentaire : `ci/local-pg/test_build53_video_limit.sh` a réussi sur PostgreSQL 17 local. Il vérifie l’application de la migration 65 sur une fixture jetable, le maintien d’un objet Storage préexistant, le rollback du seul plafond et le refus fail-closed lorsque la configuration initiale n’est pas le seuil audité de 100 MiB. **Ce n’est pas une validation du schéma ni du plan Storage du projet réel.** Le test Build 52 56–62 sur fixture PostgreSQL 17 était également réussi (voir session de travail).
+- **Non exécutés :** compilation Xcode, XCTest, UI tests, signature de l’extension, import depuis de vraies apps, essais upload avec Storage et essais multi-comptes LIVE. `xcodebuild` est absent; l’environnement Linux ne fournit pas le SDK UIKit/iOS ni les profils Apple. PostgreSQL 17 local est disponible uniquement pour les fixtures de test; cela ne donne aucun accès au serveur ciblé.
+
+## Blocages avant l’étiquette « prêt à compiler/tester »
+
+1. Xcode/macOS nécessaire pour parser/assembler réellement les cibles, compiler et exécuter les XCTest; l’App Group et les profils Apple doivent être configurés.
+2. Accès en lecture nécessaire au projet exact `konpsvqdyqrbmcfefabu` pour lever les doutes RLS/Storage/cache/migrations. Le connecteur actuel ne liste qu’un autre projet inactif, non utilisé.
+3. Validation du plafond plan/global Storage avant la migration 65. Aucun déploiement sans validation explicite.
+4. Appareil iOS nécessaire pour Share Extension et tests multi-comptes LIVE.
+
+En conséquence, **le code et les tests sont en préparation sur une branche Build 53 séparée; le Build 53 n’est pas encore compilé, testé, ni prêt à être déclaré opérationnel.**

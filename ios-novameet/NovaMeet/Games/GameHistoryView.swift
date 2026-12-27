@@ -88,8 +88,17 @@ struct GameHistoryView: View {
             if !ids.isEmpty, let loaded = try? await API.profiles(ids: ids) {
                 profiles = Dictionary(uniqueKeysWithValues: loaded.map { ($0.id, $0) })
             }
-        } catch { self.error = friendlyMessage(error) }
+        } catch { self.error = GameHistoryErrorMessage.display(for: error) }
         loading = false
+    }
+}
+
+/// Distinguishes a known missing PostgREST schema-cache entry from ordinary RLS/network errors.
+enum GameHistoryErrorMessage {
+    static func display(for error: Error) -> String {
+        let raw = String(describing: error).lowercased()
+        guard raw.contains("pgrst205"), raw.contains("game_history") else { return friendlyMessage(error) }
+        return "Le serveur n’expose pas encore l’historique des parties (game_history). Aucune ancienne partie n’a été supprimée. Réessayez après la mise à jour du schéma serveur."
     }
 }
 

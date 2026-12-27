@@ -610,13 +610,16 @@ struct ComposerView: View {
         error = nil
         publishing = true
         Task {
+            var publishStage = "validation"
             do {
                 let text = caption.trimmingCharacters(in: .whitespacesAndNewlines)
                 switch draft.kind {
                 case .story:
                     guard let image = draft.image else { throw NovaError("Aucune image sélectionnée.") }
+                    publishStage = "story_media_upload"
                     let up = try await MediaService.uploadImage(image, isPrivate: true)
                     do {
+                        publishStage = "story_row_insert"
                         try await API.addStory(StoryInsert(userId: uid, mediaPath: up.path, mediaBucket: up.bucket, kind: "photo", visibility: visibility))
                     } catch {
                         await MediaService.remove(MediaRef(bucket: up.bucket, path: up.path, publicURL: nil))
@@ -625,26 +628,36 @@ struct ComposerView: View {
                 case .photo:
                     guard var image = draft.image else { throw NovaError("Aucune image sélectionnée.") }
                     if framing == .crop { image = croppedImage(image) }
+                    publishStage = "post_photo_upload"
                     let up = try await MediaService.uploadImage(image, isPrivate: true)
                     let aspect = image.size.height > 0 ? Double(image.size.width / image.size.height) : nil
+                    publishStage = "post_photo_row_insert"
                     let pid = try await insert(uid: uid, kind: "photo", text: text, media: up, aspect: aspect)
+                    publishStage = "post_photo_carousel_insert"
                     try await addCarousel(postId: pid, primary: up, primaryKind: "photo")
                 case .video:
                     guard let url = draft.videoURL else { throw NovaError("Aucune vidéo sélectionnée.") }
+                    publishStage = "post_video_upload"
                     let up = try await MediaService.uploadVideo(at: url, isPrivate: true)
                     let aspect = await Self.videoAspect(url).map(Double.init)
+                    publishStage = "post_video_row_insert"
                     let pid = try await insert(uid: uid, kind: "video", text: text, media: up, aspect: aspect)
+                    publishStage = "post_video_carousel_insert"
                     try await addCarousel(postId: pid, primary: up, primaryKind: "video")
                 case .text:
                     if let first = extras.first {
                         // Brouillon repris (texte) avec médias ajoutés via le carrousel.
                         let up: MediaService.Uploaded; let k: String; let asp: Double?
+                        publishStage = "carousel_primary_upload"
                         if let img = first.image { up = try await MediaService.uploadImage(img, isPrivate: true); k = "photo"; asp = img.size.height > 0 ? Double(img.size.width / img.size.height) : nil }
                         else if let vurl = first.videoURL { up = try await MediaService.uploadVideo(at: vurl, isPrivate: true); k = "video"; asp = await Self.videoAspect(vurl).map(Double.init) }
                         else { throw NovaError("Média illisible.") }
+                        publishStage = "carousel_post_insert"
                         let pid = try await insert(uid: uid, kind: k, text: text, media: up, aspect: asp)
+                        publishStage = "carousel_media_insert"
                         try await addCarousel(postId: pid, primary: up, primaryKind: k, skipFirstExtra: true)
                     } else {
+                        publishStage = "text_post_insert"
                         _ = try await insert(uid: uid, kind: "text", text: text, media: nil)
                     }
                 }
@@ -653,6 +666,7 @@ struct ComposerView: View {
                 toast.show(draft.kind == .story ? "Story publiée pour 24 h." : "Publication en ligne !")
                 onDone()
             } catch {
+                print("[NovaMeet] publish failed: \(PublishFailureDiagnostic.summary(stage: publishStage, error: error))")
                 Haptics.error()
                 self.error = friendlyMessage(error)
             }

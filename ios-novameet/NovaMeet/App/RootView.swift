@@ -39,6 +39,19 @@ struct RootView: View {
     }
 
     private func route(_ url: URL) {
+        if url.scheme == "novameet", url.host == "share-import" {
+            Task { @MainActor in
+                do {
+                    session.pendingSharedDraft = try SharedMediaImport.consume()
+                    if session.pendingSharedDraft == nil {
+                        session.authNotice = "Aucun média partagé n’a été trouvé. Réessayez depuis l’application source."
+                    }
+                } catch {
+                    session.authNotice = friendlyMessage(error)
+                }
+            }
+            return
+        }
         if Supa.isAuthCallback(url) {
             Task { await session.handleAuthCallback(url) }
             return
@@ -234,8 +247,19 @@ struct MainTabView: View {
         .overlay(alignment: .top) { RoomInviteBanner() }
         .miniNovaHost()
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: router.tabBarVisible)
-        .sheet(isPresented: $router.showCreate) {
-            CreateSheet()
+        .sheet(isPresented: $router.showCreate, onDismiss: { router.pendingImportedDraft = nil }) {
+            CreateSheet(initialDraft: router.pendingImportedDraft)
+        }
+        .onChange(of: session.pendingSharedDraft, initial: true) { _, draft in
+            guard let draft else { return }
+            router.tab = .home
+            router.pendingImportedDraft = draft
+            router.showCreate = true
+            session.pendingSharedDraft = nil
+        }
+        .task {
+            guard session.pendingSharedDraft == nil else { return }
+            session.pendingSharedDraft = try? SharedMediaImport.consume()
         }
         .environment(router)
         .environment(badges)
@@ -287,6 +311,10 @@ struct MainTabView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             if session.accountId != nil { PresenceCenter.shared.goOnline() }
             Task {
+                if session.pendingSharedDraft == nil,
+                   let imported = try? SharedMediaImport.consume() {
+                    session.pendingSharedDraft = imported
+                }
                 await calls.checkIncoming()
                 await GameInviteCenter.shared.checkPending()
                 await RoomInviteCenter.shared.checkPending()

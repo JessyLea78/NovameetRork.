@@ -53,11 +53,55 @@ enum MediaService {
     }
 
     static func uploadVideo(at url: URL, isPrivate: Bool = false) async throws -> Uploaded {
-        let data = try Data(contentsOf: url)
-        if data.count > 100 * 1024 * 1024 { throw NovaError("La vidéo dépasse 100 Mo. Choisissez une vidéo plus courte.") }
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        guard let number = attributes[.size] as? NSNumber else { throw NovaError("Impossible de lire la taille de la vidéo.") }
+        let size = number.int64Value
+        if let message = MediaUploadPolicy.videoSizeError(fileSize: size) { throw NovaError(message) }
+
         let ext = url.pathExtension.lowercased().isEmpty ? "mov" : url.pathExtension.lowercased()
-        let type = ext == "mp4" ? "video/mp4" : "video/quicktime"
-        return try await upload(data: data, ext: ext, contentType: type, isPrivate: isPrivate)
+        let contentType = MediaUploadPolicy.videoContentType(pathExtension: ext)
+        guard let uid = Supa.currentId else { throw NovaError("Session expirée. Reconnectez-vous.") }
+        let bucket = isPrivate ? Supa.privateBucket : Supa.mediaBucket
+        let path = "\(uid.uuidString.lowercased())/\(UUID().uuidString.lowercased()).\(ext)"
+        try await uploadFile(at: url, bucket: bucket, path: path, contentType: contentType)
+        if isPrivate { return Uploaded(path: path, bucket: bucket, publicURL: nil) }
+        let publicURL = try Supa.client.storage.from(bucket).getPublicURL(path: path)
+        return Uploaded(path: path, bucket: bucket, publicURL: publicURL.absoluteString)
+    }
+
+    /// Supabase Swift v2 accepts `Data` for Storage uploads, which buffers large
+    /// clips in memory. Use URLSession's file-backed upload task instead; the same
+    /// user's JWT and managed-identity header are forwarded to preserve Storage RLS.
+    private static func uploadFile(at fileURL: URL, bucket: String, path: String, contentType: String) async throws {
+        guard var components = URLComponents(string: Config.EXPO_PUBLIC_SUPABASE_URL) else {
+            throw NovaError("Configuration Storage invalide.")
+        }
+        let basePath = components.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let storagePath = "storage/v1/object/\(bucket)/\(path)"
+        components.path = "/" + [basePath, storagePath].filter { !$0.isEmpty }.joined(separator: "/")
+        guard let endpoint = components.url else { throw NovaError("Adresse Storage invalide.") }
+
+        let token = try await Supa.auth.session.accessToken
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "POST"
+        request.setValue(Config.EXPO_PUBLIC_SUPABASE_ANON_KEY, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+        request.setValue("31536000", forHTTPHeaderField: "Cache-Control")
+        request.setValue("false", forHTTPHeaderField: "x-upsert")
+        if let actingId = Supa.actingId {
+            request.setValue(actingId.uuidString.lowercased(), forHTTPHeaderField: "x-nova-acting-as")
+        }
+        let sessionConfiguration = URLSessionConfiguration.ephemeral
+        sessionConfiguration.timeoutIntervalForRequest = 120
+        sessionConfiguration.timeoutIntervalForResource = 30 * 60
+        let fileUploadSession = URLSession(configuration: sessionConfiguration)
+        defer { fileUploadSession.finishTasksAndInvalidate() }
+        let (_, response) = try await fileUploadSession.upload(for: request, fromFile: fileURL)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+            throw StorageFileUploadError(statusCode: status)
+        }
     }
 
     /// Removal for privacy-sensitive delete flows. Unlike `remove`, this only reports success

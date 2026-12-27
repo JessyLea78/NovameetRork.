@@ -16,6 +16,7 @@ struct HomeView: View {
 
     @State private var posts: [Post] = []
     @State private var groups: [StoryGroup] = []
+    @State private var runningLives: [LiveRow] = []
     @State private var engagement = PostEngagement()
     @State private var loading = true
     @State private var loadingMore = false
@@ -50,11 +51,19 @@ struct HomeView: View {
                 }
                 .padding(.bottom, 110)
             }
-            .refreshable { await load() }
+            .refreshable { await load(); await refreshRunningLives() }
         }
         .toolbar(.hidden, for: .navigationBar)
         .miniNovaTip(.home)
-        .task { if posts.isEmpty { await load() } }
+        .task {
+            if posts.isEmpty { await load() }
+            await refreshRunningLives()
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                guard !Task.isCancelled else { break }
+                await refreshRunningLives()
+            }
+        }
         .onChange(of: scope) { _, _ in Task { await reloadFeed() } }
         .fullScreenCover(item: $viewer) { ctx in
             StoryViewer(groups: ctx.groups, startIndex: ctx.index) { Task { await loadStories() } }
@@ -181,11 +190,30 @@ struct HomeView: View {
                     Text("Ma story").font(.system(size: 14, weight: .medium)).foregroundStyle(.white)
                 }
                 ForEach(otherGroups) { group in
+                    let live = LiveStoryBadgePolicy.live(for: group.userId, in: runningLives)
                     Button {
-                        if let i = groups.firstIndex(of: group) { viewer = StoryViewerContext(groups: groups, index: i) }
+                        if let live {
+                            router.home.append(.liveRoom(live.id))
+                        } else if let i = groups.firstIndex(of: group) {
+                            viewer = StoryViewerContext(groups: groups, index: i)
+                        }
                     } label: {
                         VStack(spacing: 6) {
                             Avatar(url: group.author?.avatarURL, name: group.author?.name ?? "?", size: 82, ring: true)
+                                .overlay(alignment: .bottom) {
+                                    if live != nil {
+                                        Text("LIVE")
+                                            .font(.system(size: 10, weight: .black, design: .rounded))
+                                            .tracking(0.6)
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 8).padding(.vertical, 3)
+                                            .background(Nova.pink, in: Capsule())
+                                            .overlay(Capsule().strokeBorder(.white.opacity(0.9), lineWidth: 1))
+                                            .shadow(color: Nova.pink.opacity(0.8), radius: 6)
+                                            .offset(y: 4)
+                                    }
+                                }
+                                .accessibilityLabel(live == nil ? "Story de \(group.author?.name ?? "membre")" : "LIVE en cours de \(group.author?.name ?? "membre"), toucher pour rejoindre")
                             Text(group.author?.firstName ?? group.author?.username ?? "")
                                 .font(.system(size: 14, weight: .medium)).foregroundStyle(.white).lineLimit(1)
                                 .frame(maxWidth: 86)
@@ -367,8 +395,25 @@ struct HomeView: View {
         }
     }
 
+    private func refreshRunningLives() async {
+        do {
+            runningLives = try await API.runningLives().filter(\.isLive)
+        } catch {
+            // Keep the last known server state on transient read failures; the room
+            // itself revalidates status on entry and the next poll refreshes the badge.
+            print("[NovaMeet] live story badge refresh failed")
+        }
+    }
+
     private func publishStory(_ draft: DMDraft, visibility: String) async {
         await StoryPublisher.shared.publish(draft, visibility: visibility, userId: session.userId, toast: toast)
+    }
+}
+
+/// Resolves Story-bubble badges exclusively from rows returned by the server's live query.
+enum LiveStoryBadgePolicy {
+    static func live(for hostId: UUID, in lives: [LiveRow]) -> LiveRow? {
+        lives.first { $0.hostId == hostId && $0.isLive }
     }
 }
 

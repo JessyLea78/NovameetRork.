@@ -35,6 +35,10 @@ struct CreateSheet: View {
     @State private var error: String?
     @State private var drafts: [DraftRow] = []
 
+    init(initialDraft: ComposeDraft? = nil) {
+        _path = State(initialValue: initialDraft.map { [$0] } ?? [])
+    }
+
     var body: some View {
         NavigationStack(path: $path) {
             ZStack {

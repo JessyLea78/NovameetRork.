@@ -25,6 +25,8 @@ final class AppSession {
     var authNotice: String?
     /// Non-auth link received before the main screen was ready (post, invitation).
     var pendingLink: URL?
+    /// One staged media item delivered by the iOS Share Extension to the composer.
+    var pendingSharedDraft: ComposeDraft?
     /// Whether the e-mail of the account is confirmed.
     var emailConfirmed = false
     var email: String?

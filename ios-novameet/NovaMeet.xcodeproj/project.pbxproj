@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		XX42DA50F9F869CB25289FXX /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = XX97396F5635D7A7BD2995XX /* WebRTC */; };
 		XXCB0C833A4E7DDE353CE0XX /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = XX17F496E7391AF4178246XX /* Supabase */; };
+		465BB548BEF54C9F99D80C45 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FAB24EBD7FB46A780F0FCBC /* ShareViewController.swift */; };
+		8912DFBFBE97482691FED447 /* NovaMeetShare.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = EE83E0DCEB624CC7A705FDB3 /* NovaMeetShare.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -26,12 +28,23 @@
 			remoteGlobalIDString = 105FC5792E9EAD3100EA8BCF;
 			remoteInfo = NovaMeet;
 		};
+		EED3FDBD77864B26AAA50FC3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 105FC5722E9EAD3100EA8BCF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 827560AB713F406185E5CAB6;
+			remoteInfo = NovaMeetShare;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		105FC57A2E9EAD3100EA8BCF /* NovaMeet.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NovaMeet.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		105FC5892E9EAD3200EA8BCF /* NovaMeetTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NovaMeetTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		105FC5932E9EAD3200EA8BCF /* NovaMeetUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NovaMeetUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4FAB24EBD7FB46A780F0FCBC /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		C754B830B8A2469AAE0A1806 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		4CEDF546C1AA4F31A407032D /* ShareExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShareExtension.entitlements; sourceTree = "<group>"; };
+		EE83E0DCEB624CC7A705FDB3 /* NovaMeetShare.appex */ = {isa = PBXFileReference; explicitFileType = wrapper.app-extension; includeInIndex = 0; path = NovaMeetShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -48,6 +61,12 @@
 		105FC5962E9EAD3200EA8BCF /* NovaMeetUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = NovaMeetUITests;
+			sourceTree = "<group>";
+		};
+		289A5FF8F38B43E3A0CB5D19 /* NovaMeetShareExtension */ = {
+			isa = PBXGroup;
+			children = (4FAB24EBD7FB46A780F0FCBC /* ShareViewController.swift */, C754B830B8A2469AAE0A1806 /* Info.plist */, 4CEDF546C1AA4F31A407032D /* ShareExtension.entitlements */, );
+			path = NovaMeetShareExtension;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -76,6 +95,10 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7703E691A0DB4E5F83409F46 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (465BB548BEF54C9F99D80C45 /* ShareViewController.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
+		25DAA6670E7548C0B22B2DFF /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		3FA1E7A555ED4DD4A27B2BF8 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B4D3B1FCC1574FD3AE829562 /* Embed App Extensions */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (8912DFBFBE97482691FED447 /* NovaMeetShare.appex in Embed App Extensions */, ); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -85,6 +108,7 @@
 				105FC57C2E9EAD3100EA8BCF /* NovaMeet */,
 				105FC58C2E9EAD3200EA8BCF /* NovaMeetTests */,
 				105FC5962E9EAD3200EA8BCF /* NovaMeetUITests */,
+				289A5FF8F38B43E3A0CB5D19 /* NovaMeetShareExtension */,
 				105FC57B2E9EAD3100EA8BCF /* Products */,
 			);
 			sourceTree = "<group>";
@@ -95,6 +119,7 @@
 				105FC57A2E9EAD3100EA8BCF /* NovaMeet.app */,
 				105FC5892E9EAD3200EA8BCF /* NovaMeetTests.xctest */,
 				105FC5932E9EAD3200EA8BCF /* NovaMeetUITests.xctest */,
+				EE83E0DCEB624CC7A705FDB3 /* NovaMeetShare.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -109,11 +134,11 @@
 				105FC5762E9EAD3100EA8BCF /* Sources */,
 				105FC5772E9EAD3100EA8BCF /* Frameworks */,
 				105FC5782E9EAD3100EA8BCF /* Resources */,
+				B4D3B1FCC1574FD3AE829562 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
-			dependencies = (
-			);
+			dependencies = (1CA1DB701A724D64A84D8DB0 /* PBXTargetDependency */, );
 			fileSystemSynchronizedGroups = (
 				105FC57C2E9EAD3100EA8BCF /* NovaMeet */,
 			);
@@ -125,6 +150,17 @@
 			productName = NovaMeet;
 			productReference = 105FC57A2E9EAD3100EA8BCF /* NovaMeet.app */;
 			productType = "com.apple.product-type.application";
+		};
+		827560AB713F406185E5CAB6 /* NovaMeetShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 261C2470ED1744F2BE060FF7 /* Build configuration list for PBXNativeTarget "NovaMeetShare" */;
+			buildPhases = (7703E691A0DB4E5F83409F46 /* Sources */, 25DAA6670E7548C0B22B2DFF /* Frameworks */, 3FA1E7A555ED4DD4A27B2BF8 /* Resources */, );
+			buildRules = ();
+			dependencies = ();
+			name = NovaMeetShare;
+			productName = NovaMeetShare;
+			productReference = EE83E0DCEB624CC7A705FDB3 /* NovaMeetShare.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 		105FC5882E9EAD3200EA8BCF /* NovaMeetTests */ = {
 			isa = PBXNativeTarget;
@@ -213,6 +249,7 @@
 				105FC5792E9EAD3100EA8BCF /* NovaMeet */,
 				105FC5882E9EAD3200EA8BCF /* NovaMeetTests */,
 				105FC5922E9EAD3200EA8BCF /* NovaMeetUITests */,
+				827560AB713F406185E5CAB6 /* NovaMeetShare */,
 			);
 			packageReferences = (
 				XXA26CCC1C14E04A80BED3XX /* XCRemoteSwiftPackageReference "supabase-swift" */,
@@ -280,6 +317,7 @@
 			target = 105FC5792E9EAD3100EA8BCF /* NovaMeet */;
 			targetProxy = 105FC5942E9EAD3200EA8BCF /* PBXContainerItemProxy */;
 		};
+		1CA1DB701A724D64A84D8DB0 /* PBXTargetDependency */ = {isa = PBXTargetDependency; target = 827560AB713F406185E5CAB6 /* NovaMeetShare */; targetProxy = EED3FDBD77864B26AAA50FC3 /* PBXContainerItemProxy */; };
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -410,7 +448,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 52;
+				CURRENT_PROJECT_VERSION = 53;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -452,7 +490,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 52;
+				CURRENT_PROJECT_VERSION = 53;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -572,6 +610,8 @@
 			};
 			name = Release;
 		};
+		5B1880741F644081A1D1468D /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_ENTITLEMENTS = NovaMeetShareExtension/ShareExtension.entitlements; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 53; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = NovaMeetShareExtension/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 18.0; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", ); MARKETING_VERSION = 1.0.12; PRODUCT_BUNDLE_IDENTIFIER = app.rork.vfshalqd7dzrrfyc7qzi1.share; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
+		C664DDA86D2344AC88F10E75 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_ENTITLEMENTS = NovaMeetShareExtension/ShareExtension.entitlements; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 53; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = NovaMeetShareExtension/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 18.0; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", ); MARKETING_VERSION = 1.0.12; PRODUCT_BUNDLE_IDENTIFIER = app.rork.vfshalqd7dzrrfyc7qzi1.share; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Release; };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -602,6 +642,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		261C2470ED1744F2BE060FF7 /* Build configuration list for PBXNativeTarget "NovaMeetShare" */ = {isa = XCConfigurationList; buildConfigurations = (5B1880741F644081A1D1468D /* Debug */, C664DDA86D2344AC88F10E75 /* Release */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		105FC5A32E9EAD3200EA8BCF /* Build configuration list for PBXNativeTarget "NovaMeetUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

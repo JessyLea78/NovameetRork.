@@ -11,8 +11,41 @@ import Testing
 
 struct NovaMeetTests {
 
-    @Test func example() async throws {
-        // Write your test here and use APIs like `#expect(...)` to check expected conditions.
+    @Test func videoUploadPolicyHonoreLesFrontieresSansReencoderLeFichier() {
+        let limit = MediaUploadPolicy.maxVideoBytes
+        #expect(MediaUploadPolicy.videoSizeError(fileSize: 0) == nil)
+        #expect(MediaUploadPolicy.videoSizeError(fileSize: limit) == nil)
+        #expect(MediaUploadPolicy.videoSizeError(fileSize: limit + 1)?.contains("qualité") == true)
+        #expect(MediaUploadPolicy.videoContentType(pathExtension: "MP4") == "video/mp4")
+        #expect(MediaUploadPolicy.videoContentType(pathExtension: "mov") == "video/quicktime")
+        #expect(StorageFileUploadError(statusCode: 413).errorDescription?.contains("taille maximale") == true)
+        #expect(StorageFileUploadError(statusCode: 403).errorDescription?.contains("HTTP 403") == true)
+    }
+
+    @Test func diagnosticDePublicationNExposePasLesCheminsNiLeTexteDeErreur() {
+        let error = NSError(domain: "RLS", code: 42501,
+                            userInfo: [NSLocalizedDescriptionKey: "caption=secret path=/private/user/file.mp4"])
+        let summary = PublishFailureDiagnostic.summary(stage: "post_photo_row_insert", error: error)
+        #expect(summary.contains("stage=post_photo_row_insert"))
+        #expect(summary.contains("code=42501"))
+        #expect(summary.contains("server=42501"))
+        #expect(!summary.contains("secret"))
+        #expect(!summary.contains("file.mp4"))
+    }
+
+    @Test func badgeLiveDeStoryNeCorrespondQuAuxDiffusionsActivesDeLaPersonne() throws {
+        let host = UUID(uuidString: "11111111-1111-1111-1111-111111111111")!
+        let other = UUID(uuidString: "22222222-2222-2222-2222-222222222222")!
+        let liveData = #"[{"id":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","host_id":"11111111-1111-1111-1111-111111111111","title":"En direct","kind":"individual","status":"live","comments_enabled":true,"max_viewers":100,"started_at":"2026-11-28T10:00:00Z","ended_at":null,"created_at":"2026-11-28T10:00:00Z"}]"#.data(using: .utf8)!
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let lives = try decoder.decode([LiveRow].self, from: liveData)
+        #expect(LiveStoryBadgePolicy.live(for: host, in: lives)?.isLive == true)
+        #expect(LiveStoryBadgePolicy.live(for: other, in: lives) == nil)
+        // The policy also rejects a stale/non-live row should one reach the view.
+        let endedJSON = #"{"id":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","host_id":"11111111-1111-1111-1111-111111111111","title":"En direct","kind":"individual","status":"ended","comments_enabled":true,"max_viewers":100,"started_at":"2026-11-28T10:00:00Z","ended_at":"2026-11-28T10:01:00Z","created_at":"2026-11-28T10:00:00Z"}"#.data(using: .utf8)!
+        let ended = try decoder.decode(LiveRow.self, from: endedJSON)
+        #expect(LiveStoryBadgePolicy.live(for: host, in: [ended]) == nil)
     }
 
     @Test func ancienneURLPriveeEstReconstruiteEnCheminSignableSansRendreLeBucketPublic() {
@@ -73,6 +106,14 @@ struct NovaMeetTests {
         #expect(LiveEntryCopy.title(liveCount: 1) == "En direct maintenant")
         #expect(LiveEntryCopy.subtitle(liveTitles: ["Partie de test"]) == "Partie de test")
         #expect(LiveEntryCopy.subtitle(liveTitles: ["Un", "Deux"]) == "2 LIVE en cours")
+    }
+
+    @Test func erreurCacheGameHistoryEstExpliqueeSansConfondreLesAutresErreurs() {
+        let missing = GameHistoryErrorMessage.display(for: NovaError("PGRST205 game_history not found in schema cache"))
+        #expect(missing.contains("n’expose pas encore"))
+        #expect(missing.contains("Aucune ancienne partie n’a été supprimée"))
+        let other = GameHistoryErrorMessage.display(for: NovaError("42501 row-level security"))
+        #expect(other == "Action non autorisée.")
     }
 
     @Test func historiqueJeuDecodeResultatEtDetailQuiz() throws {

@@ -106,6 +106,8 @@ final class Router {
     var owner: [Route] = []
     var settings: [Route] = []
     var showCreate = false
+    /// Media imported from the system share sheet, passed into the standard composer.
+    var pendingImportedDraft: ComposeDraft?
     /// Invitation link waiting to be shown (founder token or referral code).
     var invite: IdentifiableString?
     /// Destination d'un tap sur notification push, en attente de consommation.
