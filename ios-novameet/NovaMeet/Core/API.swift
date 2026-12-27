@@ -19,7 +19,7 @@ enum API {
     /// couvre tous les champs optionnels lus par l'app. Post exige ses compteurs/hashtags/
     /// visibilité ; `tagged_usernames` et autres colonnes serveur inutilisées ne sont plus ramenées.
     static let profileSelect = "id,username,first_name,last_name,display_name,bio,avatar_url,banner_url,country,city,language,timezone,spoken_languages,learning_languages,profile_music,show_location,is_private,is_verified,invisible,created_at"
-    static let postColumns = "id,user_id,kind,caption,media_url,media_path,media_bucket,hashtags,visibility,allow_download,like_count,comment_count,view_count,created_at,show_on_profile,media_fit,media_aspect,pinned_at,comments_policy,photo_tags,tagged_profile_ids"
+    static let postColumns = "id,user_id,kind,caption,media_url,media_path,media_bucket,hashtags,visibility,allow_download,like_count,comment_count,view_count,created_at,show_on_profile,media_fit,media_aspect,pinned_at,comments_policy,photo_tags"
     /// Explicit foreign key: likes/saves also link posts to profiles, so a bare `profiles(*)` is ambiguous (PGRST201).
     static let postSelect = "\(postColumns), author:profiles!posts_user_id_fkey(\(profileSelect))"
 
@@ -38,38 +38,85 @@ enum API {
 
     /// Home feed: every post (photo, text, video) the database lets me see — public, friends-only
     /// for friends, private for me only. `show_on_profile` never hides a post from the feed.
-    static func feed(limit: Int = 30, before: Date? = nil) async throws -> [Post] {
+    static func feed(limit: Int = 30, before: Date? = nil, beforeId: UUID? = nil) async throws -> [Post] {
         // Personnalisation du fil (feed_preferences) : mode following = abonnements uniquement,
         // hashtags masqués et profils cachés filtrés ; recent/for_you restent chronologiques.
+        guard limit > 0 else { return [] }
         let prefs = try? await feedPrefs()
-        var q = db.from("posts").select(postSelect)
+        var allowedUsers: Set<String>?
         if prefs?.mode == "following", let ids = try? await followingIds() {
             var allowed = Set(ids.map(\.uuidString))
             if let uid = Supa.currentId { allowed.insert(uid.uuidString) }
-            q = q.in("user_id", values: Array(allowed))
+            allowedUsers = allowed
         }
-        if let before { q = q.lt("created_at", value: iso(before)) }
-        // Surcharge quand des hashtags sont masqués (filtrage client), curseur de pagination conservé.
-        let fetchLimit = (prefs?.mutedHashtags.isEmpty == false) ? min(limit * 3, 90) : limit
-        var rows: [Post] = try await q.order("created_at", ascending: false).limit(fetchLimit).execute().value
-        if let prefs {
-            let muted = Set(prefs.mutedHashtags.map { $0.lowercased() })
-            let hidden = Set(prefs.hiddenProfiles)
-            rows = rows.filter { !hidden.contains($0.userId) && Set($0.hashtags.map { $0.lowercased() }).isDisjoint(with: muted) }
+        let muted = Set(prefs?.mutedHashtags.map { $0.lowercased() } ?? [])
+        let hidden = Set(prefs?.hiddenProfiles ?? [])
+        let needsClientFiltering = !muted.isEmpty || !hidden.isEmpty
+        // Keep fetching deterministic pages until the requested number of visible posts is filled
+        // or the server reaches the end. Hidden authors/tags must not truncate the public feed.
+        let fetchLimit = needsClientFiltering ? min(max(limit * 3, 90), 300) : limit
+        var cursorDate = before
+        var cursorId = beforeId
+        var visible: [Post] = []
+        while visible.count < limit {
+            var q = db.from("posts").select(postSelect)
+            if let allowedUsers { q = q.in("user_id", values: Array(allowedUsers)) }
+            if let cursorDate, let cursorId {
+                let cursor = iso(cursorDate)
+                q = q.or("created_at.lt.\(cursor),and(created_at.eq.\(cursor),id.lt.\(cursorId.uuidString))")
+            } else if let cursorDate {
+                q = q.lt("created_at", value: iso(cursorDate))
+            }
+            let page: [Post] = try await q.order("created_at", ascending: false).order("id", ascending: false)
+                .limit(fetchLimit).execute().value
+            if page.isEmpty { break }
+            visible.append(contentsOf: page.filter {
+                !hidden.contains($0.userId)
+                    && Set($0.hashtags.map { $0.lowercased() }).isDisjoint(with: muted)
+            })
+            guard page.count == fetchLimit, let last = page.last else { break }
+            cursorDate = last.createdAt
+            cursorId = last.id
         }
-        return Array(rows.prefix(limit))
+        return Array(visible.prefix(limit))
     }
 
     /// Inner join on the author so posts can be filtered by the author's country.
     static let postSelectInner = "\(postColumns), author:profiles!posts_user_id_fkey!inner(\(profileSelect))"
 
     /// "Au-delà des frontières": posts whose author lives in another country than mine.
-    static func borderlessFeed(excluding country: String, limit: Int = 30, before: Date? = nil) async throws -> [Post] {
-        var q = db.from("posts").select(postSelectInner).neq("kind", value: "video")
-            .neq("author.country", value: country)
-        if let before { q = q.lt("created_at", value: iso(before)) }
-        let rows: [Post] = try await q.order("created_at", ascending: false).limit(limit).execute().value
-        return await feedVisible(rows)
+    static func borderlessFeed(excluding country: String, limit: Int = 30,
+                               before: Date? = nil, beforeId: UUID? = nil) async throws -> [Post] {
+        guard limit > 0 else { return [] }
+        let prefs = try? await feedPrefs()
+        let muted = Set(prefs?.mutedHashtags.map { $0.lowercased() } ?? [])
+        let hidden = Set(prefs?.hiddenProfiles ?? [])
+        let needsClientFiltering = !muted.isEmpty || !hidden.isEmpty
+        let fetchLimit = needsClientFiltering ? min(max(limit * 3, 90), 300) : limit
+        var cursorDate = before
+        var cursorId = beforeId
+        var visible: [Post] = []
+        while visible.count < limit {
+            var q = db.from("posts").select(postSelectInner).neq("kind", value: "video")
+                .neq("author.country", value: country)
+            if let cursorDate, let cursorId {
+                let cursor = iso(cursorDate)
+                q = q.or("created_at.lt.\(cursor),and(created_at.eq.\(cursor),id.lt.\(cursorId.uuidString))")
+            } else if let cursorDate {
+                q = q.lt("created_at", value: iso(cursorDate))
+            }
+            let page: [Post] = try await q.order("created_at", ascending: false).order("id", ascending: false)
+                .limit(fetchLimit).execute().value
+            if page.isEmpty { break }
+            visible.append(contentsOf: page.filter {
+                !hidden.contains($0.userId)
+                    && Set($0.hashtags.map { $0.lowercased() }).isDisjoint(with: muted)
+            })
+            guard page.count == fetchLimit, let last = page.last else { break }
+            cursorDate = last.createdAt
+            cursorId = last.id
+        }
+        return Array(visible.prefix(limit))
     }
 
     static func posts(fromCountry country: String, limit: Int = 30) async throws -> [Post] {
@@ -89,11 +136,16 @@ enum API {
 
     /// Profile grid. Other people only see posts the author chose to show on the profile;
     /// the author sees all of them (hidden ones are marked in the UI).
-    static func posts(by user: UUID) async throws -> [Post] {
+    /// One page of profile posts. The caller must continue until a short page is returned;
+    /// the previous fixed limit silently hid older publications from profiles with >60 posts.
+    static func posts(by user: UUID, offset: Int = 0, limit: Int = 60) async throws -> [Post] {
+        guard limit > 0 else { return [] }
         var q = db.from("posts").select(postSelect).eq("user_id", value: user.uuidString)
         if user != (try? me()) { q = q.eq("show_on_profile", value: true) }
+        let start = max(0, offset)
         return try await q.order("pinned_at", ascending: false, nullsFirst: false)
-            .order("created_at", ascending: false).limit(60).execute().value
+            .order("created_at", ascending: false).order("id", ascending: true)
+            .range(from: start, to: start + limit - 1).execute().value
     }
 
     /// One post, or nil when it does not exist or I am not allowed to see it (RLS).
@@ -128,23 +180,46 @@ enum API {
 
     @discardableResult
     static func createPost(_ insert: PostInsert) async throws -> UUID {
-        let rows: [IdRow] = try await db.from("posts").insert(insert).select("id").execute().value
+        let rows: [IdRow]
+        do {
+            rows = try await db.from("posts").insert(insert).select("id").execute().value
+        } catch {
+            let detail = ServerFeature.errorDetails(error)
+            guard ServerFeature.isMissingColumn(detail, column: "tagged_profile_ids") else { throw error }
+            // The existing photo_tags array already carries each photo tag's profile UUID.
+            // Omit only this missing compatibility column; keep all media and other insert data.
+            var compatible = insert
+            compatible.taggedProfileIds = nil
+            rows = try await db.from("posts").insert(compatible).select("id").execute().value
+        }
         guard let id = rows.first?.id else { throw NovaError("La publication n'a pas pu être créée. Réessayez.") }
         return id
     }
 
-    static func updatePhotoTags(post: UUID, taggedProfileIds: [UUID], photoTags: [PostPhotoTag]) async throws {
+    static func updatePhotoTags(post: UUID, taggedProfileIds: [UUID], photoTags: PostPhotoTagTextArray) async throws {
         let uid = try me()
-        guard taggedProfileIds.count <= 100, photoTags.count <= 20,
+        let positionedTags = photoTags.positionedTags
+        guard taggedProfileIds.count <= 100, positionedTags.count <= 20,
               Set(taggedProfileIds).count == taggedProfileIds.count,
-              Set(photoTags.map(\.profileId)).count == photoTags.count,
-              photoTags.allSatisfy(\.isNormalized),
-              photoTags.allSatisfy({ taggedProfileIds.contains($0.profileId) }) else {
+              Set(positionedTags.map(\.profileId)).count == positionedTags.count,
+              positionedTags.allSatisfy(\.isNormalized),
+              positionedTags.allSatisfy({ taggedProfileIds.contains($0.profileId) }) else {
             throw NovaError("Marquages photo invalides.")
         }
-        let rows: [IdRow] = try await db.from("posts").update(PostPhotoTagsUpdate(taggedProfileIds: taggedProfileIds, photoTags: photoTags))
-            .eq("id", value: post.uuidString).eq("user_id", value: uid.uuidString).eq("kind", value: "photo")
-            .select("id").execute().value
+        let rows: [IdRow]
+        do {
+            rows = try await db.from("posts").update(PostPhotoTagsUpdate(taggedProfileIds: taggedProfileIds, photoTags: photoTags))
+                .eq("id", value: post.uuidString).eq("user_id", value: uid.uuidString).eq("kind", value: "photo")
+                .select("id").execute().value
+        } catch {
+            let detail = ServerFeature.errorDetails(error)
+            guard ServerFeature.isMissingColumn(detail, column: "tagged_profile_ids") else { throw error }
+            var compatible = PostPhotoTagsUpdate(taggedProfileIds: taggedProfileIds, photoTags: photoTags)
+            compatible.taggedProfileIds = nil
+            rows = try await db.from("posts").update(compatible)
+                .eq("id", value: post.uuidString).eq("user_id", value: uid.uuidString).eq("kind", value: "photo")
+                .select("id").execute().value
+        }
         guard rows.first != nil else { throw NovaError("Publication introuvable ou marquages non modifiables.") }
     }
 
@@ -331,22 +406,52 @@ enum API {
 
     // MARK: Stories
 
+    private static func storySelect(includePhotoDisplaySeconds: Bool) -> String {
+        let photoSeconds = includePhotoDisplaySeconds ? "photo_display_seconds," : ""
+        return "id,user_id,media_url,media_path,media_bucket,kind,created_at,expires_at,music_url,music_path,music_title,music_start,music_volume,original_volume,duration_seconds,\(photoSeconds)clip_start, author:profiles!stories_user_id_fkey(\(profileSelect))"
+    }
+
     static func activeStories() async throws -> [Story] {
-        try await db.from("stories").select("id,user_id,media_url,media_path,media_bucket,kind,created_at,expires_at,music_url,music_path,music_title,music_start,music_volume,original_volume,duration_seconds,photo_display_seconds,clip_start, author:profiles!stories_user_id_fkey(\(profileSelect))")
-            .gt("expires_at", value: iso(Date()))
-            .order("created_at", ascending: true).limit(200).execute().value
+        do {
+            return try await db.from("stories").select(storySelect(includePhotoDisplaySeconds: true))
+                .gt("expires_at", value: iso(Date()))
+                .order("created_at", ascending: true).limit(200).execute().value
+        } catch {
+            let detail = ServerFeature.errorDetails(error)
+            guard ServerFeature.isMissingColumn(detail, column: "photo_display_seconds") else { throw error }
+            return try await db.from("stories").select(storySelect(includePhotoDisplaySeconds: false))
+                .gt("expires_at", value: iso(Date()))
+                .order("created_at", ascending: true).limit(200).execute().value
+        }
     }
 
     static func addStory(_ insert: StoryInsert) async throws {
-        try await db.from("stories").insert(insert).execute()
+        do {
+            try await db.from("stories").insert(insert).execute()
+        } catch {
+            let detail = ServerFeature.errorDetails(error)
+            guard ServerFeature.isMissingColumn(detail, column: "photo_display_seconds") else { throw error }
+            var compatible = insert
+            compatible.photoDisplaySeconds = nil
+            try await db.from("stories").insert(compatible).execute()
+        }
     }
 
     /// Fetches a Story for its private conversation preview. Owners retain access after expiry.
     static func story(_ id: UUID) async throws -> Story? {
-        let rows: [Story] = try await db.from("stories")
-            .select("id,user_id,media_url,media_path,media_bucket,kind,created_at,expires_at,music_url,music_path,music_title,music_start,music_volume,original_volume,duration_seconds,photo_display_seconds,clip_start, author:profiles!stories_user_id_fkey(\(profileSelect))")
-            .eq("id", value: id.uuidString).limit(1).execute().value
-        return rows.first
+        do {
+            let rows: [Story] = try await db.from("stories")
+                .select(storySelect(includePhotoDisplaySeconds: true))
+                .eq("id", value: id.uuidString).limit(1).execute().value
+            return rows.first
+        } catch {
+            let detail = ServerFeature.errorDetails(error)
+            guard ServerFeature.isMissingColumn(detail, column: "photo_display_seconds") else { throw error }
+            let rows: [Story] = try await db.from("stories")
+                .select(storySelect(includePhotoDisplaySeconds: false))
+                .eq("id", value: id.uuidString).limit(1).execute().value
+            return rows.first
+        }
     }
 
     static func storyComments(_ story: UUID) async throws -> [StoryComment] {
@@ -398,6 +503,18 @@ enum API {
     /// Historical table-only replies, filtered to one direct conversation's two participants.
     /// Paginated so old replies remain reachable rather than stopping at a single REST page.
     static func storyReplies(storyOwner: UUID, replier: UUID) async throws -> [StoryReply] {
+        do {
+            return try await storyRepliesUsingOwnerColumn(storyOwner: storyOwner, replier: replier)
+        } catch {
+            let detail = ServerFeature.errorDetails(error)
+            guard ServerFeature.isMissingColumn(detail, column: "story_owner_id") else { throw error }
+            // Older migration-46 rows can still be isolated to this conversation through their
+            // story FK; do not fetch a user's replies to unrelated conversations.
+            return try await storyRepliesUsingStoryJoin(storyOwner: storyOwner, replier: replier)
+        }
+    }
+
+    private static func storyRepliesUsingOwnerColumn(storyOwner: UUID, replier: UUID) async throws -> [StoryReply] {
         var rows: [StoryReply] = []
         var offset = 0
         let pageSize = 200
@@ -409,6 +526,24 @@ enum API {
                 .order("created_at", ascending: true).order("id", ascending: true)
                 .range(from: offset, to: offset + pageSize - 1).execute().value
             rows.append(contentsOf: page)
+            if page.count < pageSize { break }
+            offset += page.count
+        }
+        return rows
+    }
+
+    private static func storyRepliesUsingStoryJoin(storyOwner: UUID, replier: UUID) async throws -> [StoryReply] {
+        var rows: [StoryReply] = []
+        var offset = 0
+        let pageSize = 200
+        while true {
+            let page: [StoryReplyWithStoryOwner] = try await db.from("story_replies")
+                .select("id,story_id,user_id,body,created_at,story:stories!story_replies_story_id_fkey!inner(user_id)")
+                .eq("story.user_id", value: storyOwner.uuidString)
+                .eq("user_id", value: replier.uuidString)
+                .order("created_at", ascending: true).order("id", ascending: true)
+                .range(from: offset, to: offset + pageSize - 1).execute().value
+            rows.append(contentsOf: page.compactMap(\.reply))
             if page.count < pageSize { break }
             offset += page.count
         }
@@ -825,11 +960,11 @@ enum API {
         do {
             try await send(conversation, body: draft.normalized, storyId: story)
         } catch {
-            let detail = String(describing: error)
-            if ServerFeature.isMissingColumn(detail, column: "story_id") {
-                throw NovaError("La réponse ne peut pas être liée à la story : le serveur doit appliquer la migration Build 51.")
-            }
-            throw error
+            let detail = ServerFeature.errorDetails(error)
+            guard ServerFeature.isMissingColumn(detail, column: "story_id") else { throw error }
+            // Until the additive link column is installed, preserve the real reply as a normal
+            // private message rather than losing it or claiming that a Story card was attached.
+            try await send(conversation, body: "↩︎ Réponse à une story : \(draft.normalized)")
         }
         await pushConversation(conversation)
         return .directMessage(conversation)
@@ -845,14 +980,18 @@ enum API {
             progress: { _ in }
         )
         do {
-            try await send(conversation, body: "🎤 Message vocal", mediaPath: uploaded.path,
-                           mediaBucket: uploaded.bucket, mediaKind: "audio", duration: duration, storyId: story)
+            do {
+                try await send(conversation, body: "🎤 Message vocal", mediaPath: uploaded.path,
+                               mediaBucket: uploaded.bucket, mediaKind: "audio", duration: duration, storyId: story)
+            } catch {
+                let detail = ServerFeature.errorDetails(error)
+                guard ServerFeature.isMissingColumn(detail, column: "story_id") else { throw error }
+                try await send(conversation, body: "🎤 Réponse vocale à une story",
+                               mediaPath: uploaded.path, mediaBucket: uploaded.bucket,
+                               mediaKind: "audio", duration: duration)
+            }
         } catch {
             await MediaService.remove(MediaRef(bucket: uploaded.bucket, path: uploaded.path, publicURL: nil))
-            let detail = String(describing: error)
-            if ServerFeature.isMissingColumn(detail, column: "story_id") {
-                throw NovaError("La réponse vocale ne peut pas être liée à la story : le serveur doit appliquer la migration Build 51.")
-            }
             throw error
         }
         await pushConversation(conversation)

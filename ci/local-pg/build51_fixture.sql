@@ -56,9 +56,11 @@ CREATE TABLE public.posts (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES public.profiles(id),
  kind text NOT NULL DEFAULT 'photo', caption text, visibility text NOT NULL DEFAULT 'public',
  comments_policy text NOT NULL DEFAULT 'everyone', hashtags text[] NOT NULL DEFAULT '{}',
- tagged_usernames text[] NOT NULL DEFAULT '{}', media_url text, media_path text,
+ tagged_usernames text[] NOT NULL DEFAULT '{}', photo_tags text[] NOT NULL DEFAULT '{}'::text[], media_url text, media_path text,
  created_at timestamptz DEFAULT now()
 );
+GRANT INSERT (photo_tags) ON public.posts TO authenticated;
+GRANT UPDATE (photo_tags) ON public.posts TO authenticated;
 CREATE TABLE public.mentions (
  post_id uuid NOT NULL REFERENCES public.posts(id) ON DELETE CASCADE,
  mentioned_user_id uuid NOT NULL REFERENCES public.profiles(id), mentioned_by uuid NOT NULL,
@@ -209,6 +211,7 @@ ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 GRANT USAGE ON SCHEMA public,auth,storage TO anon,authenticated,service_role;
 GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO authenticated,service_role;
 REVOKE UPDATE ON public.posts FROM authenticated;
+GRANT UPDATE (photo_tags) ON public.posts TO authenticated;
 GRANT SELECT,INSERT,UPDATE,DELETE ON storage.objects TO authenticated,service_role;
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.posts ENABLE ROW LEVEL SECURITY;

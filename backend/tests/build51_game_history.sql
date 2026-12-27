@@ -13,6 +13,7 @@ DECLARE
   u3 uuid := gen_random_uuid();
   match_id uuid := gen_random_uuid();
   v_room_id uuid := gen_random_uuid();
+  solo_id uuid := gen_random_uuid();
   secret_marker text := 'B51_QUIZ_SECRET_DO_NOT_EXPOSE';
   h public.game_history%ROWTYPE;
 BEGIN
@@ -60,7 +61,14 @@ BEGIN
   END IF;
 
   PERFORM set_config('request.jwt.claims',json_build_object('sub',u1,'role','authenticated')::text,true);
-  PERFORM public.record_solo_game_history(gen_random_uuid(), 'snake', 50, '{"source":"local"}'::jsonb);
+  PERFORM public.record_solo_game_history(solo_id, 'snake', 50, '{"source":"local"}'::jsonb);
+  IF NOT EXISTS (
+    SELECT 1 FROM public.game_history
+     WHERE source_kind='solo' AND source_id=solo_id AND participants=ARRAY[u1]
+       AND results->0->>'score'='50' AND results->0->>'result'='score'
+  ) THEN
+    RAISE EXCEPTION 'solo result was not persisted';
+  END IF;
 END;
 $fixtures$;
 

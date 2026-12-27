@@ -4,6 +4,8 @@
 //  - { match_id }         -> alert push to the guest of a NovaGames invite the caller just created.
 //  - { room_id }          -> alert push to the players invited to a NovaGames room the caller hosts.
 //  - { founder_invitation_id } -> alert the exact recipient or OWNER about a persisted founder-invitation lifecycle notification.
+//  - { live_invitation_id } -> alert the invitee for a still-pending, persisted LIVE invitation.
+//  - { live_cohost_live_id } -> alert invited cohosts created before the first frame is broadcast.
 // Custom sounds (nova_message.caf / nova_invite.caf, bundled in the app) follow each recipient's
 // sound preferences; when a sound is turned off the alert is silent.
 // Inert (returns configured:false) until the APNs secrets are set:
@@ -82,8 +84,12 @@ Deno.serve(async (req) => {
     const roomId = typeof body.room_id === "string" && UUID.test(body.room_id) ? body.room_id : null;
     const founderInvitationId = typeof body.founder_invitation_id === "string" && UUID.test(body.founder_invitation_id)
       ? body.founder_invitation_id : null;
-    if (!callId && !conversationId && !matchId && !roomId && !founderInvitationId) {
-      return json({ error: "call_id, conversation_id, match_id, room_id or founder_invitation_id required" }, 400);
+    const liveInvitationId = typeof body.live_invitation_id === "string" && UUID.test(body.live_invitation_id)
+      ? body.live_invitation_id : null;
+    const liveCohostId = typeof body.live_cohost_live_id === "string" && UUID.test(body.live_cohost_live_id)
+      ? body.live_cohost_live_id : null;
+    if (!callId && !conversationId && !matchId && !roomId && !founderInvitationId && !liveInvitationId && !liveCohostId) {
+      return json({ error: "call_id, conversation_id, match_id, room_id, founder_invitation_id or LIVE invitation id required" }, 400);
     }
 
     const p8 = Deno.env.get("APNS_KEY_P8") ?? "";
@@ -144,6 +150,71 @@ Deno.serve(async (req) => {
       payload = { aps: { alert: { title, body: text } }, founder_invitation_id: founderInvitationId };
       soundFor = () => (pref?.sound_invites === false ? null : "nova_invite.caf");
       collapse = `founder-${founderInvitationId}`;
+    } else if (liveCohostId) {
+      const { data: live } = await admin.from("lives")
+        .select("id,host_id,title,status").eq("id", liveCohostId).maybeSingle();
+      if (!live || live.host_id !== user.id || live.status !== "live") return json({ configured: true, sent: 0 });
+      const { data: invited } = await admin.from("live_participants").select("user_id")
+        .eq("live_id", liveCohostId).eq("role", "cohost").eq("status", "invited");
+      const ids = (invited ?? []).map((p: { user_id: string }) => p.user_id);
+      if (ids.length === 0) return json({ configured: true, sent: 0 });
+      const { data: blocks } = await admin.from("blocks").select("blocker_id,blocked_id")
+        .or(`and(blocker_id.eq.${user.id},blocked_id.in.(${ids.join(",")})),and(blocked_id.eq.${user.id},blocker_id.in.(${ids.join(",")}))`);
+      const blocked = new Set((blocks ?? []).flatMap((b: { blocker_id: string; blocked_id: string }) => [b.blocker_id, b.blocked_id]));
+      type LiveInvitePref = { id: string; notify_live: boolean | null; sound_invites: boolean | null };
+      const { data: prefs } = await admin.from("private_profiles").select("id,notify_live,sound_invites").in("id", ids);
+      const prefById = new Map<string, LiveInvitePref>(
+        (prefs ?? []).map((p: LiveInvitePref) => [p.id, p] as [string, LiveInvitePref]),
+      );
+      const { data: notifications } = await admin.from("notifications").select("user_id")
+        .in("user_id", ids).eq("actor_id", user.id).eq("kind", "live_cohost")
+        .eq("live_id", liveCohostId).eq("read", false);
+      const notified = new Set((notifications ?? []).map((n: { user_id: string }) => n.user_id));
+      recipients = ids.filter((id) => !blocked.has(id) && prefById.get(id)?.notify_live !== false && notified.has(id));
+      if (recipients.length === 0) return json({ configured: true, sent: 0 });
+      pushType = "live_cohost";
+      notifQuery = { kind: "live_cohost", column: "live_id", value: liveCohostId };
+      payload = {
+        aps: { alert: { title: "Invitation à co-animer", body: `${senderName} vous invite comme co-animateur : ${String(live.title ?? "").slice(0, 70)}` } },
+        live_id: liveCohostId,
+      };
+      soundFor = (id) => (prefById.get(id)?.sound_invites === false ? null : "nova_invite.caf");
+      collapse = `live-cohost-${liveCohostId}`;
+    } else if (liveInvitationId) {
+      // Only the authenticated inviter may request a push for a pending invitation.
+      // Acceptance/refusal is handled in-app by respond_live_invitation, never by APNs.
+      const { data: invitation } = await admin.from("live_invitations")
+        .select("id,live_id,inviter_id,invitee_id,role,status,expires_at")
+        .eq("id", liveInvitationId).maybeSingle();
+      if (!invitation || invitation.inviter_id !== user.id || invitation.status !== "pending"
+          || new Date(invitation.expires_at).getTime() <= Date.now()) {
+        return json({ configured: true, sent: 0 });
+      }
+      const { data: live } = await admin.from("lives")
+        .select("id,title,host_id,status").eq("id", invitation.live_id).maybeSingle();
+      if (!live || live.status !== "live") return json({ configured: true, sent: 0 });
+      const { data: blocked } = await admin.from("blocks").select("blocker_id")
+        .or(`and(blocker_id.eq.${user.id},blocked_id.eq.${invitation.invitee_id}),and(blocker_id.eq.${invitation.invitee_id},blocked_id.eq.${user.id})`);
+      if (blocked?.length) return json({ configured: true, sent: 0 });
+      const { data: notification } = await admin.from("notifications").select("id")
+        .eq("user_id", invitation.invitee_id).eq("actor_id", user.id)
+        .eq("kind", "live_invite").eq("live_id", invitation.live_id)
+        .eq("read", false).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (!notification) return json({ configured: true, sent: 0 });
+      const { data: pref } = await admin.from("private_profiles")
+        .select("notify_live,sound_invites").eq("id", invitation.invitee_id).maybeSingle();
+      if (pref?.notify_live === false) return json({ configured: true, sent: 0 });
+
+      recipients = [invitation.invitee_id];
+      pushType = "live_invite";
+      notifQuery = { kind: "live_invite", column: "live_id", value: invitation.live_id };
+      const invitationKind = invitation.role === "cohost" ? "co-animateur" : "commentateur";
+      payload = {
+        aps: { alert: { title: "Invitation LIVE NovaMeet", body: `${senderName} vous invite comme ${invitationKind} : ${String(live.title ?? "").slice(0, 70)}. Ouvrez NovaMeet pour répondre.` } },
+        live_id: invitation.live_id,
+      };
+      soundFor = () => (pref?.sound_invites === false ? null : "nova_invite.caf");
+      collapse = `live-${live.id}-${invitation.invitee_id}`;
     } else if (roomId) {
       // Only the host of a lobby that is still open may notify the players who have not answered yet.
       const { data: room } = await admin.from("game_rooms")

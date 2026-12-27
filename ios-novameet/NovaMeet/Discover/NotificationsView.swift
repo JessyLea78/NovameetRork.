@@ -20,7 +20,7 @@ struct NotificationsView: View {
             case "follow": prefs.notifyFollows
             case "message": prefs.notifyMessages
             case "mention": prefs.notifyMentions ?? true
-            case "live", "live_cohost": prefs.notifyLive ?? true
+            case "live", "live_cohost", "live_invite": prefs.notifyLive ?? true
             case "channel_post": prefs.notifyChannels ?? true
             default: true
             }
@@ -78,6 +78,9 @@ struct NotificationsView: View {
             router.messages.append(.chat(conv, other))
         case .onlineMatch, .room:
             router.openGame(route)
+        case .live:
+            router.tab = .live
+            router.popToRoot(.live)
         default:
             router.push(route)
         }
@@ -104,6 +107,8 @@ struct NotificationsView: View {
         case "channel_post":
             if let channelId = n.channelId { return .channel(channelId) }
             return .unavailable
+        case "live_invite":
+            return .live
         case "live":
             if let liveId = n.liveId { return .liveRoom(liveId) }
             // Ancienne ligne sans live_id : le live EN COURS de cet hôte, sinon indisponible.
@@ -113,6 +118,9 @@ struct NotificationsView: View {
             if let liveId = n.liveId { return .liveRoom(liveId) }
             if let liveId = await invitedCohostLiveId() { return .liveRoom(liveId) }
             return .unavailable
+        case "live_invite":
+            // Ouvrir le hub uniquement; l'invitation ne rejoint le LIVE qu'après Acceptation.
+            return .live
         case "invite", "match":
             if let matchId = n.matchId { return .onlineMatch(matchId) }
             if let roomId = n.roomId { return .room(roomId) }
@@ -256,7 +264,7 @@ struct NotificationsView: View {
         case "founder_accepted": "checkmark.seal.fill"
         case "founder_refused": "envelope.badge"
         case "live": "dot.radiowaves.left.and.right"
-        case "live_cohost": "person.2.fill"
+        case "live_cohost", "live_invite": "person.2.fill"
         case "collab_invite", "collab_response": "person.2.fill"
         case "channel_post": "number"
         default: "bell.fill"
@@ -271,7 +279,7 @@ struct NotificationsView: View {
         case "call": Nova.danger
         case "invite": Nova.violet
         case "founder_welcome", "founder_invitation", "founder_accepted", "founder_refused": Nova.founderGold
-        case "live", "live_cohost": Nova.danger
+        case "live", "live_cohost", "live_invite": Nova.danger
         case "collab_invite", "collab_response": Nova.violet
         case "channel_post": Nova.cyan
         default: Nova.cyan

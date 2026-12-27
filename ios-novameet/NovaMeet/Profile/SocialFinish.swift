@@ -58,9 +58,13 @@ extension API {
     }
 
     /// Publications où cet utilisateur est co-auteur accepté (affichées sur son profil).
-    static func collabPostIds(for user: UUID) async throws -> [UUID] {
+    static func collabPostIds(for user: UUID, offset: Int = 0, limit: Int = 60) async throws -> [UUID] {
+        guard limit > 0 else { return [] }
+        let start = max(0, offset)
         let rows: [CollabPostIdRow] = try await db.from("post_collaborators").select("post_id")
-            .eq("user_id", value: user.uuidString).eq("status", value: "accepted").limit(60).execute().value
+            .eq("user_id", value: user.uuidString).eq("status", value: "accepted")
+            .order("created_at", ascending: false).order("post_id", ascending: true)
+            .range(from: start, to: start + limit - 1).execute().value
         return rows.map(\.postId)
     }
 
@@ -68,7 +72,7 @@ extension API {
         guard !ids.isEmpty else { return [] }
         return try await db.from("posts").select(postSelect)
             .in("id", values: ids.map(\.uuidString))
-            .order("created_at", ascending: false).limit(60).execute().value
+            .order("created_at", ascending: false).limit(ids.count).execute().value
     }
 
     /// Brouillon complet depuis le composer (kind photo/video/text ; la story ne se brouillonne pas).

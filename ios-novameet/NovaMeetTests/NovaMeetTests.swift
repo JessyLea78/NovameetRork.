@@ -15,6 +15,66 @@ struct NovaMeetTests {
         // Write your test here and use APIs like `#expect(...)` to check expected conditions.
     }
 
+    @Test func ancienneURLPriveeEstReconstruiteEnCheminSignableSansRendreLeBucketPublic() {
+        let url = "https://example.supabase.co/storage/v1/object/sign/private-media/owner-id/posts/image.jpg?token=expired"
+        let ref = MediaRef.legacy(bucket: "media", path: nil, url: url)
+        #expect(ref?.bucket == "private-media")
+        #expect(ref?.path == "owner-id/posts/image.jpg")
+        #expect(ref?.isPrivate == true)
+    }
+
+    @Test func urlPriveeAncienneCorrigeUnBucketParDefautMemeAvecCheminPresent() {
+        let url = "https://example.supabase.co/storage/v1/object/sign/private-media/user/clip.mp4?token=expired"
+        let ref = MediaRef.legacy(bucket: "media", path: "user/clip.mp4", url: url)
+        #expect(ref?.bucket == "private-media")
+        #expect(ref?.path == "user/clip.mp4")
+    }
+
+    @Test func ancienneImagePubliqueGardeSonURLEtSonCheminRegenerable() {
+        let url = "https://example.supabase.co/storage/v1/object/public/media/user/avatar.jpg"
+        let ref = MediaRef.legacy(bucket: nil, path: nil, url: url)
+        #expect(ref?.bucket == "media")
+        #expect(ref?.path == "user/avatar.jpg")
+        #expect(ref?.publicURL == url)
+        #expect(ref?.isPrivate == false)
+    }
+
+    @Test func ancienneURLSigneeDuBucketPublicRecupereLeCheminApresExpiration() {
+        let url = "https://example.supabase.co/storage/v1/object/sign/media/owner/posts/photo.jpg?token=expired"
+        let ref = MediaRef.legacy(bucket: "private-media", path: nil, url: url)
+        #expect(ref?.bucket == "media")
+        #expect(ref?.path == "owner/posts/photo.jpg")
+        #expect(ref?.isPrivate == false)
+        #expect(ref?.isSupabaseStorageReference == true)
+    }
+
+    @Test func URLCDNExterneAvecUnCheminLegacyResteExterne() {
+        let url = "https://cdn.example.net/member/photo.jpg"
+        let ref = MediaRef.legacy(bucket: "media", path: "member/photo.jpg", url: url)
+        #expect(ref?.isSupabaseStorageReference == false)
+        #expect(ref?.publicURL == url)
+    }
+
+    @Test func invitationLiveEncodeLesParametresRPCEtLeTypeDInvitation() throws {
+        let live = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
+        let user = UUID(uuidString: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")!
+        let data = try JSONEncoder().encode(LiveInvitationParams(live: live, user: user, role: "viewer"))
+        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: String])
+        #expect(json["p_live"] == live.uuidString)
+        #expect(json["p_user"] == user.uuidString)
+        #expect(json["p_role"] == "viewer")
+        #expect(friendlyLiveMessage(NovaError("too_many_cohosts")).contains("Six co-animateurs"))
+    }
+
+    @Test func entreeLiveResteVisibleSansDiffusionEtAnnonceLesDirectsReels() {
+        #expect(LiveEntryCopy.title(liveCount: 0) == "LIVE")
+        #expect(LiveEntryCopy.subtitle(liveTitles: []).contains("Découvrir"))
+        #expect(LiveEntryCopy.accessibilityLabel(liveCount: 0) == "LIVE, découvrir les directs")
+        #expect(LiveEntryCopy.title(liveCount: 1) == "En direct maintenant")
+        #expect(LiveEntryCopy.subtitle(liveTitles: ["Partie de test"]) == "Partie de test")
+        #expect(LiveEntryCopy.subtitle(liveTitles: ["Un", "Deux"]) == "2 LIVE en cours")
+    }
+
     @Test func historiqueJeuDecodeResultatEtDetailQuiz() throws {
         let payload = #"{"id":"11111111-1111-1111-1111-111111111111","source_kind":"room","source_id":"22222222-2222-2222-2222-222222222222","sequence":1,"game":"quiz","started_at":"2026-11-28T10:00:00Z","finished_at":"2026-11-28T10:05:00Z","winner_id":"33333333-3333-3333-3333-333333333333","end_reason":"win","participants":["33333333-3333-3333-3333-333333333333"],"results":[{"user_id":"33333333-3333-3333-3333-333333333333","seat":0,"score":125,"points":3,"result":"win"}],"detail":{"quiz":{"questions":[{"q":"Capital?","a":["Paris","Rome"],"c":"geo","d":3}],"answers":{"0":{"0":{"choice":"Paris","remaining":8}}}}}}"#.data(using: .utf8)!
         let decoder = JSONDecoder()
@@ -237,13 +297,28 @@ struct ConfigurationServeurTests {
     }
 
     @Test func serveurRéellementJoignable() async throws {
-        var requete = URLRequest(url: URL(string: Config.EXPO_PUBLIC_SUPABASE_URL + "/auth/v1/health")!)
-        requete.timeoutInterval = 30
-        requete.setValue(Config.EXPO_PUBLIC_SUPABASE_ANON_KEY, forHTTPHeaderField: "apikey")
-        let (donnees, reponse) = try await URLSession.shared.data(for: requete)
-        let code = (reponse as? HTTPURLResponse)?.statusCode ?? 0
-        #expect(code == 200, "le serveur Supabase n'a pas répondu 200 (code \(code))")
-        #expect(String(decoding: donnees, as: UTF8.self).contains("GoTrue"))
+        var dernierCode = 0
+        var dernierCorps = ""
+        var derniereErreur: Error?
+        // A genuine TLS/HTTP health request, with bounded retries for transient edge closes
+        // (NSURLError -1200 / errSSLClosedNoNotify); all attempts failing still fails this test.
+        for tentative in 1...3 {
+            var requete = URLRequest(url: URL(string: Config.EXPO_PUBLIC_SUPABASE_URL + "/auth/v1/health")!)
+            requete.timeoutInterval = 15
+            requete.setValue(Config.EXPO_PUBLIC_SUPABASE_ANON_KEY, forHTTPHeaderField: "apikey")
+            do {
+                let (donnees, reponse) = try await URLSession.shared.data(for: requete)
+                dernierCode = (reponse as? HTTPURLResponse)?.statusCode ?? 0
+                dernierCorps = String(decoding: donnees, as: UTF8.self)
+                if dernierCode == 200 && dernierCorps.contains("GoTrue") { return }
+            } catch {
+                derniereErreur = error
+            }
+            if tentative < 3 { try await Task.sleep(for: .seconds(1)) }
+        }
+        if dernierCode == 0, let derniereErreur { throw derniereErreur }
+        #expect(dernierCode == 200, "le serveur Supabase n'a pas répondu 200 (code \(dernierCode)) : \(dernierCorps)")
+        #expect(dernierCorps.contains("GoTrue"))
     }
 
     @MainActor
@@ -300,9 +375,18 @@ struct Build51FocusedTests {
         let invalid = PostPhotoTag(profileId: id, x: 1.01, y: 0.5)
         #expect(valid.isNormalized)
         #expect(!invalid.isNormalized)
-        let payload = try JSONEncoder().encode([valid])
-        let object = try #require(JSONSerialization.jsonObject(with: payload) as? [[String: Any]])
-        #expect(object.first?["profile_id"] as? String == id.uuidString)
+        let payload = try JSONEncoder().encode(PostPhotoTagTextArray(tags: [valid], preservingOpaqueValues: ["legacy:opaque"]))
+        let values = try #require(JSONSerialization.jsonObject(with: payload) as? [String])
+        #expect(values.count == 2)
+        #expect(values[0] == "legacy:opaque")
+        let object = try #require(JSONSerialization.jsonObject(with: Data(values[1].utf8)) as? [String: Any])
+        #expect(object["profile_id"] as? String == id.uuidString)
+        let decoded = try JSONDecoder().decode(PostPhotoTagTextArray.self, from: payload)
+        #expect(decoded.positionedTags == [valid])
+        #expect(decoded.opaqueValues == ["legacy:opaque"])
+        let edited = decoded.replacingPositionedTags(with: [])
+        let preserved = try JSONDecoder().decode([String].self, from: JSONEncoder().encode(edited))
+        #expect(preserved == ["legacy:opaque"])
     }
 
     @Test func mentionsAssocieesAuxProfilsExactementSelectionnes() {

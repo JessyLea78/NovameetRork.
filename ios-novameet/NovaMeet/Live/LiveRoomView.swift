@@ -5,10 +5,14 @@ import SwiftUI
 struct LiveRoomView: View {
     let liveId: UUID
     @Environment(\.dismiss) private var dismiss
+    @Environment(ToastCenter.self) private var toast
     @State private var engine = LiveEngine()
     @State private var comment = ""
     @State private var confirmEnd = false
     @State private var showFilters = false
+    @State private var showInviteOptions = false
+    @State private var showInvitePicker = false
+    @State private var inviteRole = "viewer"
 
     var body: some View {
         ZStack {
@@ -38,6 +42,22 @@ struct LiveRoomView: View {
         .task { await engine.start(liveId: liveId) }
         .onDisappear { Task { await engine.stop() } }
         .sheet(isPresented: $showFilters) { filtersSheet }
+        .confirmationDialog("Inviter au LIVE", isPresented: $showInviteOptions, titleVisibility: .visible) {
+            Button("Inviter comme commentateur") { inviteRole = "viewer"; showInvitePicker = true }
+            Button("Inviter comme co-animateur") { inviteRole = "cohost"; showInvitePicker = true }
+            Button("Annuler", role: .cancel) {}
+        }
+        .sheet(isPresented: $showInvitePicker) {
+            FriendPickerSheet(
+                title: inviteRole == "cohost" ? "Co-animateur du LIVE" : "Commentateur du LIVE",
+                actionTitle: "Inviter"
+            ) { person in
+                _ = try await API.inviteToLive(liveId, user: person.id, role: inviteRole)
+                return inviteRole == "cohost"
+                    ? "Invitation à co-animer envoyée à @\(person.username)"
+                    : "Invitation à commenter envoyée à @\(person.username)"
+            }
+        }
         .alert("Terminer le LIVE ?", isPresented: $confirmEnd) {
             Button("Annuler", role: .cancel) {}
             Button("Terminer", role: .destructive) { Task { await engine.endLive() } }
@@ -132,7 +152,15 @@ struct LiveRoomView: View {
                     .background(.ultraThinMaterial, in: Capsule())
                 Text(engine.live?.title ?? "")
                     .font(.subheadline.weight(.semibold)).lineLimit(1)
-                Spacer()
+                Spacer(minLength: 4)
+                if engine.isBroadcaster {
+                    Button { showInviteOptions = true } label: {
+                        Image(systemName: "person.badge.plus").font(.headline)
+                            .frame(width: 36, height: 36)
+                            .background(.ultraThinMaterial, in: Circle())
+                    }
+                    .accessibilityLabel("Inviter un commentateur ou un co-animateur")
+                }
                 Button {
                     if engine.isHost { confirmEnd = true } else { dismiss() }
                 } label: {
@@ -261,6 +289,18 @@ struct LiveRoomView: View {
 
     /// Long press on a comment: host moderation (exclude, ban, mute) and report / block for everyone.
     @ViewBuilder private func commentMenu(_ c: LiveCommentRow) -> some View {
+        if engine.isBroadcaster {
+            Button("Inviter à rejoindre le LIVE", systemImage: "person.badge.plus") {
+                Task {
+                    do {
+                        try await API.inviteToLive(liveId, user: c.userId, role: "viewer")
+                        toast.show("Invitation LIVE envoyée")
+                    } catch {
+                        toast.error(error)
+                    }
+                }
+            }
+        }
         if engine.isHost {
             Button("Masquer ses commentaires", systemImage: "speaker.slash") { Task { await engine.moderate(c.userId, action: "mute_comments") } }
             Button("Exclure du LIVE", systemImage: "person.fill.xmark") { Task { await engine.moderate(c.userId, action: "remove") } }

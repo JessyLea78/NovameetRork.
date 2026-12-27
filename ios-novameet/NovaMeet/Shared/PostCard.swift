@@ -111,7 +111,7 @@ struct PostCard: View {
         .padding(.bottom, 8)
         .glass(24)
         .task(id: post.id) {
-            currentPhotoTags = post.photoTags ?? []
+            currentPhotoTags = post.photoTags?.positionedTags ?? []
             currentTaggedProfileIds = post.taggedProfileIds ?? []
             await loadPhotoTagProfiles()
         }

@@ -159,14 +159,14 @@ struct MainTabView: View {
             .tabItem { Label("Profil", systemImage: "person") }
             .tag(AppTab.profile)
 
-            if hSize == .regular {
-                NavigationStack(path: $router.live) {
-                    LiveHubView().novaDestinations()
-                }
-                .novaTabBarVisibility(hSize)
-                .tabItem { Label("LIVE", systemImage: "dot.radiowaves.left.and.right") }
-                .tag(AppTab.live)
+            NavigationStack(path: $router.live) {
+                LiveHubView().novaDestinations()
+            }
+            .novaTabBarVisibility(hSize)
+            .tabItem { Label("LIVE", systemImage: "dot.radiowaves.left.and.right") }
+            .tag(AppTab.live)
 
+            if hSize == .regular {
                 NavigationStack(path: $router.games) {
                     GamesHubView().novaDestinations()
                 }
@@ -341,7 +341,7 @@ struct MainTabView: View {
         switch link.kind {
         case "match": return ("invite", nil, nil, nil, link.matchId, nil, nil, nil)
         case "room": return ("invite", nil, nil, nil, nil, link.roomId, nil, nil)
-        case "live", "live_cohost": return (link.kind ?? "live", nil, nil, nil, nil, nil, link.liveId, nil)
+        case "live", "live_cohost", "live_invite": return (link.kind ?? "live", nil, nil, nil, nil, nil, link.liveId, nil)
         case "call": return ("call", nil, link.conversationId, nil, nil, nil, nil, nil)
         case "founder_invitation", "founder_accepted", "founder_refused":
             return (link.kind ?? "founder_invitation", nil, nil, nil, nil, nil, nil, link.founderInvitationId)
@@ -361,6 +361,10 @@ struct MainTabView: View {
             guard let id = link.roomId, await Self.exists(table: "game_rooms", id: id) else { return showUnavailable() }
             RoomInviteCenter.shared.clear()
             router.openGame(.room(id))
+        case "live_invite":
+            // Le push amène aux commandes d'acceptation/refus, sans rejoindre automatiquement.
+            router.tab = .live
+            router.popToRoot(.live)
         case "live", "live_cohost":
             guard let id = link.liveId, await Self.exists(table: "lives", id: id) else { return showUnavailable() }
             router.tab = .home
@@ -462,6 +466,7 @@ struct NovaTabBar: View {
         HStack(alignment: .center, spacing: 0) {
             item(.home, title: "Accueil", icon: "house", filled: "house.fill")
             item(.videos, title: "Vidéos", icon: "play", filled: "play.fill")
+            item(.live, title: "LIVE", icon: "dot.radiowaves.left.and.right", filled: "dot.radiowaves.left.and.right")
             createButton
             item(.messages, title: "Messages", icon: "bubble.left", filled: "bubble.left.fill", badge: badges.unreadMessages)
             item(.profile, title: "Profil", icon: "person", filled: "person.fill")

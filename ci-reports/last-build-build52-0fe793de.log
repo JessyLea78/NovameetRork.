@@ -1,0 +1,58 @@
+# Rapport CI — 2026-12-23T11:48:53Z
+commit: 2cddb10dc828688a07a29cadf9c1ac5ec2a2fef2
+declencheur: workflow_dispatch
+statut_compilation: inconnu
+lignes_journal_compilation: 0
+signature_disponible: true
+archive: non tentee
+ipa:
+envoi_testflight: non effectue ou en echec
+
+## ERREURS ET AVERTISSEMENTS
+
+## DERNIERES LIGNES DE LA COMPILATION
+journal absent
+
+## TESTS
+
+## PREPARATION SIGNATURE
+journal de preparation absent
+signing.env absent
+
+## ARCHIVE ET SIGNATURE
+journal d'archive absent
+
+## EXPORT IPA
+
+## ENVOI TESTFLIGHT
+journal d'envoi absent
+
+## PREFLIGHT
+  branche : build/52-correction
+  PASS  jamais main ni master
+  PASS  aucune commande de publication dans le script de validation
+  PASS  aucun fatalError dans le code ajouté
+  PASS  codemagic : workflow TestFlight présent
+  PASS  codemagic : intégration ASC référencée
+  PASS  codemagic : submit_to_app_store explicitement false
+  PASS  codemagic : jamais submit_to_app_store true
+  PASS  codemagic : distribution interne documentée
+  PASS  codemagic : pas de revue beta externe
+  PASS  codemagic : pas d expiration du build 38
+  PASS  aucune soumission App Store dans la CI
+  PASS  script d'envoi limité à TestFlight
+  PASS  aucune commande de migration Supabase dans la CI
+== Dérive du schéma de production (informatif, jamais bloquant) ==
+    present story_replies
+    present founder_invitations.invited_user_id
+    present profiles.show_last_seen
+    present profiles.show_online_status
+    present posts.thumb_url
+    present stories.thumb_url
+    present owner_recovery_codes
+    derive : 0 objet(s) absent(s) en production (informatif)
+
+Résultat : 37 PASS, 0 ECHEC
+
+## RESUME DES TESTS
+aucun résumé Swift Testing trouvé

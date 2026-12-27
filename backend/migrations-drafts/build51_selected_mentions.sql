@@ -1,3 +1,9 @@
+-- HISTORICAL BUILD 51 DRAFT — SUPERSEDED; DO NOT APPLY.
+-- It assumed posts.photo_tags was jsonb. The verified target contract is text[].
+-- Canonical corrected proposal and paired rollback: backend/migrations-proposed/56_selected_mentions.sql
+-- and backend/migrations-proposed/56_selected_mentions.rollback.sql.
+-- The historical body below is retained for audit/history only.
+
 -- UNNUMBERED BUILD 51 MIGRATION DRAFT — DO NOT APPLY UNTIL THE OFFICIAL SCHEMA
 -- TARGET IS CONFIRMED AND THIS SCRIPT + rollback + regression test have been reviewed.
 -- Never apply this file to a Supabase project without explicit owner authorization.
@@ -19,12 +25,23 @@ BEGIN
      OR to_regclass('public.mentions') IS NULL THEN
     RAISE EXCEPTION 'build51 mentions baseline tables are missing';
   END IF;
-  IF EXISTS (
-    SELECT 1 FROM information_schema.columns
-     WHERE table_schema='public' AND table_name='posts'
-       AND column_name IN ('photo_tags', 'tagged_profile_ids')
-  ) THEN
-    RAISE EXCEPTION 'build51 mentions: a target posts column already exists; audit schema before applying';
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+              WHERE table_schema='public' AND table_name='posts'
+                AND column_name='tagged_profile_ids') THEN
+    RAISE EXCEPTION 'build51 mentions: tagged_profile_ids already exists; audit schema before applying';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema='public' AND table_name='posts'
+                    AND column_name='photo_tags' AND udt_name='jsonb') THEN
+    RAISE EXCEPTION 'build51 mentions: expected existing posts.photo_tags jsonb column is missing; audit schema';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.posts
+              WHERE photo_tags IS NOT NULL AND jsonb_typeof(photo_tags) <> 'array') THEN
+    RAISE EXCEPTION 'build51 mentions: existing posts.photo_tags contains non-array values; audit data before migration';
+  END IF;
+  IF NOT has_column_privilege('authenticated','public.posts','photo_tags','INSERT')
+     OR NOT has_column_privilege('authenticated','public.posts','photo_tags','UPDATE') THEN
+    RAISE EXCEPTION 'build51 mentions: existing photo_tags column grants differ from the audited app contract';
   END IF;
   IF to_regprocedure('public.guard_post_photo_tags()') IS NOT NULL
      OR EXISTS (SELECT 1 FROM pg_trigger WHERE NOT tgisinternal AND tgname='posts_photo_tags_guard') THEN
@@ -56,12 +73,10 @@ $preflight$;
 
 ALTER TABLE public.posts
   ADD COLUMN tagged_profile_ids uuid[] NOT NULL DEFAULT '{}'::uuid[];
-ALTER TABLE public.posts
-  ADD COLUMN photo_tags jsonb NOT NULL DEFAULT '[]'::jsonb
-  CHECK (jsonb_typeof(photo_tags) = 'array');
-
+-- photo_tags is an existing production column (confirmed by the owner). Never recreate,
+-- rewrite, backfill, or change its default; only add selected profile IDs.
 -- Match the existing column-level INSERT privilege model (migration 01).
-GRANT INSERT (tagged_profile_ids, photo_tags) ON public.posts TO authenticated;
+GRANT INSERT (tagged_profile_ids) ON public.posts TO authenticated;
 GRANT UPDATE (tagged_profile_ids, photo_tags) ON public.posts TO authenticated;
 
 CREATE FUNCTION public.guard_post_photo_tags()

@@ -274,7 +274,15 @@ struct RemoteImage<Placeholder: View>: View {
                 do {
                     // URLSession.shared honore l'annulation du .task et utilise URLCache.shared
                     // (cache existant de NovaMeetApp.init : 64 Mo mémoire / 400 Mo disque).
-                    let (data, _) = try await URLSession.shared.data(from: url)
+                    var request = URLRequest(url: url)
+                    // Wikimedia bloque certains chargements natifs sans Referer (HTTP 429).
+                    // Envoyer le site officiel uniquement pour les images Wikimedia ; les médias privés
+                    // Supabase et les autres hébergeurs conservent leur requête habituelle.
+                    if let host = url.host?.lowercased(),
+                       host == "thumb.wikimedia.org" || host == "upload.wikimedia.org" {
+                        request.setValue(NovaLinks.website.absoluteString, forHTTPHeaderField: "Referer")
+                    }
+                    let (data, _) = try await URLSession.shared.data(for: request)
                     guard !Task.isCancelled else { return }
                     let decoded = await Task.detached(priority: .userInitiated) {
                         Self.downsampled(data: data)

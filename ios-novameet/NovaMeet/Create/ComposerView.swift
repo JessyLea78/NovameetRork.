@@ -708,7 +708,7 @@ struct ComposerView: View {
             // A cropped photo is published as its own (new) original shape.
             mediaFit: framing == .crop ? "original" : framing.rawValue,
             mediaAspect: aspect.map { min(max($0, 0.2), 5) },
-            photoTags: kind == "photo" ? photoTags : []
+            photoTags: PostPhotoTagTextArray(tags: kind == "photo" ? photoTags : [])
         ))
     }
 }
