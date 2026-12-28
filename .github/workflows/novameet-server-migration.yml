@@ -101,6 +101,8 @@ jobs:
             --schema=auth --schema=public --schema=storage \
             --exclude-table=storage.buckets \
             --exclude-table=storage.objects \
+            --exclude-table=public.schema_migrations \
+            --exclude-table=public._prisma_migrations \
             --file=/tmp/novameet-source-data.dump
       - name: Restore data into destination with Supabase-compatible trigger handling
         shell: bash
