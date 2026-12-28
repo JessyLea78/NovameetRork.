@@ -114,6 +114,7 @@ jobs:
           pg_dump "$SOURCE_DB_URL" --format=custom --data-only --no-owner --no-acl \
             --schema=auth --schema=public --schema=storage \
             --exclude-schema=supabase_migrations \
+            --exclude-table=supabase_migrations.schema_migrations \
             --exclude-table=auth.users \
             --exclude-table=storage.buckets \
             --exclude-table=storage.objects \
@@ -133,6 +134,11 @@ jobs:
             --exclude-table=public.schema_migrations \
             --exclude-table=public._prisma_migrations \
             --file=/tmp/novameet-source-data.dump
+          # Guard against managed migration metadata entering the application dump.
+          if pg_restore --list /tmp/novameet-source-data.dump | grep -Eiq 'supabase_migrations|SCHEMA - supabase_migrations'; then
+            echo "::error::Managed Supabase migration objects were unexpectedly included in the export."
+            exit 1
+          fi
       - name: Copy actual Storage files using project S3 endpoints
         shell: bash
         run: |
