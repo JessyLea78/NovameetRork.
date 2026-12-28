@@ -238,7 +238,7 @@ jobs:
             while IFS= read -r table; do
               [[ -n "$table" ]] || continue
               printf '%s=%s\n' "$table" "$(psql "$url" -v ON_ERROR_STOP=1 -Atqc "SELECT count(*) FROM $table")"
-            done < <(psql "$url" -v ON_ERROR_STOP=1 -Atqc "SELECT 'auth.users' UNION ALL SELECT 'auth.identities' UNION ALL SELECT 'storage.objects' UNION ALL SELECT 'public.' || quote_ident(tablename) FROM pg_tables WHERE schemaname='public' AND tablename NOT IN ('schema_migrations','_prisma_migrations') ORDER BY 1")
+            done < <(psql "$url" -v ON_ERROR_STOP=1 -Atqc "SELECT 'auth.users' UNION ALL SELECT 'auth.identities' UNION ALL SELECT 'auth.mfa_factors' UNION ALL SELECT 'auth.mfa_recovery_code_sets' UNION ALL SELECT 'auth.mfa_recovery_codes' UNION ALL SELECT 'storage.objects' UNION ALL SELECT 'public.' || quote_ident(tablename) FROM pg_tables WHERE schemaname='public' AND tablename NOT IN ('schema_migrations','_prisma_migrations') ORDER BY 1")
           }
           source_counts="$(count_all "$SOURCE_DB_URL" | sort)"
           target_counts="$(count_all "$TARGET_DB_URL" | sort)"
@@ -248,6 +248,12 @@ jobs:
           printf '%s\n' "$target_counts"
           if [[ "$source_counts" != "$target_counts" ]]; then
             echo "::error::Source and destination counts do not match; do not switch the app."
+            exit 1
+          fi
+          source_storage_keys="$(psql "$SOURCE_DB_URL" -v ON_ERROR_STOP=1 -Atqc "SELECT bucket_id || chr(9) || name FROM storage.objects ORDER BY 1")"
+          target_storage_keys="$(psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -Atqc "SELECT bucket_id || chr(9) || name FROM storage.objects ORDER BY 1")"
+          if [[ "$source_storage_keys" != "$target_storage_keys" ]]; then
+            echo "::error::Storage object keys differ between source and destination."
             exit 1
           fi
       - name: Remove temporary sensitive dumps and media
