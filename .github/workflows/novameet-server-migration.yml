@@ -26,7 +26,7 @@ jobs:
       TARGET_S3_SECRET_KEY: ${{ secrets.NOVAMEET_TARGET_S3_SECRET_KEY }}
       SOURCE_PROJECT_REF: konpsvqdyqrbmcfefabu
       TARGET_PROJECT_REF: uarvcwrvizinkmgosgqr
-      AWS_DEFAULT_REGION: us-east-1
+      AWS_DEFAULT_REGION: eu-west-1
     steps:
       - name: Check required secure credentials
         shell: bash
@@ -62,6 +62,20 @@ jobs:
           echo "Source reachable: $source_host"
           echo "Destination reachable: $target_host"
           [[ "$SOURCE_DB_URL" != "$TARGET_DB_URL" ]] || { echo "::error::Source and target connection strings are identical"; exit 1; }
+      - name: Verify source and destination Storage S3 access
+        shell: bash
+        run: |
+          set -euo pipefail
+          export AWS_ACCESS_KEY_ID="$SOURCE_S3_ACCESS_KEY"
+          export AWS_SECRET_ACCESS_KEY="$SOURCE_S3_SECRET_KEY"
+          for bucket in media private-media certification-private; do
+            aws s3api head-bucket --bucket "$bucket" --endpoint-url "https://$SOURCE_PROJECT_REF.storage.supabase.co/storage/v1/s3" --region "$AWS_DEFAULT_REGION"
+          done
+          export AWS_ACCESS_KEY_ID="$TARGET_S3_ACCESS_KEY"
+          export AWS_SECRET_ACCESS_KEY="$TARGET_S3_SECRET_KEY"
+          for bucket in media private-media certification-private; do
+            aws s3api head-bucket --bucket "$bucket" --endpoint-url "https://$TARGET_PROJECT_REF.storage.supabase.co/storage/v1/s3" --region "$AWS_DEFAULT_REGION"
+          done
       - name: Stop if destination contains application data
         shell: bash
         run: |
@@ -73,9 +87,7 @@ jobs:
             IF EXISTS (SELECT 1 FROM auth.users LIMIT 1) THEN
               RAISE EXCEPTION 'Destination contains Auth users';
             END IF;
-            IF to_regclass('storage.objects') IS NOT NULL AND EXISTS (SELECT 1 FROM storage.objects LIMIT 1) THEN
-              RAISE EXCEPTION 'Destination contains Storage objects';
-            END IF;
+            -- Storage objects may remain from an interrupted S3 sync; the sync is resumable.
             FOR r IN
               SELECT schemaname, tablename FROM pg_tables
               WHERE schemaname = 'public'
@@ -101,6 +113,10 @@ jobs:
             --schema=auth --schema=public --schema=storage \
             --exclude-table=storage.buckets \
             --exclude-table=storage.objects \
+            --exclude-table=storage.migrations \
+            --exclude-table=storage.buckets_vectors \
+            --exclude-table=storage.vector_indexes \
+            --exclude-table=auth.schema_migrations \
             --exclude-table=public.schema_migrations \
             --exclude-table=public._prisma_migrations \
             --file=/tmp/novameet-source-data.dump
@@ -124,13 +140,13 @@ jobs:
           export AWS_SECRET_ACCESS_KEY="$SOURCE_S3_SECRET_KEY"
           for bucket in media private-media certification-private; do
             aws s3 sync "s3://$bucket" "/tmp/novameet-storage/$bucket" \
-              --endpoint-url "https://$SOURCE_PROJECT_REF.supabase.co/storage/v1/s3" --only-show-errors
+              --endpoint-url "https://$SOURCE_PROJECT_REF.storage.supabase.co/storage/v1/s3" --region "$AWS_DEFAULT_REGION" --only-show-errors
           done
           export AWS_ACCESS_KEY_ID="$TARGET_S3_ACCESS_KEY"
           export AWS_SECRET_ACCESS_KEY="$TARGET_S3_SECRET_KEY"
           for bucket in media private-media certification-private; do
             aws s3 sync "/tmp/novameet-storage/$bucket" "s3://$bucket" \
-              --endpoint-url "https://$TARGET_PROJECT_REF.supabase.co/storage/v1/s3" --only-show-errors
+              --endpoint-url "https://$TARGET_PROJECT_REF.storage.supabase.co/storage/v1/s3" --region "$AWS_DEFAULT_REGION" --only-show-errors
           done
       - name: Verify destination row and object counts
         shell: bash
