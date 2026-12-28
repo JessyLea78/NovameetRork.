@@ -102,8 +102,6 @@ jobs:
             RAISE NOTICE 'Destination is empty and safe to receive the transfer';
           END $$;
           SQL
-      - name: Save destination rollback snapshot
-        run: pg_dump "$TARGET_DB_URL" --format=custom --no-owner --no-acl --file=/tmp/novameet-target-before.dump
       - name: Export source Auth and app data
         run: |
           set -euo pipefail
@@ -258,4 +256,4 @@ jobs:
           fi
       - name: Remove temporary sensitive dumps and media
         if: always()
-        run: rm -rf /tmp/novameet-source-data.dump /tmp/novameet-source-data.sql /tmp/novameet-target-before.dump /tmp/novameet-storage
+        run: rm -rf /tmp/novameet-source-data.dump /tmp/novameet-source-data.sql /tmp/novameet-import.sql /tmp/novameet-target-before.dump /tmp/novameet-storage
