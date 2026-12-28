@@ -67,4 +67,12 @@
 3. Validation du plafond plan/global Storage avant la migration 65. Aucun déploiement sans validation explicite.
 4. Appareil iOS nécessaire pour Share Extension et tests multi-comptes LIVE.
 
-En conséquence, **le code et les tests sont en préparation sur une branche Build 53 séparée; le Build 53 n’est pas encore compilé, testé, ni prêt à être déclaré opérationnel.**
+En conséquence, **le code et les tests sont en préparation sur une branche Build 53 séparée; le Build 53 n’est pas encore prêt à être déclaré opérationnel.**
+
+## Mise à jour après le run 52203149604
+
+- Résultats réels : préflight 38 PASS / 0 ECHEC; compilation simulateur réussie; XCTest 70/70 réussis. L’archive Release a échoué pendant la signature; export IPA et TestFlight non exécutés. Il n’y a donc ni IPA ni confirmation de traitement Apple.
+- Cause précise : le profil de distribution réutilisé ne contenait pas l’entitlement App Groups/le groupe `group.app.rork.vfshalqd7dzrrfyc7qzi1`; `NovaMeetShare` n’avait pas de Development Team.
+- L’utilisateur confirme que le groupe est déjà associé dans Apple Developer aux App IDs `app.rork.vfshalqd7dzrrfyc7qzi1` et `app.rork.vfshalqd7dzrrfyc7qzi1.share`. Cette configuration de portail n’a pas encore été vérifiée par une nouvelle lecture du profil.
+- Correctif CI préparé dans `ci/setup-signing.py` : vérifier App Groups sur l’App ID d’extension; ne réutiliser/créer un profil principal que si son entitlement contient exactement le groupe attendu; injecter le Team dans les configurations de la Share Extension; s’arrêter avant l’archive si aucun profil conforme n’est obtenu.
+- Vérifications locales après ce correctif : `py_compile`, suite Python CI (**4 tests OK**) et `git diff --check` passent. Le correctif doit encore être poussé et éprouvé sur le runner macOS; seul le workflow Build 53 sur `build/53-correction` pourra alors produire l’IPA et tenter l’upload TestFlight autorisé. Aucune soumission App Store.

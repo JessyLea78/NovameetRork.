@@ -307,6 +307,7 @@ def main() -> int:
     log(f"4) bundle {BUNDLE} id={bid['id']} nom={bid['attributes'].get('name')}")
     REQUISES = {
         "PUSH_NOTIFICATIONS": "Push Notifications",
+        "APP_GROUPS": "App Groups",
         "GAME_CENTER": "Game Center",
         "ASSOCIATED_DOMAINS": "Associated Domains",
         "APPLE_ID_AUTH": "Sign in with Apple",
@@ -363,6 +364,23 @@ def main() -> int:
     except RuntimeError as exc:
         log(f"   capacités illisibles : {exc}")
 
+    # Vérification en lecture seule de l'identifiant et de la capacité de l'extension.
+    SHARE_BUNDLE = BUNDLE + ".share"
+    try:
+        share_ids = api(s, "GET", "/bundleIds", params={"filter[identifier]": SHARE_BUNDLE})["data"]
+        if not share_ids:
+            log(f"   App ID de la Share Extension absent : {SHARE_BUNDLE}")
+            return 3
+        share_caps = api(s, "GET", f"/bundleIds/{share_ids[0]['id']}/bundleIdCapabilities")["data"]
+        share_types = {c["attributes"]["capabilityType"] for c in share_caps}
+        if "APP_GROUPS" not in share_types:
+            log(f"   App Groups n'est pas activé sur l'App ID extension {SHARE_BUNDLE}")
+            return 3
+        log(f"   App ID extension vérifié, App Groups actif : {SHARE_BUNDLE}")
+    except RuntimeError as exc:
+        log(f"   vérification App ID extension impossible : {str(exc)[:300]}")
+        return 3
+
     # --- 4bis. l'app existe-t-elle dans App Store Connect ? -----------------
     try:
         apps = api(s, "GET", "/apps", params={"filter[bundleId]": BUNDLE, "limit": 5})["data"]
@@ -387,9 +405,11 @@ def main() -> int:
         except Exception:
             return {}
 
+    APP_GROUP = "group.app.rork.vfshalqd7dzrrfyc7qzi1"
+    APP_GROUP_ENTITLEMENT = "com.apple.security.application-groups"
     REQUIS_ENTITLEMENTS = ["aps-environment", "com.apple.developer.game-center",
                            "com.apple.developer.associated-domains",
-                           "com.apple.developer.applesignin"]
+                           "com.apple.developer.applesignin", APP_GROUP_ENTITLEMENT]
     profile, contenu, dernier = None, b"", None
 
     # Réutilisation du profil du coffre : mêmes droits, même bundle, encore valide.
@@ -403,7 +423,10 @@ def main() -> int:
             brut = base64.b64decode(essai_profil["attributes"]["profileContent"])
             ents = _entitlements_profil(brut)
             app_id = str(ents.get("application-identifier", ""))
-            if app_id.endswith("." + BUNDLE) and not [k for k in REQUIS_ENTITLEMENTS if k not in ents]:
+            groupes = ents.get(APP_GROUP_ENTITLEMENT, [])
+            if (app_id.endswith("." + BUNDLE)
+                    and not [k for k in REQUIS_ENTITLEMENTS if k not in ents]
+                    and APP_GROUP in groupes):
                 profile, contenu = essai_profil, brut
                 log(f"5) profil du coffre réutilisé : {profile['attributes'].get('name')} "
                     f"uuid={profile['attributes'].get('uuid')}")
@@ -431,10 +454,12 @@ def main() -> int:
         dernier = (profile, contenu)
         ents = _entitlements_profil(contenu)
         manquants = [k for k in REQUIS_ENTITLEMENTS if k not in ents]
-        if not manquants:
-            log("5bis) profil verifie : " + ", ".join(sorted(ents))[:220])
+        groupe_present = APP_GROUP in ents.get(APP_GROUP_ENTITLEMENT, [])
+        if not manquants and groupe_present:
+            log("5bis) profil vérifié, App Group inclus : " + APP_GROUP)
             break
-        log(f"5bis) profil incomplet (tentative {tentative}/3), absents : {', '.join(manquants)}")
+        detail = ", ".join(manquants) if manquants else "App Group absent ou non associé : " + APP_GROUP
+        log(f"5bis) profil incomplet (tentative {tentative}/3), absents : {detail}")
         try:
             api(s, "DELETE", f"/profiles/{profile['id']}")
         except RuntimeError as exc:
@@ -442,8 +467,8 @@ def main() -> int:
         profile, contenu = None, b""
         time.sleep(25)
     if not profile and dernier:
-        profile, contenu = dernier
-        log("5bis) profil le plus recent conserve malgre des droits manquants")
+        log("5bis) aucun profil conforme après 3 tentatives; arrêt avant l'archive")
+        return 5
 
     # --- 5ter. coffre de signature ----------------------------------------
     try:
@@ -493,8 +518,26 @@ def main() -> int:
             f"\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = \"{profile['attributes']['uuid']}\";")
         texte = texte[:m.start()] + nouveau + texte[m.end():]
         modifies += 1
+    share_bundle = BUNDLE + ".share"
+    lignes = texte.splitlines(keepends=True)
+    share_modifies = 0
+    for index, ligne in enumerate(lignes):
+        if ("isa = XCBuildConfiguration;" in ligne
+                and f"PRODUCT_BUNDLE_IDENTIFIER = {share_bundle};" in ligne):
+            if "DEVELOPMENT_TEAM =" in ligne:
+                ligne = _re.sub(r'DEVELOPMENT_TEAM = "[^";]*";',
+                                f'DEVELOPMENT_TEAM = "{TEAM}";', ligne)
+            else:
+                ligne = ligne.replace("buildSettings = {",
+                                      f'buildSettings = {{DEVELOPMENT_TEAM = "{TEAM}"; ', 1)
+            lignes[index] = ligne
+            share_modifies += 1
+    texte = "".join(lignes)
     pbx.write_text(texte)
-    log(f"6bis) configurations de la cible applicative patchées : {modifies}")
+    log(f"6bis) configurations NovaMeet patchées : {modifies}; Share Extension Team : {share_modifies}")
+    if modifies < 1 or share_modifies < 1:
+        log("6bis) ERREUR : cible app ou Share Extension introuvable dans le projet")
+        return 6
 
     propre = OUT / "ci-cert-id.txt"
     anciens = propre.read_text().splitlines() if propre.exists() else []
