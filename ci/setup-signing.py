@@ -27,12 +27,26 @@ import requests
 
 API = "https://api.appstoreconnect.apple.com/v1"
 def _bundle_du_projet() -> str:
-    """Identifiant reellement compile : lu dans le projet, jamais dans l'environnement."""
+    """Identifiant de l'app hôte, lu dans le projet et non dans l'environnement."""
     import re as _re
     pbx = Path(os.environ.get("PROJECT_FILE", "ios-novameet/NovaMeet.xcodeproj/project.pbxproj"))
     ids = _re.findall(r"PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);", pbx.read_text())
-    principaux = [i.strip().strip('"') for i in ids if not i.strip().endswith((".tests", ".uitests"))]
+    principaux = [i.strip().strip('"') for i in ids if not i.strip().endswith((".tests", ".uitests", ".share"))]
     return principaux[0] if principaux else ""
+
+
+def _share_bundle_du_projet() -> str:
+    """Bundle ID de l'extension, extrait des build settings de sa cible réelle."""
+    import re as _re
+    pbx = Path(os.environ.get("PROJECT_FILE", "ios-novameet/NovaMeet.xcodeproj/project.pbxproj"))
+    lignes = [l for l in pbx.read_text().splitlines()
+              if "isa = XCBuildConfiguration;" in l
+              and "CODE_SIGN_ENTITLEMENTS = NovaMeetShareExtension/ShareExtension.entitlements;" in l]
+    ids = {_re.search(r"PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);", l).group(1).strip().strip('"')
+           for l in lignes if _re.search(r"PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);", l)}
+    if len(ids) != 1 or len(lignes) < 2:
+        raise RuntimeError(f"Bundle ID Share ambigu/absent dans NovaMeet.xcodeproj : {sorted(ids)}")
+    return ids.pop()
 
 
 BUNDLE = _bundle_du_projet()
@@ -145,9 +159,11 @@ def _certificat_reutilisable(s, cid: str) -> bool:
 
 
 def main() -> int:
+    share_bundle = _share_bundle_du_projet()
     if os.environ.get("BUNDLE_ID") and os.environ["BUNDLE_ID"] != BUNDLE:
         log(f"0) BUNDLE_ID de l'environnement ({os.environ['BUNDLE_ID']}) ignore : le projet compile {BUNDLE}")
     log(f"0) bundle cible : {BUNDLE}")
+    log(f"0) Bundle ID Share Extension vérifié dans la cible Xcode : {share_bundle}")
     OUT.mkdir(exist_ok=True)
     work = Path("/tmp/signing")
     work.mkdir(exist_ok=True)
@@ -364,21 +380,40 @@ def main() -> int:
     except RuntimeError as exc:
         log(f"   capacités illisibles : {exc}")
 
-    # Vérification en lecture seule de l'identifiant et de la capacité de l'extension.
-    SHARE_BUNDLE = BUNDLE + ".share"
+    # App ID dérivé de la cible d'extension du projet (pas de suffixe inventé).
+    # Si Apple ne l'a pas encore enregistré, on ne crée que cet identifiant vérifié.
+    SHARE_BUNDLE = share_bundle
     try:
         share_ids = api(s, "GET", "/bundleIds", params={"filter[identifier]": SHARE_BUNDLE})["data"]
         if not share_ids:
-            log(f"   App ID de la Share Extension absent : {SHARE_BUNDLE}")
+            log(f"   App ID Share absent; enregistrement du Bundle ID exact du projet : {SHARE_BUNDLE}")
+            share_bid = api(s, "POST", "/bundleIds", json={"data": {
+                "type": "bundleIds",
+                "attributes": {"identifier": SHARE_BUNDLE, "name": "NovaMeet Share",
+                               "platform": "IOS"},
+            }})["data"]
+        else:
+            share_bid = share_ids[0]
+        if share_bid.get("attributes", {}).get("identifier") != SHARE_BUNDLE:
+            log("   ERREUR : Apple a retourné un App ID différent de la cible Xcode")
             return 3
-        share_caps = api(s, "GET", f"/bundleIds/{share_ids[0]['id']}/bundleIdCapabilities")["data"]
+        share_caps = api(s, "GET", f"/bundleIds/{share_bid['id']}/bundleIdCapabilities")["data"]
         share_types = {c["attributes"]["capabilityType"] for c in share_caps}
         if "APP_GROUPS" not in share_types:
-            log(f"   App Groups n'est pas activé sur l'App ID extension {SHARE_BUNDLE}")
+            api(s, "POST", "/bundleIdCapabilities", json={"data": {
+                "type": "bundleIdCapabilities",
+                "attributes": {"capabilityType": "APP_GROUPS"},
+                "relationships": {"bundleId": {"data": {
+                    "type": "bundleIds", "id": share_bid["id"]}}},
+            }})
+            share_caps = api(s, "GET", f"/bundleIds/{share_bid['id']}/bundleIdCapabilities")["data"]
+            share_types = {c["attributes"]["capabilityType"] for c in share_caps}
+        if "APP_GROUPS" not in share_types:
+            log(f"   App Groups non activé sur l'App ID extension {SHARE_BUNDLE}")
             return 3
-        log(f"   App ID extension vérifié, App Groups actif : {SHARE_BUNDLE}")
+        log(f"   App ID extension exact vérifié, App Groups actif : {SHARE_BUNDLE}")
     except RuntimeError as exc:
-        log(f"   vérification App ID extension impossible : {str(exc)[:300]}")
+        log(f"   création/vérification de l'App ID extension impossible : {str(exc)[:300]}")
         return 3
 
     # --- 4bis. l'app existe-t-elle dans App Store Connect ? -----------------
@@ -470,6 +505,41 @@ def main() -> int:
         log("5bis) aucun profil conforme après 3 tentatives; arrêt avant l'archive")
         return 5
 
+    # Profil App Store propre à la Share Extension : le profil doit porter le même
+    # App Group concret que l'app hôte; activer APP_GROUPS seul ne suffit pas.
+    try:
+        share_profile = api(s, "POST", "/profiles", json={"data": {
+            "type": "profiles",
+            "attributes": {"name": f"NovaMeet Share CI IOS_APP_STORE {uuid.uuid4().hex[:6]}",
+                           "profileType": "IOS_APP_STORE"},
+            "relationships": {
+                "bundleId": {"data": {"type": "bundleIds", "id": share_bid["id"]}},
+                "certificates": {"data": [{"type": "certificates", "id": cert["id"]}]},
+            }}})["data"]
+        share_content = base64.b64decode(share_profile["attributes"]["profileContent"])
+        share_ents = _entitlements_profil(share_content)
+        share_app_id = str(share_ents.get("application-identifier", ""))
+        share_groups = share_ents.get(APP_GROUP_ENTITLEMENT, [])
+        if not (share_app_id.endswith("." + SHARE_BUNDLE) and APP_GROUP in share_groups):
+            try:
+                api(s, "DELETE", f"/profiles/{share_profile['id']}")
+            except RuntimeError:
+                pass
+            log(f"5ter) profil Share refusé : il ne contient pas le groupe {APP_GROUP}; "
+                "vérifier l'association du groupe dans le portail Apple Developer")
+            return 5
+        log(f"5ter) profil Share vérifié : {share_profile['attributes'].get('name')} "
+            f"— App Group {APP_GROUP}")
+    except RuntimeError as exc:
+        log(f"5ter) impossible de créer/vérifier le profil Share : {str(exc)[:300]}")
+        return 5
+
+    share_prof_dir = Path.home() / "Library/MobileDevice/Provisioning Profiles"
+    share_prof_dir.mkdir(parents=True, exist_ok=True)
+    share_prof_path = share_prof_dir / f"{share_profile['attributes']['uuid']}.mobileprovision"
+    share_prof_path.write_bytes(share_content)
+    log(f"5ter) profil Share installé : {share_prof_path}")
+
     # --- 5ter. coffre de signature ----------------------------------------
     try:
         coffre_ecrire(phrase, {
@@ -530,13 +600,19 @@ def main() -> int:
             else:
                 ligne = ligne.replace("buildSettings = {",
                                       f'buildSettings = {{DEVELOPMENT_TEAM = "{TEAM}"; ', 1)
+            ligne = ligne.replace("CODE_SIGN_STYLE = Automatic;", "CODE_SIGN_STYLE = Manual;")
+            ligne = ligne.replace(
+                "CODE_SIGN_STYLE = Manual;",
+                f'CODE_SIGN_STYLE = Manual; CODE_SIGN_IDENTITY = "Apple Distribution"; '
+                f'PROVISIONING_PROFILE_SPECIFIER = "{share_profile["attributes"]["uuid"]}";', 1)
             lignes[index] = ligne
             share_modifies += 1
     texte = "".join(lignes)
     pbx.write_text(texte)
     log(f"6bis) configurations NovaMeet patchées : {modifies}; Share Extension Team : {share_modifies}")
-    if modifies < 1 or share_modifies < 1:
-        log("6bis) ERREUR : cible app ou Share Extension introuvable dans le projet")
+    if modifies != 2 or share_modifies != 2:
+        log("6bis) ERREUR : les deux configurations Debug/Release des cibles app et Share sont requises "
+            f"(app={modifies}, extension={share_modifies})")
         return 6
 
     propre = OUT / "ci-cert-id.txt"
@@ -558,9 +634,12 @@ def main() -> int:
     env = OUT / "signing.env"
     env.write_text(
         f"BUNDLE={BUNDLE}\n"
+        f"SHARE_BUNDLE={SHARE_BUNDLE}\n"
         f"PATH={relais}:{os.environ.get('PATH', '/usr/bin:/bin')}\n"
         f"PROFILE_SPECIFIER={profile['attributes']['uuid']}\n"
         f"PROFILE_NAME={profile['attributes']['name']}\n"
+        f"SHARE_PROFILE_SPECIFIER={share_profile['attributes']['uuid']}\n"
+        f"SHARE_PROFILE_NAME={share_profile['attributes']['name']}\n"
         f"CERT_ID={cert['id']}\n"
         f"TEAM={TEAM}\n"
     )
