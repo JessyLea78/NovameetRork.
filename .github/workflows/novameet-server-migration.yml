@@ -120,17 +120,6 @@ jobs:
             --exclude-table=public.schema_migrations \
             --exclude-table=public._prisma_migrations \
             --file=/tmp/novameet-source-data.dump
-      - name: Restore data into destination with Supabase-compatible trigger handling
-        shell: bash
-        run: |
-          set -euo pipefail
-          pg_restore --data-only --no-owner --no-acl \
-            --file=/tmp/novameet-source-data.sql /tmp/novameet-source-data.dump
-          # Supabase documents session_replication_role=replica for data restores
-          # that must bypass FK/trigger side effects. Keep the import atomic.
-          psql "$TARGET_DB_URL" --single-transaction -v ON_ERROR_STOP=1 \
-            --command='SET session_replication_role = replica' \
-            --file=/tmp/novameet-source-data.sql
       - name: Copy actual Storage files using project S3 endpoints
         shell: bash
         run: |
@@ -148,6 +137,17 @@ jobs:
             aws s3 sync "/tmp/novameet-storage/$bucket" "s3://$bucket" \
               --endpoint-url "https://$TARGET_PROJECT_REF.storage.supabase.co/storage/v1/s3" --region "$AWS_DEFAULT_REGION" --only-show-errors
           done
+      - name: Restore data into destination with Supabase-compatible trigger handling
+        shell: bash
+        run: |
+          set -euo pipefail
+          pg_restore --data-only --no-owner --no-acl \
+            --file=/tmp/novameet-source-data.sql /tmp/novameet-source-data.dump
+          # Supabase documents session_replication_role=replica for data restores
+          # that must bypass FK/trigger side effects. Keep the import atomic.
+          psql "$TARGET_DB_URL" --single-transaction -v ON_ERROR_STOP=1 \
+            --command='SET session_replication_role = replica' \
+            --file=/tmp/novameet-source-data.sql
       - name: Verify destination row and object counts
         shell: bash
         run: |
