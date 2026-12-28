@@ -42,6 +42,17 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y postgresql-client awscli
+      - name: Correct destination database name if it has a trailing dot
+        shell: bash
+        run: |
+          set -euo pipefail
+          corrected_url="$(printf '%s' "$TARGET_DB_URL" | sed -E 's#(/postgres)\.([?].*)?$#\1\2#')"
+          if [[ "$corrected_url" != "$TARGET_DB_URL" ]]; then
+            echo "Corrected destination database name."
+            echo "TARGET_DB_URL=$corrected_url" >> "$GITHUB_ENV"
+          else
+            echo "Destination database name needs no correction."
+          fi
       - name: Verify source and target identities
         shell: bash
         run: |
