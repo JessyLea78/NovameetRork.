@@ -81,18 +81,27 @@ jobs:
           SQL
       - name: Save destination rollback snapshot
         run: pg_dump "$TARGET_DB_URL" --format=custom --no-owner --no-acl --file=/tmp/novameet-target-before.dump
-      - name: Export source Auth, app data and Storage metadata
+      - name: Export source Auth and app data
         run: |
           set -euo pipefail
+          # Storage object records are created by the S3-compatible upload below.
+          # Importing them first would risk duplicate object metadata.
           pg_dump "$SOURCE_DB_URL" --format=custom --data-only --no-owner --no-acl \
             --schema=auth --schema=public --schema=storage \
             --exclude-table=storage.buckets \
+            --exclude-table=storage.objects \
             --file=/tmp/novameet-source-data.dump
-      - name: Restore source data into destination
+      - name: Restore data into destination with Supabase-compatible trigger handling
+        shell: bash
         run: |
           set -euo pipefail
-          pg_restore --dbname="$TARGET_DB_URL" --data-only --no-owner --no-acl \
-            --disable-triggers --single-transaction /tmp/novameet-source-data.dump
+          pg_restore --data-only --no-owner --no-acl \
+            --file=/tmp/novameet-source-data.sql /tmp/novameet-source-data.dump
+          # Supabase documents session_replication_role=replica for data restores
+          # that must bypass FK/trigger side effects. Keep the import atomic.
+          psql "$TARGET_DB_URL" --single-transaction -v ON_ERROR_STOP=1 \
+            --command='SET session_replication_role = replica' \
+            --file=/tmp/novameet-source-data.sql
       - name: Copy actual Storage files using project S3 endpoints
         shell: bash
         run: |
@@ -114,10 +123,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          source_counts="$(psql "$SOURCE_DB_URL" -v ON_ERROR_STOP=1 -Atqc "select 'auth.users',count(*) from auth.users union all select 'public.profiles',count(*) from public.profiles union all select 'public.posts',count(*) from public.posts union all select 'public.messages',count(*) from public.messages union all select 'storage.objects',count(*) from storage.objects | sort)"
+          target_counts="$(psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -Atqc "select 'auth.users',count(*) from auth.users union all select 'public.profiles',count(*) from public.profiles union all select 'public.posts',count(*) from public.posts union all select 'public.messages',count(*) from public.messages union all select 'storage.objects',count(*) from storage.objects | sort)"
           echo "SOURCE COUNTS"
-          psql "$SOURCE_DB_URL" -v ON_ERROR_STOP=1 -Atqc "select 'auth.users',count(*) from auth.users union all select 'public.profiles',count(*) from public.profiles union all select 'public.posts',count(*) from public.posts union all select 'public.messages',count(*) from public.messages union all select 'storage.objects',count(*) from storage.objects"
+          printf '%s\n' "$source_counts"
           echo "DESTINATION COUNTS"
-          psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -Atqc "select 'auth.users',count(*) from auth.users union all select 'public.profiles',count(*) from public.profiles union all select 'public.posts',count(*) from public.posts union all select 'public.messages',count(*) from public.messages union all select 'storage.objects',count(*) from storage.objects"
+          printf '%s\n' "$target_counts"
+          if [[ "$source_counts" != "$target_counts" ]]; then
+            echo "::error::Source and destination counts do not match; do not switch the app."
+            exit 1
+          fi
       - name: Remove temporary sensitive dumps and media
         if: always()
-        run: rm -rf /tmp/novameet-source-data.dump /tmp/novameet-target-before.dump /tmp/novameet-storage
+        run: rm -rf /tmp/novameet-source-data.dump /tmp/novameet-source-data.sql /tmp/novameet-target-before.dump /tmp/novameet-storage
