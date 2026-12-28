@@ -1,20 +1,20 @@
 {
-  "_comment": "Configuration publique du backend NovaMeet pour la branche de preparation Build 53 secours. Cette branche cible uniquement le projet Supabase de secours uarvcwrvizinkmgosgqr. Ne jamais embarquer de cle service_role ou sb_secret_.",
-  "project_ref": "uarvcwrvizinkmgosgqr",
-  "url": "https://uarvcwrvizinkmgosgqr.supabase.co",
-  "anon_key": "sb_publishable_70YLpQ__6ZuYV9ARg4wGXw_Jreziraq",
+  "_comment": "Configuration publique du backend NovaMeet V2 pour le Build 53. Cette branche conserve le projet de production existant et ses données. Ne jamais embarquer de clé service_role ou sb_secret_.",
+  "project_ref": "konpsvqdyqrbmcfefabu",
+  "url": "https://konpsvqdyqrbmcfefabu.supabase.co",
+  "anon_key": "sb_publishable_vWQwn8GVzORZYn2N8bZMVg_wRjupoUd",
   "toolkit_url": "https://toolkit.rork.com",
   "toolkit_secret_key": "",
   "application_officielle": {
     "nom": "NovaMeet Rork",
     "bundle": "app.rork.vfshalqd7dzrrfyc7qzi1",
     "app_store_connect_id": "6832345986",
-    "_comment": "Seule application NovaMeet conservée. Toute compilation et toute livraison doivent viser ce bundle. La fiche com.zola.novameet est une fiche parasite à retirer."
+    "_comment": "Seule application NovaMeet conservée. Toute compilation et toute livraison doivent viser ce bundle."
   },
   "application_a_retirer": {
     "nom": "NovaMeet (fiche parasite)",
     "bundle": "com.zola.novameet",
     "app_store_connect_id": "6798668163",
-    "_comment": "Retrait préparé par ci/retirer-application.py (mode simulation par défaut). Ne rien supprimer sans accord."
+    "_comment": "Fiche parasite identifiée, aucune suppression effectuée."
   }
 }
