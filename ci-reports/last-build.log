@@ -1,15 +1,15 @@
-# Rapport CI — 2026-12-28T04:13:54Z
-commit: 29d4f2e2c355cd6f557d3c32e37d73723a4e34f6
+# Rapport CI — 2026-12-28T05:43:07Z
+commit: 0542ed64f8102be58bb17aea1d0eba974bc5151f
 declencheur: workflow_dispatch
 statut_compilation: BUILD SUCCEEDED
-lignes_journal_compilation:     8508
+lignes_journal_compilation:     8505
 signature_disponible: true
 archive: non tentee
 ipa: 
 confirmation_apple: aucune confirmation App Store Connect
 
 ## ERREURS ET AVERTISSEMENTS
-8507:** BUILD SUCCEEDED **
+8504:** BUILD SUCCEEDED **
 
 ## DERNIERES LIGNES DE LA COMPILATION
 ProcessInfoPlistFile /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/Info.plist /Users/runner/work/NovameetRork./NovameetRork./ios-novameet/NovaMeet-Info.plist (in target 'NovaMeet' from project 'NovaMeet')
@@ -24,8 +24,8 @@ Ignoring --strip-bitcode because --sign was not passed
 ExtractAppIntentsMetadata (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Users/runner/Library/Developer/DVTDownloads/MetalToolchain/mounts/5f4a441a6d0a11f2e9b28c67384263afe92320f7/Metal.xctoolchain --module-name NovaMeet --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 18.0 --bundle-identifier app.rork.vfshalqd7dzrrfyc7qzi1 --output /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app --target-triple arm64-apple-ios18.0-simulator --target-triple x86_64-apple-ios18.0-simulator --binary-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/NovaMeet --dependency-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/arm64/NovaMeet_dependency_info.dat --dependency-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/x86_64/NovaMeet_dependency_info.dat --stringsdata-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --stringsdata-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/x86_64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/arm64/NovaMeet.SwiftFileList --source-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/x86_64/NovaMeet.SwiftFileList --metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/NovaMeet.DependencyMetadataFileList --static-metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/NovaMeet.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/arm64/NovaMeet.SwiftConstValuesFileList --swift-const-vals-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/Objects-normal/x86_64/NovaMeet.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
-2026-12-28 04:10:40.626 appintentsmetadataprocessor[63784:162891] Starting appintentsmetadataprocessor export
-2026-12-28 04:10:40.648 appintentsmetadataprocessor[63784:162891] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+2026-12-28 05:34:58.914 appintentsmetadataprocessor[74001:186488] Starting appintentsmetadataprocessor export
+2026-12-28 05:34:59.136 appintentsmetadataprocessor[74001:186488] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
 
 ValidateEmbeddedBinary /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/PlugIns/NovaMeetShare.appex (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
@@ -34,9 +34,9 @@ ValidateEmbeddedBinary /Users/runner/Library/Developer/Xcode/DerivedData/NovaMee
 AppIntentsSSUTraining (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
     /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/Info.plist --temp-dir-path /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/ssu --bundle-id app.rork.vfshalqd7dzrrfyc7qzi1 --product-path /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app --extracted-metadata-path /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/Metadata.appintents --metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Intermediates.noindex/NovaMeet.build/Debug-iphonesimulator/NovaMeet.build/NovaMeet.DependencyMetadataFileList --source-file /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app/Info.plist --archive-ssu-assets
-2026-12-28 04:10:40.728 appintentsnltrainingprocessor[63786:162912] Parsing options for appintentsnltrainingprocessor
-2026-12-28 04:10:40.730 appintentsnltrainingprocessor[63786:162912] Starting AppIntents SSU YAML Generation
-2026-12-28 04:10:40.731 appintentsnltrainingprocessor[63786:162912] No AppShortcuts found - Skipping.
+2026-12-28 05:34:59.239 appintentsnltrainingprocessor[74060:186625] Parsing options for appintentsnltrainingprocessor
+2026-12-28 05:34:59.241 appintentsnltrainingprocessor[74060:186625] Starting AppIntents SSU YAML Generation
+2026-12-28 05:34:59.244 appintentsnltrainingprocessor[74060:186625] No AppShortcuts found - Skipping.
 
 RegisterExecutionPolicyException /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxicoxibrbczrqdvd/Build/Products/Debug-iphonesimulator/NovaMeet.app (in target 'NovaMeet' from project 'NovaMeet')
     cd /Users/runner/work/NovameetRork./NovameetRork./ios-novameet
@@ -54,46 +54,46 @@ Touch /Users/runner/Library/Developer/Xcode/DerivedData/NovaMeet-defpqtxpquxkxic
 
 
 ## TESTS
-1444:✔ Test photoTagCoordinatesRespectFitAndFillCropping() passed after 0.002 seconds.
-1446:✔ Test founderInvitationDeliveryRequiresPersistedInboxIds() passed after 0.020 seconds.
-1448:✔ Test reponseVideRefusee() passed after 0.001 seconds.
-1450:✔ Test reponseNormaleAcceptee() passed after 0.001 seconds.
-1452:✔ Test upsertTexteEffaceExplicitementUnAncienCheminAudio() passed after 0.026 seconds.
-1454:✔ Test brouillonVocalServeurDecodeCheminEtDuree() passed after 0.008 seconds.
-1456:✔ Test reponseLimite500() passed after 0.001 seconds.
-1458:✔ Test lesEspacesDeBordNeComptentPasDansLaLimite() passed after 0.001 seconds.
-1460:✔ Test badgeSousLePlafond() passed after 0.001 seconds.
-1462:✔ Test badgeAuDelaDuPlafond() passed after 0.005 seconds.
-1464:✔ Test badgeValeurIncoherente() passed after 0.001 seconds.
-1466:✔ Test badgeAffichage() passed after 0.001 seconds.
-1468:✔ Test miniatureMemeUrlMemeNom() passed after 0.007 seconds.
-1470:✔ Test miniatureUrlsDifferentesNomsDifferents() passed after 0.001 seconds.
-1472:✔ Test miniatureTailleDansLeNom() passed after 0.001 seconds.
-1474:✔ Test miniatureRafraichissement() passed after 0.001 seconds.
-1476:✔ Test inviteSearchIgnoresSurroundingSpacesAndAtSign() passed after 0.056 seconds.
-1478:✔ Test inviteSearchNeedsTwoCharacters() passed after 0.001 seconds.
-1480:✔ Test inviteSearchLabelNeverShowsAnEmptyName() passed after 0.001 seconds.
-1482:✔ Test objetServeurManquantReconnu() passed after 0.001 seconds.
-1484:✔ Test vraieErreurNonConfondue() passed after 0.001 seconds.
-1486:✔ Test messagesDeDegradationDefinis() passed after 0.001 seconds.
-1487:✔ Suite NovaMeetTests passed after 0.428 seconds.
-1490:✔ Test identifiantsPublicsEmbarques() passed after 0.001 seconds.
-1492:✔ Test applicationConfiguree() passed after 0.001 seconds.
-1494:✔ Test serveurRéellementJoignable() passed after 0.001 seconds.
-1496:✔ Test demarrageAboutitSansBandeau() passed after 0.747 seconds.
-1497:✔ Suite ConfigurationServeurTests passed after 0.764 seconds.
-1500:✔ Test commentaireVocalDecodeEtConstruitUnMediaPrive() passed after 0.009 seconds.
-1502:✔ Test cheminAudioBrouillonResteDansLeDossierPriveDuCompte() passed after 0.001 seconds.
-1504:✔ Test deduplicationStoryNeMasqueQueLeMessageLieEquivalent() passed after 0.001 seconds.
-1506:✔ Test marquagePositionneValideUniquementSurUnePhotoClassique() passed after 0.041 seconds.
-1508:✔ Test mentionsAssocieesAuxProfilsExactementSelectionnes() passed after 0.004 seconds.
-1510:✔ Test dureePhotoBorneesEtModeManuelDistinctDeLaVideo() passed after 0.001 seconds.
-1513:✔ Test brouillonsStoryPersistesParCompteEtEffacablesApresEnvoi() passed after 0.010 seconds.
-1515:✔ Test repliCompatibiliteStoryNeContourneJamaisUnePermission() passed after 0.001 seconds.
-1517:✔ Test brouillonVocalStoryEstCopieEtSupprimeParStory() passed after 0.026 seconds.
-1518:✔ Suite Build51FocusedTests passed after 5.624 seconds.
-1519:✔ Test run with 70 tests in 4 suites passed after 7.121 seconds.
-1524:** TEST SUCCEEDED **
+1431:✔ Test photoTagCoordinatesRespectFitAndFillCropping() passed after 0.003 seconds.
+1433:✔ Test founderInvitationDeliveryRequiresPersistedInboxIds() passed after 0.033 seconds.
+1435:✔ Test reponseVideRefusee() passed after 0.002 seconds.
+1437:✔ Test reponseNormaleAcceptee() passed after 0.028 seconds.
+1439:✔ Test upsertTexteEffaceExplicitementUnAncienCheminAudio() passed after 0.092 seconds.
+1441:✔ Test brouillonVocalServeurDecodeCheminEtDuree() passed after 0.017 seconds.
+1443:✔ Test reponseLimite500() passed after 0.001 seconds.
+1445:✔ Test lesEspacesDeBordNeComptentPasDansLaLimite() passed after 0.001 seconds.
+1447:✔ Test badgeSousLePlafond() passed after 0.001 seconds.
+1449:✔ Test badgeAuDelaDuPlafond() passed after 0.001 seconds.
+1451:✔ Test badgeValeurIncoherente() passed after 0.001 seconds.
+1453:✔ Test badgeAffichage() passed after 0.001 seconds.
+1455:✔ Test miniatureMemeUrlMemeNom() passed after 0.008 seconds.
+1457:✔ Test miniatureUrlsDifferentesNomsDifferents() passed after 0.001 seconds.
+1459:✔ Test miniatureTailleDansLeNom() passed after 0.001 seconds.
+1461:✔ Test miniatureRafraichissement() passed after 0.001 seconds.
+1463:✔ Test inviteSearchIgnoresSurroundingSpacesAndAtSign() passed after 0.001 seconds.
+1465:✔ Test inviteSearchNeedsTwoCharacters() passed after 0.001 seconds.
+1467:✔ Test inviteSearchLabelNeverShowsAnEmptyName() passed after 0.001 seconds.
+1469:✔ Test objetServeurManquantReconnu() passed after 0.001 seconds.
+1471:✔ Test vraieErreurNonConfondue() passed after 0.001 seconds.
+1473:✔ Test messagesDeDegradationDefinis() passed after 0.001 seconds.
+1474:✔ Suite NovaMeetTests passed after 13.747 seconds.
+1477:✔ Test identifiantsPublicsEmbarques() passed after 0.015 seconds.
+1479:✔ Test applicationConfiguree() passed after 0.002 seconds.
+1481:✔ Test serveurRéellementJoignable() passed after 0.002 seconds.
+1484:✔ Test demarrageAboutitSansBandeau() passed after 0.130 seconds.
+1485:✔ Suite ConfigurationServeurTests passed after 0.157 seconds.
+1488:✔ Test commentaireVocalDecodeEtConstruitUnMediaPrive() passed after 0.049 seconds.
+1490:✔ Test cheminAudioBrouillonResteDansLeDossierPriveDuCompte() passed after 0.001 seconds.
+1492:✔ Test deduplicationStoryNeMasqueQueLeMessageLieEquivalent() passed after 0.007 seconds.
+1494:✔ Test marquagePositionneValideUniquementSurUnePhotoClassique() passed after 0.413 seconds.
+1496:✔ Test mentionsAssocieesAuxProfilsExactementSelectionnes() passed after 0.009 seconds.
+1498:✔ Test dureePhotoBorneesEtModeManuelDistinctDeLaVideo() passed after 0.002 seconds.
+1500:✔ Test brouillonsStoryPersistesParCompteEtEffacablesApresEnvoi() passed after 0.058 seconds.
+1502:✔ Test repliCompatibiliteStoryNeContourneJamaisUnePermission() passed after 0.003 seconds.
+1504:✔ Test brouillonVocalStoryEstCopieEtSupprimeParStory() passed after 0.257 seconds.
+1505:✔ Suite Build51FocusedTests passed after 0.818 seconds.
+1506:✔ Test run with 71 tests in 4 suites passed after 16.985 seconds.
+1513:** TEST SUCCEEDED **
 
 ## PREPARATION SIGNATURE
 python3 : /usr/local/bin/python3 Python 3.14.7
@@ -102,19 +102,26 @@ clef : /Users/runner/private_keys/AuthKey_YGNB52CMP9.p8 (258 octets)
 dependances OK 2.15.1
 0) bundle cible : app.rork.vfshalqd7dzrrfyc7qzi1
 0) Bundle ID Share Extension vérifié dans la cible Xcode : app.rork.vfshalqd7dzrrfyc7qzi1.share
-/Users/runner/work/NovameetRork./NovameetRork./ci/setup-signing.py:154: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+/Users/runner/work/NovameetRork./NovameetRork./ci/setup-signing.py:156: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
   if expiration[:10] <= (__import__("datetime").datetime.utcnow()
 0bis) coffre : certificat A5969YRWA3 réutilisé (aucune création, aucune révocation)
 3) identités visibles : 1) F23B25666653D1CF548334CB6F1C753C717641A1 "iPhone Distribution: Zola Jess (RDJBD672X4)" | 1 valid identities found
-4) bundle app.rork.vfshalqd7dzrrfyc7qzi1 id=K4SCXDNRK2 nom=NovaMeet
-   capacités activées : APPLE_ID_AUTH, APP_GROUPS, ASSOCIATED_DOMAINS, GAME_CENTER, IN_APP_PURCHASE, PUSH_NOTIFICATIONS
-   App ID Share absent; enregistrement du Bundle ID exact du projet : app.rork.vfshalqd7dzrrfyc7qzi1.share
+4) bundle app.rork.vfshalqd7dzrrfyc7qzi1 id=3U85NQX8P2 nom=NovaMeet Share
+   capacités activées : APP_GROUPS, IN_APP_PURCHASE
+   capacité ajoutée : Push Notifications
+   capacité ajoutée : Game Center
+   capacité ajoutée : Associated Domains
+   capacité ajoutée : Sign in with Apple
    App ID extension exact vérifié, App Groups actif : app.rork.vfshalqd7dzrrfyc7qzi1.share
 4bis) app App Store Connect : OUI — NovaMeet (a4063e) (id 6832345986, sku app.rork.vfshalqd7dzrrfyc7qzi1)
 5) profil du coffre inutilisable : nouveau profil
-5) profil créé (IOS_APP_STORE) id=AZW8SD4K95 uuid=4695540d-8444-4fac-8b91-adc75b194f0b
-5bis) profil vérifié, App Group inclus : group.app.rork.vfshalqd7dzrrfyc7qzi1
-5ter) profil Share refusé : il ne contient pas le groupe group.app.rork.vfshalqd7dzrrfyc7qzi1; vérifier l'association du groupe dans le portail Apple Developer
+5) profil créé (IOS_APP_STORE) id=DK474H6USG uuid=3a29b5e5-0e9a-42a0-9cfa-961843e6222b
+5bis) profil incomplet (tentative 1/3), écarts : application-identifier mismatch
+5) profil créé (IOS_APP_STORE) id=7AQKADC8F7 uuid=fd3d54d0-d70f-44f9-bb64-9529520092af
+5bis) profil incomplet (tentative 2/3), écarts : application-identifier mismatch
+5) profil créé (IOS_APP_STORE) id=T6599R8VHD uuid=8c32e38b-6c37-4f50-a8b8-da5b555bfadf
+5bis) profil incomplet (tentative 3/3), écarts : application-identifier mismatch
+5bis) aucun profil conforme après 3 tentatives; arrêt avant l'archive
 signing.env absent
 
 ## ARCHIVE ET SIGNATURE
@@ -153,5 +160,5 @@ journal d'envoi absent
 Résultat : 38 PASS, 0 ECHEC
 
 ## RESUME DES TESTS
-Test run with 70 tests in 4 suites passed after 7.121 seconds.
+Test run with 71 tests in 4 suites passed after 16.985 seconds.
 lignes d'échec: 3
