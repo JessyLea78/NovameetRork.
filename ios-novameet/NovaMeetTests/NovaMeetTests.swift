@@ -338,6 +338,9 @@ struct ConfigurationServeurTests {
     }
 
     @Test func serveurRéellementJoignable() async throws {
+        // Integration check is opt-in: simulator CI must not depend on an external production
+        // project's quota/availability. Enable only in an explicitly authorized backend test run.
+        guard ProcessInfo.processInfo.environment["NOVAMEET_RUN_LIVE_BACKEND_TESTS"] == "1" else { return }
         var dernierCode = 0
         var dernierCorps = ""
         var derniereErreur: Error?
