@@ -46,8 +46,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          source_host="$(psql "$SOURCE_DB_URL" -Atqc 'select inet_server_addr()::text || ":" || current_database()')"
-          target_host="$(psql "$TARGET_DB_URL" -Atqc 'select inet_server_addr()::text || ":" || current_database()')"
+          source_host="$(psql "$SOURCE_DB_URL" -Atqc 'select inet_server_addr()::text || chr(58) || current_database()')"
+          target_host="$(psql "$TARGET_DB_URL" -Atqc 'select inet_server_addr()::text || chr(58) || current_database()')"
           echo "Source reachable: $source_host"
           echo "Destination reachable: $target_host"
           [[ "$SOURCE_DB_URL" != "$TARGET_DB_URL" ]] || { echo "::error::Source and target connection strings are identical"; exit 1; }
