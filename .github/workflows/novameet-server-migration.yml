@@ -123,8 +123,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          source_counts="$(psql "$SOURCE_DB_URL" -v ON_ERROR_STOP=1 -Atqc "select 'auth.users',count(*) from auth.users union all select 'public.profiles',count(*) from public.profiles union all select 'public.posts',count(*) from public.posts union all select 'public.messages',count(*) from public.messages union all select 'storage.objects',count(*) from storage.objects | sort)"
-          target_counts="$(psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -Atqc "select 'auth.users',count(*) from auth.users union all select 'public.profiles',count(*) from public.profiles union all select 'public.posts',count(*) from public.posts union all select 'public.messages',count(*) from public.messages union all select 'storage.objects',count(*) from storage.objects | sort)"
+          count_sql="select 'auth.users',count(*) from auth.users union all select 'public.profiles',count(*) from public.profiles union all select 'public.posts',count(*) from public.posts union all select 'public.messages',count(*) from public.messages union all select 'storage.objects',count(*) from storage.objects"
+          source_counts="$(psql "$SOURCE_DB_URL" -v ON_ERROR_STOP=1 -Atqc "$count_sql" | sort)"
+          target_counts="$(psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -Atqc "$count_sql" | sort)"
           echo "SOURCE COUNTS"
           printf '%s\n' "$source_counts"
           echo "DESTINATION COUNTS"
