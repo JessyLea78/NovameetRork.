@@ -31,7 +31,8 @@ class Build53SigningContractTests(unittest.TestCase):
         self.assertEqual(entitlements["com.apple.security.application-groups"], [expected])
         source = SIGNING.read_text()
         self.assertIn(f'APP_GROUP = "{expected}"', source)
-        self.assertIn("APP_GROUP in share_groups", source)
+        self.assertIn("profile_contract_errors(", source)
+        self.assertIn("bundle_id=SHARE_BUNDLE, team_id=TEAM, app_group=APP_GROUP", source)
         self.assertIn("_share_bundle_du_projet()", source)
 
     def test_manual_export_maps_both_bundle_ids_to_profiles(self):

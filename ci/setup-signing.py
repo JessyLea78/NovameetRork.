@@ -24,8 +24,10 @@ from pathlib import Path
 
 import jwt
 import requests
+from signing_profile import decode_profile, profile_contract_errors
 
 API = "https://api.appstoreconnect.apple.com/v1"
+EXPECTED_TEAM = "RDJBD672X4"
 def _bundle_du_projet() -> str:
     """Identifiant de l'app hôte, lu dans le projet et non dans l'environnement."""
     import re as _re
@@ -160,6 +162,9 @@ def _certificat_reutilisable(s, cid: str) -> bool:
 
 def main() -> int:
     share_bundle = _share_bundle_du_projet()
+    if TEAM != EXPECTED_TEAM:
+        log(f"0) ERREUR : Apple Team attendue {EXPECTED_TEAM}, reçue {TEAM or 'absente'}")
+        return 2
     if os.environ.get("BUNDLE_ID") and os.environ["BUNDLE_ID"] != BUNDLE:
         log(f"0) BUNDLE_ID de l'environnement ({os.environ['BUNDLE_ID']}) ignore : le projet compile {BUNDLE}")
     log(f"0) bundle cible : {BUNDLE}")
@@ -430,21 +435,10 @@ def main() -> int:
         log(f"4bis) vérification App Store Connect impossible : {str(exc)[:200]}")
 
     # --- 5. profil App Store ------------------------------------------------
-    def _entitlements_profil(contenu: bytes) -> dict:
-        import plistlib
-        a, b = contenu.find(b"<?xml"), contenu.find(b"</plist>")
-        if a < 0 or b < 0:
-            return {}
-        try:
-            return plistlib.loads(contenu[a:b + len(b"</plist>")]).get("Entitlements", {})
-        except Exception:
-            return {}
-
     APP_GROUP = "group.app.rork.vfshalqd7dzrrfyc7qzi1"
-    APP_GROUP_ENTITLEMENT = "com.apple.security.application-groups"
     REQUIS_ENTITLEMENTS = ["aps-environment", "com.apple.developer.game-center",
                            "com.apple.developer.associated-domains",
-                           "com.apple.developer.applesignin", APP_GROUP_ENTITLEMENT]
+                           "com.apple.developer.applesignin"]
     profile, contenu, dernier = None, b"", None
 
     # Réutilisation du profil du coffre : mêmes droits, même bundle, encore valide.
@@ -456,12 +450,10 @@ def main() -> int:
             essai_profil = None
         if essai_profil:
             brut = base64.b64decode(essai_profil["attributes"]["profileContent"])
-            ents = _entitlements_profil(brut)
-            app_id = str(ents.get("application-identifier", ""))
-            groupes = ents.get(APP_GROUP_ENTITLEMENT, [])
-            if (app_id.endswith("." + BUNDLE)
-                    and not [k for k in REQUIS_ENTITLEMENTS if k not in ents]
-                    and APP_GROUP in groupes):
+            ents = decode_profile(brut).get("Entitlements", {})
+            if (not [k for k in REQUIS_ENTITLEMENTS if k not in ents]
+                    and not profile_contract_errors(brut, bundle_id=BUNDLE,
+                                                    team_id=TEAM, app_group=APP_GROUP)):
                 profile, contenu = essai_profil, brut
                 log(f"5) profil du coffre réutilisé : {profile['attributes'].get('name')} "
                     f"uuid={profile['attributes'].get('uuid')}")
@@ -487,14 +479,19 @@ def main() -> int:
             log("5) IMPOSSIBLE de créer un profil de provisionnement")
             return 4
         dernier = (profile, contenu)
-        ents = _entitlements_profil(contenu)
-        manquants = [k for k in REQUIS_ENTITLEMENTS if k not in ents]
-        groupe_present = APP_GROUP in ents.get(APP_GROUP_ENTITLEMENT, [])
-        if not manquants and groupe_present:
-            log("5bis) profil vérifié, App Group inclus : " + APP_GROUP)
+        try:
+            ents = decode_profile(contenu).get("Entitlements", {})
+            manquants = [k for k in REQUIS_ENTITLEMENTS if k not in ents]
+            erreurs_contrat = profile_contract_errors(
+                contenu, bundle_id=BUNDLE, team_id=TEAM, app_group=APP_GROUP)
+        except ValueError as exc:
+            manquants, erreurs_contrat = [], [str(exc)]
+        if not manquants and not erreurs_contrat:
+            log(f"5bis) profil vérifié : Bundle ID {BUNDLE}, Team {TEAM}, App Group {APP_GROUP}")
             break
-        detail = ", ".join(manquants) if manquants else "App Group absent ou non associé : " + APP_GROUP
-        log(f"5bis) profil incomplet (tentative {tentative}/3), absents : {detail}")
+        details = manquants + erreurs_contrat
+        detail = "; ".join(details)
+        log(f"5bis) profil incomplet (tentative {tentative}/3), écarts : {detail}")
         try:
             api(s, "DELETE", f"/profiles/{profile['id']}")
         except RuntimeError as exc:
@@ -517,19 +514,17 @@ def main() -> int:
                 "certificates": {"data": [{"type": "certificates", "id": cert["id"]}]},
             }}})["data"]
         share_content = base64.b64decode(share_profile["attributes"]["profileContent"])
-        share_ents = _entitlements_profil(share_content)
-        share_app_id = str(share_ents.get("application-identifier", ""))
-        share_groups = share_ents.get(APP_GROUP_ENTITLEMENT, [])
-        if not (share_app_id.endswith("." + SHARE_BUNDLE) and APP_GROUP in share_groups):
+        share_errors = profile_contract_errors(
+            share_content, bundle_id=SHARE_BUNDLE, team_id=TEAM, app_group=APP_GROUP)
+        if share_errors:
             try:
                 api(s, "DELETE", f"/profiles/{share_profile['id']}")
             except RuntimeError:
                 pass
-            log(f"5ter) profil Share refusé : il ne contient pas le groupe {APP_GROUP}; "
-                "vérifier l'association du groupe dans le portail Apple Developer")
+            log("5ter) profil Share refusé, écarts : " + "; ".join(share_errors))
             return 5
-        log(f"5ter) profil Share vérifié : {share_profile['attributes'].get('name')} "
-            f"— App Group {APP_GROUP}")
+        log(f"5ter) profil Share vérifié : Bundle ID {SHARE_BUNDLE}, Team {TEAM}, "
+            f"App Group {APP_GROUP}")
     except RuntimeError as exc:
         log(f"5ter) impossible de créer/vérifier le profil Share : {str(exc)[:300]}")
         return 5
