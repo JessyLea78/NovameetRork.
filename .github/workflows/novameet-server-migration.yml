@@ -42,6 +42,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y postgresql-client awscli
+          aws configure set default.s3.addressing_style path
       - name: Correct destination database name if it has a trailing dot
         shell: bash
         run: |
@@ -284,6 +285,12 @@ jobs:
           target_storage_keys="$(psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -Atqc "SELECT bucket_id || chr(9) || name FROM storage.objects ORDER BY 1")"
           if [[ "$source_storage_keys" != "$target_storage_keys" ]]; then
             echo "::error::Storage object keys differ between source and destination."
+            exit 1
+          fi
+          source_storage_sizes="$(psql "$SOURCE_DB_URL" -v ON_ERROR_STOP=1 -Atqc "SELECT bucket_id || chr(9) || name || chr(9) || coalesce(metadata->>'size','') FROM storage.objects ORDER BY 1")"
+          target_storage_sizes="$(psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -Atqc "SELECT bucket_id || chr(9) || name || chr(9) || coalesce(metadata->>'size','') FROM storage.objects ORDER BY 1")"
+          if [[ "$source_storage_sizes" != "$target_storage_sizes" ]]; then
+            echo "::error::Storage object sizes differ between source and destination."
             exit 1
           fi
       - name: Remove temporary sensitive dumps and media
