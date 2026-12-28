@@ -108,7 +108,11 @@ jobs:
           # Storage object records are created by the S3-compatible upload below.
           # Importing them first would risk duplicate object metadata.
           pg_dump "$SOURCE_DB_URL" --format=custom --data-only --no-owner --no-acl \
+            --schema=auth --table=auth.users \
+            --file=/tmp/novameet-auth-users.dump
+          pg_dump "$SOURCE_DB_URL" --format=custom --data-only --no-owner --no-acl \
             --schema=auth --schema=public --schema=storage \
+            --exclude-table=auth.users \
             --exclude-table=storage.buckets \
             --exclude-table=storage.objects \
             --exclude-table=storage.migrations \
@@ -148,6 +152,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          pg_restore --data-only --no-owner --no-acl \
+            --file=/tmp/novameet-auth-users.sql /tmp/novameet-auth-users.dump
           pg_restore --data-only --no-owner --no-acl \
             --file=/tmp/novameet-source-data.sql /tmp/novameet-source-data.dump
           psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -Atqc "
@@ -202,6 +208,8 @@ jobs:
             END LOOP;
           END $;
 
+          -- Load auth.users first; remaining auth tables reference these users.
+          \i /tmp/novameet-auth-users.sql
           \i /tmp/novameet-source-data.sql
           \i /tmp/novameet-restore-fks.sql
 
@@ -280,4 +288,4 @@ jobs:
           fi
       - name: Remove temporary sensitive dumps and media
         if: always()
-        run: rm -rf /tmp/novameet-source-data.dump /tmp/novameet-source-data.sql /tmp/novameet-import.sql /tmp/novameet-restore-fks.sql /tmp/novameet-target-before.dump /tmp/novameet-storage
+        run: rm -rf /tmp/novameet-auth-users.dump /tmp/novameet-auth-users.sql /tmp/novameet-source-data.dump /tmp/novameet-source-data.sql /tmp/novameet-import.sql /tmp/novameet-restore-fks.sql /tmp/novameet-target-before.dump /tmp/novameet-storage
