@@ -150,6 +150,16 @@ jobs:
           set -euo pipefail
           pg_restore --data-only --no-owner --no-acl \
             --file=/tmp/novameet-source-data.sql /tmp/novameet-source-data.dump
+          psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -Atqc "
+            SELECT format(
+              'ALTER TABLE %s ADD CONSTRAINT %I %s%s;',
+              conrelid::regclass, conname, pg_get_constraintdef(oid),
+              CASE WHEN convalidated THEN '' ELSE ' NOT VALID' END
+            )
+            FROM pg_constraint
+            WHERE contype = 'f' AND connamespace = 'public'::regnamespace
+            ORDER BY conrelid::regclass::text, conname
+          " > /tmp/novameet-restore-fks.sql
           cat > /tmp/novameet-import.sql <<'SQL'
           -- Auth's managed table owner prevents changing its triggers directly.
           -- Temporarily make the project-owned profile bootstrap trigger a no-op.
@@ -164,9 +174,22 @@ jobs:
           END;
           $function$;
 
-          -- Disable application triggers (not internal FK constraint triggers)
-          -- to prevent notifications, counters, and side effects during restore.
-          DO $$
+          -- Temporarily drop public foreign keys so COPY order cannot break
+          -- on inter-table dependencies. They are re-added and validated below.
+          DO $
+          DECLARE r record;
+          BEGIN
+            FOR r IN
+              SELECT conrelid::regclass AS table_name, conname
+              FROM pg_constraint
+              WHERE contype = 'f' AND connamespace = 'public'::regnamespace
+            LOOP
+              EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', r.table_name, r.conname);
+            END LOOP;
+          END $;
+
+          -- Disable application triggers to prevent notification/counter side effects.
+          DO $
           DECLARE r record;
           BEGIN
             FOR r IN
@@ -177,9 +200,10 @@ jobs:
             LOOP
               EXECUTE format('ALTER TABLE %I.%I DISABLE TRIGGER USER', r.schemaname, r.tablename);
             END LOOP;
-          END $$;
+          END $;
 
           \i /tmp/novameet-source-data.sql
+          \i /tmp/novameet-restore-fks.sql
 
           -- Restore the original profile bootstrap function.
           CREATE OR REPLACE FUNCTION public.handle_new_user()
@@ -256,4 +280,4 @@ jobs:
           fi
       - name: Remove temporary sensitive dumps and media
         if: always()
-        run: rm -rf /tmp/novameet-source-data.dump /tmp/novameet-source-data.sql /tmp/novameet-import.sql /tmp/novameet-target-before.dump /tmp/novameet-storage
+        run: rm -rf /tmp/novameet-source-data.dump /tmp/novameet-source-data.sql /tmp/novameet-import.sql /tmp/novameet-restore-fks.sql /tmp/novameet-target-before.dump /tmp/novameet-storage
