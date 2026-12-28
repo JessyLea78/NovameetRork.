@@ -152,13 +152,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          count_sql="select 'auth.users',count(*) from auth.users union all select 'public.profiles',count(*) from public.profiles union all select 'public.posts',count(*) from public.posts union all select 'public.messages',count(*) from public.messages union all select 'storage.objects',count(*) from storage.objects"
-          source_counts="$(psql "$SOURCE_DB_URL" -v ON_ERROR_STOP=1 -Atqc "$count_sql" | sort)"
-          target_counts="$(psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -Atqc "$count_sql" | sort)"
+          count_all() {
+            local url="$1"
+            local table
+            while IFS= read -r table; do
+              [[ -n "$table" ]] || continue
+              printf '%s=%s\\n' "$table" "$(psql "$url" -v ON_ERROR_STOP=1 -Atqc "SELECT count(*) FROM $table")"
+            done < <(psql "$url" -v ON_ERROR_STOP=1 -Atqc "SELECT 'auth.users' UNION ALL SELECT 'auth.identities' UNION ALL SELECT 'storage.objects' UNION ALL SELECT 'public.' || quote_ident(tablename) FROM pg_tables WHERE schemaname='public' AND tablename NOT IN ('schema_migrations','_prisma_migrations') ORDER BY 1")
+          }
+          source_counts="$(count_all "$SOURCE_DB_URL" | sort)"
+          target_counts="$(count_all "$TARGET_DB_URL" | sort)"
           echo "SOURCE COUNTS"
-          printf '%s\n' "$source_counts"
+          printf '%s\\n' "$source_counts"
           echo "DESTINATION COUNTS"
-          printf '%s\n' "$target_counts"
+          printf '%s\\n' "$target_counts"
           if [[ "$source_counts" != "$target_counts" ]]; then
             echo "::error::Source and destination counts do not match; do not switch the app."
             exit 1
