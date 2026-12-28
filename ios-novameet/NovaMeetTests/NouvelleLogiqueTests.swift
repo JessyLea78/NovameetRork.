@@ -70,6 +70,13 @@ struct NouvelleLogiqueTests {
         #expect(friendlyMessage(NovaError("founders_full")).contains("numéros fondateurs"))
     }
 
+    @Test func quotaSupabaseNeFuitPasVersLeMessageMembre() {
+        let message = friendlyMessage(NovaError("HTTP 402: exceed_cached_egress_quota"))
+        #expect(message == "NovaMeet ne peut pas terminer cette action pour le moment. Réessayez plus tard.")
+        #expect(!message.lowercased().contains("quota"))
+        #expect(!message.contains("402"))
+    }
+
     // MARK: - Invitation fondateur adressée à un profil
 
     @Test func marqueurDeCibleEnTeteDeNote() {

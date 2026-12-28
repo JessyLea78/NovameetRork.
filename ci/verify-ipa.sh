@@ -64,6 +64,71 @@ if security cms -D -i "$app/embedded.mobileprovision" > "$travail/profil.plist" 
 else
   echo "profil illisible"
 fi
+
+# Vérifie également l'extension réellement exportée : bundle, Team et App Group
+# dans les entitlements signés ET dans son provisioning profile embarqué.
+share=$(find "$app/PlugIns" -maxdepth 1 -name '*.appex' -print -quit 2>/dev/null)
+if [ -z "$share" ]; then
+  echo "[preuve] ECHEC : Share Extension absente de l'IPA"
+  rm -rf "$travail"
+  exit 1
+fi
+share_ident=$(plutil -extract CFBundleIdentifier raw -o - "$share/Info.plist" 2>/dev/null)
+if [ -n "${SHARE_BUNDLE:-}" ] && [ "$share_ident" != "$SHARE_BUNDLE" ]; then
+  echo "[preuve] ECHEC : Bundle ID Share ${share_ident} != ${SHARE_BUNDLE}"
+  rm -rf "$travail"
+  exit 1
+fi
+expected_group="group.app.rork.vfshalqd7dzrrfyc7qzi1"
+expected_team="${TEAM:-RDJBD672X4}"
+for entry in "$app|$ident" "$share|$share_ident"; do
+  target=${entry%%|*}; target_id=${entry#*|}
+  profile_file="$target/embedded.mobileprovision"
+  profile_plist="$travail/$(basename "$target").profile.plist"
+  signed_plist="$travail/$(basename "$target").signed.plist"
+  if ! codesign --verify --strict "$target" >/dev/null 2>&1; then
+    echo "[preuve] ECHEC : signature invalide pour $target_id"
+    rm -rf "$travail"
+    exit 1
+  fi
+  if ! security cms -D -i "$profile_file" > "$profile_plist" 2>/dev/null; then
+    echo "[preuve] ECHEC : profil embarqué illisible pour $target_id"
+    rm -rf "$travail"
+    exit 1
+  fi
+  if ! codesign -d --entitlements :- "$target" > "$signed_plist" 2>/dev/null; then
+    echo "[preuve] ECHEC : entitlements signés illisibles pour $target_id"
+    rm -rf "$travail"
+    exit 1
+  fi
+  if ! python3 - "$profile_plist" "$signed_plist" "$target_id" "$expected_group" "$expected_team" <<'PY'
+import plistlib, sys
+profile_path, signed_path, bundle, group, team = sys.argv[1:]
+with open(profile_path, "rb") as f: profile = plistlib.load(f)
+with open(signed_path, "rb") as f: signed = plistlib.load(f)
+profile_ent = profile.get("Entitlements", {})
+signed_ent = signed.get("Entitlements", signed)
+if not str(profile_ent.get("application-identifier", "")).endswith("." + bundle):
+    raise SystemExit("profile application-identifier mismatch")
+if team not in profile.get("TeamIdentifier", []):
+    raise SystemExit("profile TeamIdentifier mismatch")
+for label, ent in (("profile", profile_ent), ("signed", signed_ent)):
+    if group not in ent.get("com.apple.security.application-groups", []):
+        raise SystemExit(label + " App Group missing")
+PY
+  then
+    echo "[preuve] ECHEC : Team/App Group du profil ou de la signature invalide pour $target_id"
+    rm -rf "$travail"
+    exit 1
+  fi
+  signed_team=$(codesign -dv --verbose=2 "$target" 2>&1 | sed -n 's/^TeamIdentifier=//p' | head -1)
+  if [ "$signed_team" != "$expected_team" ]; then
+    echo "[preuve] ECHEC : Team de signature ${signed_team:-ABSENTE} != ${expected_team} pour $target_id"
+    rm -rf "$travail"
+    exit 1
+  fi
+  echo "[preuve] $target_id signé par $expected_team avec App Group $expected_group"
+done
 rm -rf "$travail"
 
 if [ -n "${BUNDLE:-}" ] && [ "$ident" != "$BUNDLE" ]; then

@@ -101,6 +101,13 @@ func friendlyMessage(_ error: Error) -> String {
     let raw = String(describing: error)
     let text = (error as? LocalizedError)?.errorDescription ?? raw
     let lower = (text + " " + raw).lowercased()
+    // Never expose provider quota/payment diagnostics to a member. These failures
+    // are for operator monitoring; the app gives a neutral, non-technical response.
+    if lower.contains("exceed_cached_egress_quota") || lower.contains("exceed_egress_quota")
+        || lower.contains("quota exceeded") || lower.contains("payment required")
+        || lower.contains("http 402") || lower.contains("status code 402") {
+        return "NovaMeet ne peut pas terminer cette action pour le moment. Réessayez plus tard."
+    }
     if lower.contains("invalid login credentials") || lower.contains("invalid_credentials") {
         return "Adresse e-mail ou mot de passe incorrect."
     }

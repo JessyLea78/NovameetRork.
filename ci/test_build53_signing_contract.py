@@ -7,6 +7,7 @@ PBX = ROOT / "ios-novameet/NovaMeet.xcodeproj/project.pbxproj"
 ENTITLEMENTS = ROOT / "ios-novameet/NovaMeetShareExtension/ShareExtension.entitlements"
 SIGNING = ROOT / "ci/setup-signing.py"
 SHIM = ROOT / "ci/xcodebuild-shim.sh"
+VERIFY_IPA = ROOT / "ci/verify-ipa.sh"
 
 
 class Build53SigningContractTests(unittest.TestCase):
@@ -40,6 +41,14 @@ class Build53SigningContractTests(unittest.TestCase):
         self.assertIn('profiles[bundle] = profile', shim)
         self.assertIn('DEVELOPMENT_TEAM = "{TEAM}"', source)
         self.assertIn('PROVISIONING_PROFILE_SPECIFIER', source)
+
+    def test_export_verifier_checks_signed_team_and_group_for_both_targets(self):
+        source = VERIFY_IPA.read_text()
+        self.assertIn('Share Extension absente de l\'IPA', source)
+        self.assertIn('signed_team', source)
+        self.assertIn('profile TeamIdentifier mismatch', source)
+        self.assertIn('com.apple.security.application-groups', source)
+        self.assertIn('expected_group="group.app.rork.vfshalqd7dzrrfyc7qzi1"', source)
 
 
 if __name__ == "__main__":
