@@ -86,6 +86,42 @@ def api(s: requests.Session, method: str, path: str, **kw):
     return r.json() if r.content else {}
 
 
+def bundle_id_exact(s: requests.Session, identifier: str, display_name: str) -> dict:
+    """Retourne uniquement l'App ID Apple dont l'identifiant correspond exactement."""
+    response = api(s, "GET", "/bundleIds",
+                   params={"filter[identifier]": identifier, "limit": 200})
+    candidates = response.get("data", [])
+    exact = [item for item in candidates
+             if item.get("attributes", {}).get("identifier") == identifier]
+    # Ne jamais prendre le premier résultat d'un filtre Apple sans vérifier son identifiant.
+    if not exact:
+        page = api(s, "GET", "/bundleIds", params={"limit": 200})
+        while True:
+            exact.extend(item for item in page.get("data", [])
+                         if item.get("attributes", {}).get("identifier") == identifier)
+            next_url = (page.get("links") or {}).get("next")
+            if not next_url:
+                break
+            if next_url.startswith(API):
+                next_url = next_url[len(API):]
+            page = api(s, "GET", next_url)
+    unique = {item["id"]: item for item in exact}
+    if len(unique) > 1:
+        raise RuntimeError(f"Plusieurs App IDs Apple portent exactement {identifier}: {sorted(unique)}")
+    if unique:
+        return next(iter(unique.values()))
+    created = api(s, "POST", "/bundleIds", json={"data": {
+        "type": "bundleIds",
+        "attributes": {"identifier": identifier, "name": display_name, "platform": "IOS"},
+    }})["data"]
+    if created.get("attributes", {}).get("identifier") != identifier:
+        raise RuntimeError(
+            f"Apple a créé un App ID inattendu: "
+            f"{created.get('attributes', {}).get('identifier')} au lieu de {identifier}"
+        )
+    return created
+
+
 COFFRE = OUT / "signing-vault.enc"
 
 
@@ -310,22 +346,16 @@ def main() -> int:
     log("3) identités visibles : " + " | ".join(l.strip() for l in ident.splitlines() if l.strip()))
 
     # --- 4. bundle id + capacités ------------------------------------------
-    bundles = api(s, "GET", "/bundleIds", params={"filter[identifier]": BUNDLE})["data"]
-    if not bundles:
-        log(f"4) bundle {BUNDLE} absent du portail : création de l'App ID")
-        try:
-            bid = api(s, "POST", "/bundleIds", json={"data": {
-                "type": "bundleIds",
-                "attributes": {"identifier": BUNDLE, "name": "NovaMeet",
-                               "platform": "IOS", "sku": "NOVAMEET"},
-            }})["data"]
-            log(f"4) App ID créé : id={bid['id']} ({BUNDLE})")
-        except RuntimeError as exc:
-            log(f"4) création de l'App ID refusée : {str(exc)[:400]}")
-            return 3
-    bid = bundles[0] if bundles else bid
-    bid = bundles[0]
-    log(f"4) bundle {BUNDLE} id={bid['id']} nom={bid['attributes'].get('name')}")
+    try:
+        bid = bundle_id_exact(s, BUNDLE, "NovaMeet")
+    except RuntimeError as exc:
+        log(f"4) App ID principal exact introuvable/création impossible : {str(exc)[:400]}")
+        return 3
+    log(f"4) App ID principal exact confirmé : identifier={bid['attributes'].get('identifier')} "
+        f"id={bid['id']} nom={bid['attributes'].get('name')}")
+    if bid["attributes"].get("identifier") != BUNDLE:
+        log("4) ERREUR : refus de générer un profil pour un App ID différent du bundle Xcode")
+        return 3
     REQUISES = {
         "PUSH_NOTIFICATIONS": "Push Notifications",
         "APP_GROUPS": "App Groups",
@@ -389,19 +419,11 @@ def main() -> int:
     # Si Apple ne l'a pas encore enregistré, on ne crée que cet identifiant vérifié.
     SHARE_BUNDLE = share_bundle
     try:
-        share_ids = api(s, "GET", "/bundleIds", params={"filter[identifier]": SHARE_BUNDLE})["data"]
-        if not share_ids:
-            log(f"   App ID Share absent; enregistrement du Bundle ID exact du projet : {SHARE_BUNDLE}")
-            share_bid = api(s, "POST", "/bundleIds", json={"data": {
-                "type": "bundleIds",
-                "attributes": {"identifier": SHARE_BUNDLE, "name": "NovaMeet Share",
-                               "platform": "IOS"},
-            }})["data"]
-        else:
-            share_bid = share_ids[0]
+        share_bid = bundle_id_exact(s, SHARE_BUNDLE, "NovaMeet Share")
         if share_bid.get("attributes", {}).get("identifier") != SHARE_BUNDLE:
-            log("   ERREUR : Apple a retourné un App ID différent de la cible Xcode")
+            log("   ERREUR : App ID Share Apple différent de la cible Xcode")
             return 3
+        log(f"   App ID Share exact confirmé : identifier={SHARE_BUNDLE}, id={share_bid['id']}")
         share_caps = api(s, "GET", f"/bundleIds/{share_bid['id']}/bundleIdCapabilities")["data"]
         share_types = {c["attributes"]["capabilityType"] for c in share_caps}
         if "APP_GROUPS" not in share_types:
