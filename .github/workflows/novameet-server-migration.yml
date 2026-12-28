@@ -117,6 +117,15 @@ jobs:
             --exclude-table=storage.buckets_vectors \
             --exclude-table=storage.vector_indexes \
             --exclude-table=auth.schema_migrations \
+            --exclude-table=auth.flow_state \
+            --exclude-table=auth.mfa_amr_claims \
+            --exclude-table=auth.mfa_challenges \
+            --exclude-table=auth.one_time_tokens \
+            --exclude-table=auth.oauth_client_states \
+            --exclude-table=auth.refresh_tokens \
+            --exclude-table=auth.sessions \
+            --exclude-table=auth.saml_relay_states \
+            --exclude-table=auth.webauthn_challenges \
             --exclude-table=public.schema_migrations \
             --exclude-table=public._prisma_migrations \
             --file=/tmp/novameet-source-data.dump
@@ -137,17 +146,88 @@ jobs:
             aws s3 sync "/tmp/novameet-storage/$bucket" "s3://$bucket" \
               --endpoint-url "https://$TARGET_PROJECT_REF.storage.supabase.co/storage/v1/s3" --region "$AWS_DEFAULT_REGION" --only-show-errors
           done
-      - name: Restore data into destination with Supabase-compatible trigger handling
+      - name: Restore data into destination safely
         shell: bash
         run: |
           set -euo pipefail
           pg_restore --data-only --no-owner --no-acl \
             --file=/tmp/novameet-source-data.sql /tmp/novameet-source-data.dump
-          # Supabase documents session_replication_role=replica for data restores
-          # that must bypass FK/trigger side effects. Keep the import atomic.
-          psql "$TARGET_DB_URL" --single-transaction -v ON_ERROR_STOP=1 \
-            --command='SET session_replication_role = replica' \
-            --file=/tmp/novameet-source-data.sql
+          cat > /tmp/novameet-import.sql <<'SQL'
+          -- Auth's managed table owner prevents changing its triggers directly.
+          -- Temporarily make the project-owned profile bootstrap trigger a no-op.
+          CREATE OR REPLACE FUNCTION public.handle_new_user()
+          RETURNS trigger
+          LANGUAGE plpgsql
+          SECURITY DEFINER
+          SET search_path TO 'public', 'pg_temp'
+          AS $function$
+          BEGIN
+            RETURN NEW;
+          END;
+          $function$;
+
+          -- Disable application triggers (not internal FK constraint triggers)
+          -- to prevent notifications, counters, and side effects during restore.
+          DO $$
+          DECLARE r record;
+          BEGIN
+            FOR r IN
+              SELECT schemaname, tablename
+              FROM pg_tables
+              WHERE schemaname = 'public'
+                AND tablename NOT IN ('schema_migrations','_prisma_migrations')
+            LOOP
+              EXECUTE format('ALTER TABLE %I.%I DISABLE TRIGGER USER', r.schemaname, r.tablename);
+            END LOOP;
+          END $$;
+
+          \i /tmp/novameet-source-data.sql
+
+          -- Restore the original profile bootstrap function.
+          CREATE OR REPLACE FUNCTION public.handle_new_user()
+          RETURNS trigger
+          LANGUAGE plpgsql
+          SECURITY DEFINER
+          SET search_path TO 'public', 'pg_temp'
+          AS $function$
+          DECLARE
+            meta jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+            uname text := lower(coalesce(nullif(meta->>'username', ''), 'user' || substr(replace(new.id::text, '-', ''), 1, 10)));
+            bdate date;
+          BEGIN
+            IF uname !~ '^[a-z0-9._]{3,30}$' OR EXISTS (SELECT 1 FROM public.profiles WHERE lower(username) = uname) THEN
+              uname := 'user' || substr(replace(new.id::text, '-', ''), 1, 10);
+            END IF;
+            BEGIN
+              bdate := nullif(meta->>'birth_date', '')::date;
+            EXCEPTION WHEN others THEN bdate := NULL;
+            END;
+            INSERT INTO public.profiles (id, username, first_name, last_name, display_name, country, city, language, timezone)
+            VALUES (
+              new.id, uname,
+              nullif(meta->>'first_name', ''), nullif(meta->>'last_name', ''),
+              coalesce(nullif(trim(coalesce(meta->>'first_name', '') || ' ' || coalesce(meta->>'last_name', '')), ''), nullif(meta->>'full_name', ''), nullif(meta->>'name', ''), uname),
+              nullif(meta->>'country', ''), nullif(meta->>'city', ''), nullif(meta->>'language', ''), nullif(meta->>'timezone', '')
+            ) ON CONFLICT (id) DO NOTHING;
+            INSERT INTO public.private_profiles (id, birth_date) VALUES (new.id, bdate) ON CONFLICT (id) DO NOTHING;
+            RETURN new;
+          END;
+          $function$;
+
+          DO $$
+          DECLARE r record;
+          BEGIN
+            FOR r IN
+              SELECT schemaname, tablename
+              FROM pg_tables
+              WHERE schemaname = 'public'
+                AND tablename NOT IN ('schema_migrations','_prisma_migrations')
+            LOOP
+              EXECUTE format('ALTER TABLE %I.%I ENABLE TRIGGER USER', r.schemaname, r.tablename);
+            END LOOP;
+          END $$;
+          SQL
+          psql "$TARGET_DB_URL" --single-transaction -v ON_ERROR_STOP=1 --file=/tmp/novameet-import.sql
       - name: Verify destination row and object counts
         shell: bash
         run: |
