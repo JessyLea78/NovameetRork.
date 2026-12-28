@@ -1,14 +1,9 @@
 #!/usr/bin/env python3
-"""Ecrit ios-novameet/NovaMeet/Config.swift avec les identifiants PUBLICS du vrai projet NovaMeet.
+"""Genere Config.swift depuis la configuration publique versionnee NovaMeet.
 
-Source des valeurs, par ordre de priorite :
-  1. variables d'environnement SUPABASE_URL / SUPABASE_ANON_KEY (secrets GitHub) ;
-  2. ci/config.json (valeurs publiques versionnees).
-
-Garde-fous : refuse une cle secrete, refuse le projet NovaPlaza, refuse un projet inconnu,
-et echoue si une valeur manque : la CI ne doit jamais produire une app muette (.misconfigured).
-
-Usage : python3 ci/setup-config.py [--check]   (--check n'ecrit rien, valide seulement)
+Par defaut, le projet cible est celui de ci/config.json. Les variables d'environnement
+ne peuvent remplacer les valeurs versionnees que si SUPABASE_ALLOW_ENV_OVERRIDE=1.
+Garde-fous : allowlist stricte production/secours, NovaPlaza interdit, cles secretes refusees.
 """
 from __future__ import annotations
 
@@ -17,13 +12,16 @@ import json
 import os
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 RACINE = Path(__file__).resolve().parent.parent
 CONFIG_JSON = RACINE / "ci" / "config.json"
 CONFIG_SWIFT = RACINE / "ios-novameet" / "NovaMeet" / "Config.swift"
 
-REF_ATTENDU = "konpsvqdyqrbmcfefabu"          # NovaMeet (organisation NovaMeet V2)
-REF_INTERDIT = "pxushajyalqtjoanxsbo"         # NovaPlaza : ne jamais s'y connecter
+REF_PRODUCTION = "konpsvqdyqrbmcfefabu"
+REF_SECOURS = "uarvcwrvizinkmgosgqr"
+REF_INTERDIT = "pxushajyalqtjoanxsbo"
+REFS_AUTORISES = {REF_PRODUCTION, REF_SECOURS}
 
 
 def journal(msg: str) -> None:
@@ -31,7 +29,6 @@ def journal(msg: str) -> None:
 
 
 def role_de_la_cle(cle: str) -> str:
-    """Role porte par une cle JWT legacy (anon / service_role) ; vide pour une cle sb_publishable_."""
     if cle.startswith("sb_publishable_"):
         return "publishable"
     if cle.startswith("sb_secret_"):
@@ -46,47 +43,60 @@ def role_de_la_cle(cle: str) -> str:
         return ""
 
 
-def lire_valeurs() -> tuple[str, str, str, str]:
+def lire_valeurs() -> tuple[str, str, str, str, str]:
     fichier = json.loads(CONFIG_JSON.read_text()) if CONFIG_JSON.exists() else {}
-    url = (os.environ.get("SUPABASE_URL") or fichier.get("url") or "").strip()
-    cle = (os.environ.get("SUPABASE_ANON_KEY") or fichier.get("anon_key") or "").strip()
+    autoriser_env = os.environ.get("SUPABASE_ALLOW_ENV_OVERRIDE") == "1"
+    if autoriser_env:
+        url = (os.environ.get("SUPABASE_URL") or fichier.get("url") or "").strip()
+        cle = (os.environ.get("SUPABASE_ANON_KEY") or fichier.get("anon_key") or "").strip()
+    else:
+        url = (fichier.get("url") or "").strip()
+        cle = (fichier.get("anon_key") or "").strip()
     toolkit_url = (os.environ.get("TOOLKIT_URL") or fichier.get("toolkit_url") or "https://toolkit.rork.com").strip()
     toolkit_key = (os.environ.get("RORK_TOOLKIT_SECRET_KEY") or fichier.get("toolkit_secret_key") or "").strip()
-    return url, cle, toolkit_url, toolkit_key
+    return url, cle, toolkit_url, toolkit_key, (fichier.get("project_ref") or "").strip()
 
 
-def valider(url: str, cle: str) -> list[str]:
+def valider(url: str, cle: str, expected_ref: str = "") -> list[str]:
     erreurs: list[str] = []
+    ref = ""
     if not url:
         erreurs.append("SUPABASE_URL absente")
-    elif not url.startswith("https://") or not url.endswith(".supabase.co"):
-        erreurs.append(f"SUPABASE_URL inattendue : {url}")
     else:
-        ref = url.removeprefix("https://").removesuffix(".supabase.co")
-        if ref == REF_INTERDIT:
-            erreurs.append("SUPABASE_URL pointe vers NovaPlaza : interdit")
-        elif ref != REF_ATTENDU:
-            erreurs.append(f"SUPABASE_URL pointe vers {ref}, attendu {REF_ATTENDU}")
+        parsed = urlsplit(url)
+        host = parsed.hostname or ""
+        if parsed.scheme != "https" or parsed.username or parsed.password or parsed.port or parsed.path not in ("", "/") or parsed.query or parsed.fragment or not host.endswith(".supabase.co"):
+            erreurs.append("SUPABASE_URL invalide : format HTTPS Supabase attendu")
+        else:
+            ref = host.removesuffix(".supabase.co")
+            if ref == REF_INTERDIT:
+                erreurs.append("SUPABASE_URL pointe vers NovaPlaza : interdit")
+            elif ref not in REFS_AUTORISES:
+                erreurs.append("SUPABASE_URL pointe vers un projet non autorise")
+            elif host != f"{ref}.supabase.co":
+                erreurs.append("hote Supabase inattendu")
+            if expected_ref and ref != expected_ref:
+                erreurs.append("project_ref ne correspond pas a SUPABASE_URL")
 
+    if expected_ref and expected_ref not in REFS_AUTORISES:
+        erreurs.append("project_ref absent ou non autorise dans ci/config.json")
     if not cle:
-        erreurs.append("SUPABASE_ANON_KEY absente (cle publishable/anon du projet NovaMeet)")
+        erreurs.append("SUPABASE_ANON_KEY absente (cle publishable/anon)")
     else:
         role = role_de_la_cle(cle)
         if role in ("secret", "service_role"):
-            erreurs.append(f"la cle fournie est une cle secrete (role={role}) : interdit dans l'app")
+            erreurs.append("cle secrete interdite dans l'application")
         elif role not in ("publishable", "anon"):
-            erreurs.append("la cle fournie n'est ni une cle publishable/anon valide ni un JWT anon")
+            erreurs.append("cle non reconnue : cle publishable/anon requise")
     return erreurs
 
 
 def ecrire_config(url: str, cle: str, toolkit_url: str, toolkit_key: str) -> None:
-    contenu = f'''// Config.swift - ecrit par ci/setup-config.py a la compilation.
+    ref = urlsplit(url).hostname.removesuffix(".supabase.co")
+    contenu = f'''// Config.swift - genere par ci/setup-config.py.
 //
-// Seules des valeurs PUBLIQUES sont presentes ici : l'URL du projet et la cle publishable/anon.
-// Elles sont destinees a etre embarquees dans l'application. Aucune cle secrete (service_role,
-// sb_secret_) ne doit jamais figurer dans ce fichier : Supa.swift refuse de demarrer si c'en est une.
-//
-// Projet : NovaMeet / {url.split("//")[-1].split(".")[0]} (organisation NovaMeet V2).
+// Seules des valeurs publiques Supabase sont embarquees dans l'application.
+// Le projet cible est selectionne explicitement dans ci/config.json.
 
 import Foundation
 
@@ -108,10 +118,9 @@ enum Config {{
 
 
 def ecrire_config_json(url: str, cle: str, toolkit_url: str, toolkit_key: str) -> None:
-    """Met a jour ci/config.json sans toucher aux autres champs ni au reste du depot."""
     actuel = json.loads(CONFIG_JSON.read_text()) if CONFIG_JSON.exists() else {}
-    actuel.update({"project_ref": url.removeprefix("https://").removesuffix(".supabase.co"),
-                   "url": url, "anon_key": cle,
+    ref = urlsplit(url).hostname.removesuffix(".supabase.co")
+    actuel.update({"project_ref": ref, "url": url, "anon_key": cle,
                    "toolkit_url": toolkit_url, "toolkit_secret_key": toolkit_key})
     CONFIG_JSON.write_text(json.dumps(actuel, indent=2, ensure_ascii=False) + "\n")
 
@@ -119,32 +128,27 @@ def ecrire_config_json(url: str, cle: str, toolkit_url: str, toolkit_key: str) -
 def mode_set(argv: list[str]) -> int:
     def arg(nom: str) -> str:
         return argv[argv.index(nom) + 1].strip() if nom in argv else ""
-
     url = arg("--url").rstrip("/")
     cle = arg("--key")
     if not url or not cle:
-        journal("usage : setup-config.py --set --url https://<ref>.supabase.co --key sb_publishable_...")
+        journal("usage : setup-config.py --set --url https://<ref>.supabase.co --key <publishable>")
         return 2
     erreurs = valider(url, cle)
     if erreurs:
         for e in erreurs:
             journal(f"  REFUS  {e}")
         return 1
-    journal(f"projet : {url}")
-    journal(f"cle    : {cle[:18]}… ({len(cle)} caracteres, role {role_de_la_cle(cle)})")
     ecrire_config_json(url, cle, "https://toolkit.rork.com", "")
     ecrire_config(url, cle, "https://toolkit.rork.com", "")
-    journal("  OK     ci/config.json et ios-novameet/NovaMeet/Config.swift ecrits")
+    journal("  OK     configuration publique ecrite (valeurs sensibles masquees)")
     return 0
 
 
 def main() -> int:
     if "--set" in sys.argv:
         return mode_set(sys.argv)
-    url, cle, toolkit_url, toolkit_key = lire_valeurs()
-    journal(f"projet vise : {url or '(vide)'}")
-    journal(f"cle publique : {'presente (' + cle[:18] + '…)' if cle else 'ABSENTE'}")
-    erreurs = valider(url, cle)
+    url, cle, toolkit_url, toolkit_key, expected_ref = lire_valeurs()
+    erreurs = valider(url, cle, expected_ref)
     if erreurs:
         for e in erreurs:
             journal(f"  ECHEC  {e}")
@@ -154,7 +158,7 @@ def main() -> int:
         journal("  OK     configuration valide (aucune ecriture)")
         return 0
     ecrire_config(url, cle, toolkit_url, toolkit_key)
-    journal(f"  OK     {CONFIG_SWIFT.relative_to(RACINE)} ecrit")
+    journal("  OK     Config.swift genere (cle non affichee)")
     return 0
 
 
