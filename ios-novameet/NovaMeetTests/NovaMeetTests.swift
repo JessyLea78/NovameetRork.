@@ -99,13 +99,11 @@ struct NovaMeetTests {
         #expect(friendlyLiveMessage(NovaError("too_many_cohosts")).contains("Six co-animateurs"))
     }
 
-    @Test func entreeLiveResteVisibleSansDiffusionEtAnnonceLesDirectsReels() {
-        #expect(LiveEntryCopy.title(liveCount: 0) == "LIVE")
-        #expect(LiveEntryCopy.subtitle(liveTitles: []).contains("Découvrir"))
-        #expect(LiveEntryCopy.accessibilityLabel(liveCount: 0) == "LIVE, découvrir les directs")
-        #expect(LiveEntryCopy.title(liveCount: 1) == "En direct maintenant")
-        #expect(LiveEntryCopy.subtitle(liveTitles: ["Partie de test"]) == "Partie de test")
-        #expect(LiveEntryCopy.subtitle(liveTitles: ["Un", "Deux"]) == "2 LIVE en cours")
+    @Test func bulleLiveResteVisibleEtAnnonceLesDiffusionsReelles() {
+        #expect(LiveBubbleCopy.title == "LIVE")
+        #expect(LiveBubbleCopy.accessibilityLabel(liveCount: 0).contains("LIVE"))
+        #expect(LiveBubbleCopy.accessibilityLabel(liveCount: 0).contains("découvrir les directs"))
+        #expect(LiveBubbleCopy.accessibilityLabel(liveCount: 2).contains("2 diffusion(s) en cours"))
     }
 
     @Test func erreurCacheGameHistoryEstExpliqueeSansConfondreLesAutresErreurs() {
