@@ -182,7 +182,7 @@ jobs:
 
           -- Temporarily drop public foreign keys so COPY order cannot break
           -- on inter-table dependencies. They are re-added and validated below.
-          DO $ $
+          DO $
           DECLARE r record;
           BEGIN
             FOR r IN
@@ -195,7 +195,7 @@ jobs:
           END $;
 
           -- Disable application triggers to prevent notification/counter side effects.
-          DO $ $
+          DO $
           DECLARE r record;
           BEGIN
             FOR r IN
