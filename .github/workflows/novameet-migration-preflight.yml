@@ -1,0 +1,113 @@
+name: NovaMeet migration preflight (read-only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: novameet-migration-preflight
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Check credentials and database connectivity
+        env:
+          SOURCE_DATABASE_URL: ${{ secrets.SOURCE_DATABASE_URL }}
+          TARGET_DATABASE_URL: ${{ secrets.TARGET_DATABASE_URL }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          set +x
+          if [[ -z "${SOURCE_DATABASE_URL:-}" || -z "${TARGET_DATABASE_URL:-}" ]]; then
+            echo "::error::Missing SOURCE_DATABASE_URL or TARGET_DATABASE_URL GitHub Actions secret."
+            exit 1
+          fi
+
+          echo "Checking source connection..."
+          psql "$SOURCE_DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atc "select current_database(), current_user, version();" >/tmp/source-check.txt
+          echo "Checking destination connection..."
+          psql "$TARGET_DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atc "select current_database(), current_user, version();" >/tmp/target-check.txt
+
+          echo "## NovaMeet migration preflight" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Source PostgreSQL: reachable" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Destination PostgreSQL: reachable" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Read source inventory
+        env:
+          SOURCE_DATABASE_URL: ${{ secrets.SOURCE_DATABASE_URL }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          set +x
+          {
+            echo "### Source counts"
+            for item in "Auth users|select count(*) from auth.users" \
+                        "Profiles|select count(*) from public.profiles" \
+                        "Posts|select count(*) from public.posts" \
+                        "Messages|select count(*) from public.messages" \
+                        "Storage objects|select count(*) from storage.objects"; do
+              label="${item%%|*}"
+              sql="${item#*|}"
+              value="$(psql "$SOURCE_DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atc "$sql")"
+              echo "- $label: $value"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify destination is empty before any migration
+        env:
+          TARGET_DATABASE_URL: ${{ secrets.TARGET_DATABASE_URL }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          set +x
+          # Refuse to proceed if ANY public application table, Auth user, or Storage object exists.
+          public_tables="$(psql "$TARGET_DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atc "
+            select format('%I.%I', schemaname, tablename)
+            from pg_tables
+            where schemaname = 'public'
+            order by schemaname, tablename
+          ")"
+          conflicts=0
+          while IFS= read -r table; do
+            [[ -z "$table" ]] && continue
+            count="$(psql "$TARGET_DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atc "select count(*) from $table")"
+            if [[ "$count" != "0" ]]; then
+              echo "::error::Destination table $table contains $count rows. No migration was performed."
+              echo "- BLOCKED: $table contains $count rows" >> "$GITHUB_STEP_SUMMARY"
+              conflicts=1
+            fi
+          done <<< "$public_tables"
+
+          auth_count="$(psql "$TARGET_DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atc "select count(*) from auth.users")"
+          storage_count="$(psql "$TARGET_DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atc "select count(*) from storage.objects")"
+          echo "- Destination Auth users: $auth_count" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Destination Storage objects: $storage_count" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$auth_count" != "0" || "$storage_count" != "0" ]]; then
+            echo "::error::Destination Auth or Storage is not empty. No migration was performed."
+            conflicts=1
+          fi
+
+          if [[ "$conflicts" -ne 0 ]]; then
+            exit 1
+          fi
+          echo "- Destination check: empty; safe for a separately reviewed migration plan" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Explicitly report that no data was changed
+        if: always()
+        run: |
+          {
+            echo ""
+            echo "### Safety"
+            echo "This workflow is read-only. It does not dump, restore, upload, delete, or modify any data."
+            echo "A successful preflight is NOT a completed migration."
+          } >> "$GITHUB_STEP_SUMMARY"
