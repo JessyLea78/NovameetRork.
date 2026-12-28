@@ -113,6 +113,7 @@ jobs:
             --file=/tmp/novameet-auth-users.dump
           pg_dump "$SOURCE_DB_URL" --format=custom --data-only --no-owner --no-acl \
             --schema=auth --schema=public --schema=storage \
+            --exclude-schema=supabase_migrations \
             --exclude-table=auth.users \
             --exclude-table=storage.buckets \
             --exclude-table=storage.objects \
