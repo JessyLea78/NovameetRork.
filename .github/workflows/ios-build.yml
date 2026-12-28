@@ -26,7 +26,9 @@ jobs:
     runs-on: macos-26-intel
     # Empêche la boucle : le rapport renvoyé par le robot ne redéclenche pas la CI.
     if: github.actor != 'github-actions[bot]'
-    timeout-minutes: 75
+    # Un runner froid peut consacrer plus d'une heure aux sources, aux XCTest
+    # puis à l'archive Release ; le délai de 75 minutes interrompait l'archive.
+    timeout-minutes: 180
     env:
       PROJECT: ios-novameet/NovaMeet.xcodeproj
       SCHEME: NovaMeet
@@ -242,6 +244,25 @@ jobs:
           if [ -z "$IPA" ]; then echo "Aucune IPA n'a été créée par xcodebuild -exportArchive" >&2; exit 1; fi
           echo "IPA exportée: $IPA"
           shasum -a 256 "$IPA"
+
+      # Artifact final distinct : il capture les journaux Release et l'IPA après
+      # l'export, sans modifier l'artifact ios-logs utilisé pendant les tests.
+      - name: Journaux Release et IPA en artefact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-release-artifacts
+          path: |
+            build-simulator.log
+            build-tests.log
+            build-archive.log
+            export.log
+            signing.log
+            testflight.log
+            apple-confirmation.log
+            ${{ runner.temp }}/export/*.ipa
+          if-no-files-found: warn
+          retention-days: 7
 
       # Envoi vers TestFlight UNIQUEMENT : aucune soumission à la revue App Store,
       # aucune création de version App Store. Le canal App Store ne sera jamais soumis ici.
