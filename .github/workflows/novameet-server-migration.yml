@@ -1,0 +1,123 @@
+name: NovaMeet server migration
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_full_transfer:
+        description: "Confirm the one-time transfer into the empty NovaMeet serveur project"
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: novameet-server-migration
+  cancel-in-progress: false
+jobs:
+  transfer:
+    if: ${{ inputs.confirm_full_transfer }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      SOURCE_DB_URL: ${{ secrets.NOVAMEET_SOURCE_DB_URL }}
+      TARGET_DB_URL: ${{ secrets.NOVAMEET_TARGET_DB_URL }}
+      SOURCE_S3_ACCESS_KEY: ${{ secrets.NOVAMEET_SOURCE_S3_ACCESS_KEY }}
+      SOURCE_S3_SECRET_KEY: ${{ secrets.NOVAMEET_SOURCE_S3_SECRET_KEY }}
+      TARGET_S3_ACCESS_KEY: ${{ secrets.NOVAMEET_TARGET_S3_ACCESS_KEY }}
+      TARGET_S3_SECRET_KEY: ${{ secrets.NOVAMEET_TARGET_S3_SECRET_KEY }}
+      SOURCE_PROJECT_REF: konpsvqdyqrbmcfefabu
+      TARGET_PROJECT_REF: uarvcwrvizinkmgosgqr
+      AWS_DEFAULT_REGION: us-east-1
+    steps:
+      - name: Check required secure credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in SOURCE_DB_URL TARGET_DB_URL SOURCE_S3_ACCESS_KEY SOURCE_S3_SECRET_KEY TARGET_S3_ACCESS_KEY TARGET_S3_SECRET_KEY; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing GitHub Actions secret for $name (see NOVAMEET-MIGRATION-SETUP.md)"
+              exit 1
+            fi
+          done
+      - name: Install PostgreSQL and AWS clients
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client awscli
+      - name: Verify source and target identities
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_host="$(psql "$SOURCE_DB_URL" -Atqc 'select inet_server_addr()::text || ":" || current_database()')"
+          target_host="$(psql "$TARGET_DB_URL" -Atqc 'select inet_server_addr()::text || ":" || current_database()')"
+          echo "Source reachable: $source_host"
+          echo "Destination reachable: $target_host"
+          [[ "$SOURCE_DB_URL" != "$TARGET_DB_URL" ]] || { echo "::error::Source and target connection strings are identical"; exit 1; }
+      - name: Stop if destination contains application data
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -At <<'SQL'
+          DO $$
+          DECLARE r record; n bigint; total bigint := 0;
+          BEGIN
+            IF EXISTS (SELECT 1 FROM auth.users LIMIT 1) THEN
+              RAISE EXCEPTION 'Destination contains Auth users';
+            END IF;
+            IF to_regclass('storage.objects') IS NOT NULL AND EXISTS (SELECT 1 FROM storage.objects LIMIT 1) THEN
+              RAISE EXCEPTION 'Destination contains Storage objects';
+            END IF;
+            FOR r IN
+              SELECT schemaname, tablename FROM pg_tables
+              WHERE schemaname = 'public'
+                AND tablename NOT IN ('schema_migrations','_prisma_migrations')
+            LOOP
+              EXECUTE format('SELECT count(*) FROM %I.%I', r.schemaname, r.tablename) INTO n;
+              total := total + n;
+            END LOOP;
+            IF total > 0 THEN
+              RAISE EXCEPTION 'Destination contains % public application rows', total;
+            END IF;
+            RAISE NOTICE 'Destination is empty and safe to receive the transfer';
+          END $$;
+          SQL
+      - name: Save destination rollback snapshot
+        run: pg_dump "$TARGET_DB_URL" --format=custom --no-owner --no-acl --file=/tmp/novameet-target-before.dump
+      - name: Export source Auth, app data and Storage metadata
+        run: |
+          set -euo pipefail
+          pg_dump "$SOURCE_DB_URL" --format=custom --data-only --no-owner --no-acl \
+            --schema=auth --schema=public --schema=storage \
+            --exclude-table=storage.buckets \
+            --file=/tmp/novameet-source-data.dump
+      - name: Restore source data into destination
+        run: |
+          set -euo pipefail
+          pg_restore --dbname="$TARGET_DB_URL" --data-only --no-owner --no-acl \
+            --disable-triggers --single-transaction /tmp/novameet-source-data.dump
+      - name: Copy actual Storage files using project S3 endpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/novameet-storage
+          export AWS_ACCESS_KEY_ID="$SOURCE_S3_ACCESS_KEY"
+          export AWS_SECRET_ACCESS_KEY="$SOURCE_S3_SECRET_KEY"
+          for bucket in media private-media certification-private; do
+            aws s3 sync "s3://$bucket" "/tmp/novameet-storage/$bucket" \
+              --endpoint-url "https://$SOURCE_PROJECT_REF.supabase.co/storage/v1/s3" --only-show-errors
+          done
+          export AWS_ACCESS_KEY_ID="$TARGET_S3_ACCESS_KEY"
+          export AWS_SECRET_ACCESS_KEY="$TARGET_S3_SECRET_KEY"
+          for bucket in media private-media certification-private; do
+            aws s3 sync "/tmp/novameet-storage/$bucket" "s3://$bucket" \
+              --endpoint-url "https://$TARGET_PROJECT_REF.supabase.co/storage/v1/s3" --only-show-errors
+          done
+      - name: Verify destination row and object counts
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "SOURCE COUNTS"
+          psql "$SOURCE_DB_URL" -v ON_ERROR_STOP=1 -Atqc "select 'auth.users',count(*) from auth.users union all select 'public.profiles',count(*) from public.profiles union all select 'public.posts',count(*) from public.posts union all select 'public.messages',count(*) from public.messages union all select 'storage.objects',count(*) from storage.objects"
+          echo "DESTINATION COUNTS"
+          psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -Atqc "select 'auth.users',count(*) from auth.users union all select 'public.profiles',count(*) from public.profiles union all select 'public.posts',count(*) from public.posts union all select 'public.messages',count(*) from public.messages union all select 'storage.objects',count(*) from storage.objects"
+      - name: Remove temporary sensitive dumps and media
+        if: always()
+        run: rm -rf /tmp/novameet-source-data.dump /tmp/novameet-target-before.dump /tmp/novameet-storage
