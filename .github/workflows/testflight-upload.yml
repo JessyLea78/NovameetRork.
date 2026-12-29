@@ -1,0 +1,67 @@
+name: TestFlight - upload de l'IPA existante
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_upload:
+        description: Confirmer l'envoi du Build 53 sur TestFlight
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  upload:
+    if: inputs.confirm_upload == true
+    runs-on: macos-15
+    steps:
+      - name: Télécharger l'IPA du run 122
+        uses: actions/download-artifact@v4
+        with:
+          name: ios-release-artifacts
+          run-id: 52400101511
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ./release
+
+      - name: Vérifier l'IPA Build 53
+        id: verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          COUNT=$(find ./release -name '*.ipa' | wc -l | tr -d ' ')
+          if [ "$COUNT" != "1" ]; then
+            echo "Erreur : une seule IPA est attendue."
+            exit 1
+          fi
+          IPA=$(find ./release -name '*.ipa' -print -quit)
+          mkdir -p ./unpacked
+          ditto -x -k "$IPA" ./unpacked
+          APP=$(find ./unpacked/Payload -maxdepth 1 -name '*.app' -type d | head -n 1)
+          PLIST="$APP/Info.plist"
+          BUNDLE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$PLIST")
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$PLIST")
+          BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$PLIST")
+          echo "Bundle: $BUNDLE / Version: $VERSION / Build: $BUILD"
+          test "$BUNDLE" = "app.rork.vfshalqd7dzrrfyc7qzi1"
+          test "$VERSION" = "1.0.12"
+          test "$BUILD" = "53"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          echo "ipa=$IPA" >> "$GITHUB_OUTPUT"
+
+      - name: Envoyer sur TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$ASC_KEY_ID"
+          test -n "$ASC_ISSUER_ID"
+          test -n "$ASC_API_KEY_P8"
+          mkdir -p "$HOME/private_keys"
+          printf '%s' "$ASC_API_KEY_P8" > "$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          xcrun altool --upload-app --type ios --file "${{ steps.verify.outputs.ipa }}" --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
