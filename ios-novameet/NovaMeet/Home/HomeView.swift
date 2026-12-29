@@ -205,7 +205,8 @@ struct HomeView: View {
     private var otherGroups: [StoryGroup] { groups.filter { $0.userId != session.userId } }
 
     private var storiesRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        let myLive = session.userId.flatMap { LiveStoryBadgePolicy.live(for: $0, in: runningLives) }
+        return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 16) {
                 liveBubble
                 VStack(spacing: 6) {
@@ -218,9 +219,23 @@ struct HomeView: View {
                             }
                         } label: {
                             Avatar(url: session.profile?.avatarURL, name: session.profile?.name ?? "", size: 82, ring: myGroup != nil)
+                                .overlay(alignment: .bottom) {
+                                    if myLive != nil {
+                                        Text("LIVE")
+                                            .font(.system(size: 10, weight: .black, design: .rounded))
+                                            .tracking(0.6)
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 8).padding(.vertical, 3)
+                                            .background(Nova.pink, in: Capsule())
+                                            .overlay(Capsule().strokeBorder(.white.opacity(0.9), lineWidth: 1))
+                                            .shadow(color: Nova.pink.opacity(0.8), radius: 6)
+                                            .offset(y: 4)
+                                    }
+                                }
                                 .overlay {
                                     if uploadingStory { ProgressView().tint(.white).frame(width: 82, height: 82).background(.black.opacity(0.4), in: Circle()) }
                                 }
+                                .accessibilityLabel(myLive == nil ? "Ma story" : "LIVE en cours, toucher pour ouvrir ma story")
                         }
                         Button { showStoryPicker = true } label: {
                             Image(systemName: "plus")

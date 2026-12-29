@@ -48,6 +48,32 @@ struct NovaMeetTests {
         #expect(LiveStoryBadgePolicy.live(for: host, in: [ended]) == nil)
     }
 
+    @Test func compteurLiveCouvreAucunUnPlusieursDebutEtFin() {
+        let firstHost = UUID()
+        let secondHost = UUID()
+        let makeLive = { (hostId: UUID, status: String) in
+            LiveRow(id: UUID(), hostId: hostId, title: "Test", kind: "individual",
+                    status: status, commentsEnabled: true, maxViewers: 100,
+                    startedAt: Date(), endedAt: status == "live" ? nil : Date(), createdAt: Date())
+        }
+        let first = makeLive(firstHost, "live")
+        let second = makeLive(secondHost, "live")
+        let ended = makeLive(firstHost, "ended")
+
+        #expect(LiveBadgePolicy.count(in: []) == 0)
+        #expect(LiveBadgePolicy.count(in: [first]) == 1)
+        #expect(LiveBadgePolicy.count(in: [first, second]) == 2)
+        #expect(LiveBadgePolicy.count(in: [first, ended]) == 1)
+        #expect(LiveStoryBadgePolicy.live(for: firstHost, in: [ended]) == nil)
+    }
+
+    @Test func titreLiveAssocieLePseudoOuNomSansMasquerLeTitre() {
+        #expect(LiveHubTitlePolicy.text(hostName: "Camille", title: "Conversation") == "Camille · Conversation")
+        #expect(LiveHubTitlePolicy.text(hostName: "camille", title: "Conversation") == "camille · Conversation")
+        #expect(LiveHubTitlePolicy.text(hostName: "  ", title: "Conversation") == "Conversation")
+        #expect(LiveHubTitlePolicy.text(hostName: nil, title: "Conversation") == "Conversation")
+    }
+
     @Test func ancienneURLPriveeEstReconstruiteEnCheminSignableSansRendreLeBucketPublic() {
         let url = "https://example.supabase.co/storage/v1/object/sign/private-media/owner-id/posts/image.jpg?token=expired"
         let ref = MediaRef.legacy(bucket: "media", path: nil, url: url)

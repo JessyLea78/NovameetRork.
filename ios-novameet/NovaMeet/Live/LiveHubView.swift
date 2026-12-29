@@ -9,6 +9,7 @@ struct LiveHubView: View {
     @State private var birthDateMissing = false
     @State private var roles = RoleCenter.shared
     @State private var lives: [LiveRow] = []
+    @State private var hostProfiles: [UUID: Profile] = [:]
     @State private var invitations: [LiveParticipantRow] = []
     @State private var pendingInvitations: [LiveInvitationRow] = []
     @State private var loading = true
@@ -155,7 +156,8 @@ struct LiveHubView: View {
                                     .background(Nova.pink, in: Capsule())
                                     .foregroundStyle(.white)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(live.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                                    Text(LiveHubTitlePolicy.text(hostName: hostProfiles[live.hostId]?.name, title: live.title))
+                                        .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
                                     Text(live.startedAt, style: .relative)
                                         .font(.caption).foregroundStyle(Nova.secondary)
                                 }
@@ -204,6 +206,7 @@ struct LiveHubView: View {
             async let i = API.myLiveInvitations()
             async let pending = API.pendingLiveInvitations()
             lives = try await l
+            await loadHostProfiles(for: lives)
             invitations = (try? await i) ?? []
             pendingInvitations = (try? await pending) ?? []
             error = nil
@@ -211,6 +214,12 @@ struct LiveHubView: View {
             self.error = friendlyLiveMessage(error)
         }
         loading = false
+    }
+
+    private func loadHostProfiles(for lives: [LiveRow]) async {
+        let missing = Set(lives.map(\.hostId)).filter { hostProfiles[$0] == nil }
+        guard !missing.isEmpty, let profiles = try? await API.profiles(ids: Array(missing)) else { return }
+        for profile in profiles { hostProfiles[profile.id] = profile }
     }
 
     private func start() async {
@@ -257,5 +266,13 @@ struct LiveHubView: View {
         } catch {
             self.error = friendlyLiveMessage(error)
         }
+    }
+}
+
+/// Keeps the broadcast title visible while adding the host's display name or username.
+enum LiveHubTitlePolicy {
+    static func text(hostName: String?, title: String) -> String {
+        let name = hostName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return name.isEmpty ? title : "\(name) · \(title)"
     }
 }

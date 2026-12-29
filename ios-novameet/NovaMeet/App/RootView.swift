@@ -140,6 +140,7 @@ struct MainTabView: View {
 
     var body: some View {
         @Bindable var router = router
+        @Bindable var badges = badges
         // iPhone compact : exactement les 4 onglets et la barre personnalisée d'origine.
         // Largeur régulière (iPad) : barre latérale système (.sidebarAdaptable) avec les
         // sections LIVE, Jeux, Premium, Rewards, Paramètres et Centre OWNER (si OWNER).
@@ -176,7 +177,20 @@ struct MainTabView: View {
                 LiveHubView().novaDestinations()
             }
             .novaTabBarVisibility(hSize)
-            .tabItem { Label("LIVE", systemImage: "dot.radiowaves.left.and.right") }
+            .tabItem {
+                Label("LIVE", systemImage: "dot.radiowaves.left.and.right")
+                    .overlay(alignment: .topTrailing) {
+                        if badges.activeLivesCount > 0 {
+                            Text(badges.activeLivesCount > 9 ? "9+" : "\(badges.activeLivesCount)")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 4)
+                                .frame(minWidth: 16, minHeight: 16)
+                                .background(Nova.pink, in: Capsule())
+                                .offset(x: 8, y: -6)
+                        }
+                    }
+            }
             .tag(AppTab.live)
 
             if hSize == .regular {
@@ -269,6 +283,13 @@ struct MainTabView: View {
             router.invite = IdentifiableString(value: code)
         }
         .task { await badges.start(userId: session.accountId) }
+        .task(id: session.accountId) {
+            guard session.accountId != nil else { return }
+            while !Task.isCancelled {
+                await badges.refreshLives()
+                try? await Task.sleep(for: .seconds(15))
+            }
+        }
         .task(id: session.accountId) {
             // Rôle serveur pour afficher « Centre OWNER » sur iPad uniquement si OWNER.
             if roles.loadedFor != session.accountId {
@@ -494,7 +515,7 @@ struct NovaTabBar: View {
         HStack(alignment: .center, spacing: 0) {
             item(.home, title: "Accueil", icon: "house", filled: "house.fill")
             item(.videos, title: "Vidéos", icon: "play", filled: "play.fill")
-            item(.live, title: "LIVE", icon: "dot.radiowaves.left.and.right", filled: "dot.radiowaves.left.and.right")
+            item(.live, title: "LIVE", icon: "dot.radiowaves.left.and.right", filled: "dot.radiowaves.left.and.right", badge: badges.activeLivesCount)
             createButton
             item(.messages, title: "Messages", icon: "bubble.left", filled: "bubble.left.fill", badge: badges.unreadMessages)
             item(.profile, title: "Profil", icon: "person", filled: "person.fill")
@@ -565,17 +586,25 @@ struct NovaTabBar: View {
     }
 }
 
+enum LiveBadgePolicy {
+    static func count(in lives: [LiveRow]) -> Int {
+        lives.filter(\.isLive).count
+    }
+}
+
 /// Live unread counters (messages + notifications) driven by Supabase realtime.
 @Observable
 final class BadgeCenter {
     var unreadNotifications = 0
     var unreadMessages = 0
+    var activeLivesCount = 0
     private var started = false
 
     func start(userId: UUID?) async {
         guard !started, let userId else { return }
         started = true
         await refresh(userId: userId)
+        await refreshLives()
         let channel = Supa.base.channel("badges-\(userId.uuidString.lowercased())")
         let notes = channel.postgresChange(InsertAction.self, schema: "public", table: "notifications", filter: "user_id=eq.\(userId.uuidString.lowercased())")
         let msgs = channel.postgresChange(InsertAction.self, schema: "public", table: "messages")
@@ -624,6 +653,11 @@ final class BadgeCenter {
                 }
             }
         }
+    }
+
+    func refreshLives() async {
+        guard let lives = try? await API.runningLives() else { return }
+        activeLivesCount = LiveBadgePolicy.count(in: lives)
     }
 
     func refresh(userId: UUID) async {
