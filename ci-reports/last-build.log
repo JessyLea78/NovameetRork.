@@ -1,0 +1,35 @@
+# Rapport CI — 2026-12-29T05:40:00Z
+commit: a5d16206af8c00745bc34c0c1bc218c42f175c93
+declencheur: workflow_dispatch
+statut_compilation: inconnu
+lignes_journal_compilation: 0
+signature_disponible: true
+archive: non tentee
+ipa: 
+confirmation_apple: aucune confirmation App Store Connect
+
+## ERREURS ET AVERTISSEMENTS
+
+## DERNIERES LIGNES DE LA COMPILATION
+journal absent
+
+## TESTS
+
+## PREPARATION SIGNATURE
+journal de preparation absent
+signing.env absent
+
+## ARCHIVE ET SIGNATURE
+journal d'archive absent
+
+## EXPORT IPA
+
+## ENVOI TESTFLIGHT
+journal d'envoi absent
+
+## PREFLIGHT
+bash: ci/preflight.sh: No such file or directory
+
+## RESUME DES TESTS
+aucun résumé Swift Testing trouvé
+lignes d'échec: 0
