@@ -149,6 +149,26 @@ struct HomeView: View {
                         }
                 }
                 .accessibilityLabel("Notifications, \(badges.unreadNotifications) non lues")
+                NavigationLink(value: Route.friends) {
+                    Image(systemName: "person.fill.badge.plus")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(LinearGradient(colors: [Nova.cyan, Nova.blue], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: 42, height: 42)
+                        .glass(21)
+                        .overlay(Circle().strokeBorder(LinearGradient(colors: [Nova.blue.opacity(0.8), Nova.cyan.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.2))
+                        .shadow(color: Nova.cyan.opacity(0.45), radius: 8)
+                        .overlay(alignment: .topTrailing) {
+                            if badges.pendingFriendRequests > 0 {
+                                Text(badges.pendingFriendRequests > 9 ? "9+" : "\(badges.pendingFriendRequests)")
+                                    .font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                                    .padding(.horizontal, 4).frame(minWidth: 18, minHeight: 18)
+                                    .background(Nova.danger, in: Capsule())
+                                    .offset(x: 4, y: -4)
+                            }
+                        }
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel(badges.pendingFriendRequests > 0 ? "Amis, \(badges.pendingFriendRequests) demande(s) en attente" : "Amis")
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 16)

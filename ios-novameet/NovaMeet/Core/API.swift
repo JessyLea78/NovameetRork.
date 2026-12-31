@@ -754,6 +754,25 @@ enum API {
         }
     }
 
+    /// Demandes reçues (« Amis ») : personnes qui me suivent sans que je les suive
+    /// en retour, les plus récentes d'abord (première page de `followerIds(of:)`,
+    /// même borne que les listes paginées existantes).
+    static func pendingFollowBackIds() async throws -> [UUID] {
+        let uid = try me()
+        let followers = try await followerIds(of: uid, offset: 0, limit: 100)
+        guard !followers.isEmpty else { return [] }
+        let following = Set(try await followingIds())
+        let blockedIDs = Set(((try? await blocked()) ?? []).map(\.blockedId))
+        return followers.filter { $0 != uid && !following.contains($0) && !blockedIDs.contains($0) }
+    }
+
+    /// Refuse une demande reçue : supprime le lien `other -> moi`, de la même façon
+    /// que le blocage retire un abonné — sans bloquer la personne.
+    static func declineFollower(_ other: UUID) async throws {
+        try await db.from("follows").delete()
+            .eq("follower_id", value: other.uuidString)
+            .eq("following_id", value: try me().uuidString).execute()
+    }
     struct Stats: Sendable { var posts = 0; var followers = 0; var following = 0 }
 
     static func stats(_ user: UUID) async throws -> Stats {

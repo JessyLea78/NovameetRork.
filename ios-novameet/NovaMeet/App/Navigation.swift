@@ -12,6 +12,7 @@ enum Route: Hashable {
     case chat(UUID, Profile?)
     case hashtag(String)
     case notifications
+    case friends
     case search
     case novaWorld
     case passport
@@ -216,6 +217,7 @@ extension View {
                 case .chat(let id, let other): ChatView(conversationId: id, other: other)
                 case .hashtag(let tag): HashtagView(tag: tag)
                 case .notifications: NotificationsView()
+                case .friends: FriendsView()
                 case .search: SearchView()
                 case .novaWorld: NovaWorldView()
                 case .passport: PassportView()

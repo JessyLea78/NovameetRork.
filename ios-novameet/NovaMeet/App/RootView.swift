@@ -597,6 +597,8 @@ enum LiveBadgePolicy {
 final class BadgeCenter {
     var unreadNotifications = 0
     var unreadMessages = 0
+    /// Demandes d'amis en attente (abonnés non suivis en retour), pour la bulle Amis.
+    var pendingFriendRequests = 0
     var activeLivesCount = 0
     private var started = false
 
@@ -662,6 +664,7 @@ final class BadgeCenter {
 
     func refresh(userId: UUID) async {
         if let n = try? await API.unreadNotificationCount() { unreadNotifications = n }
+        if let ids = try? await API.pendingFollowBackIds() { pendingFriendRequests = ids.count }
         if let convs = try? await API.conversations() {
             unreadMessages = convs.filter { conv in
                 guard let mine = conv.conversationMembers.first(where: { $0.userId == userId }) else { return false }
