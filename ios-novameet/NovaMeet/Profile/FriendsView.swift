@@ -488,9 +488,9 @@ struct FriendsView: View {
 
             let recents = (try? await API.recentProfiles(excluding: me)) ?? []
             quickRecents = Array(recents.filter { !excluded.contains($0.id) }.prefix(12))
-        } catch {
+        } catch let caughtError {
             if pending.isEmpty && quickRecents.isEmpty && common.isEmpty && discovery.isEmpty {
-                error = friendlyMessage(error)
+                error = friendlyMessage(caughtError)
             }
         }
     }
