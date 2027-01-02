@@ -724,10 +724,9 @@ final class LiveEngine {
         do {
             iceServers = try await API.iceServers()
         } catch {
-            // Repli gratuit : STUN public (connexion directe). Le relais TURN reste indisponible,
-            // certains réseaux très fermés pourront alors ne pas recevoir la vidéo.
+            // Repli STUN direct si le service TURN est indisponible.
+            // Ne pas afficher de bannière technique dans l'interface LIVE.
             iceServers = Self.fallbackIceServers
-            notice = "Relais vidéo indisponible : connexion directe utilisée, la vidéo peut être limitée sur certains réseaux."
         }
         await refreshParticipants()
         if let mine = myParticipant {
