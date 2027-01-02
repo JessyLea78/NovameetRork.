@@ -6,12 +6,19 @@ struct BirthDateEntrySheet: View {
     let missing: Bool
     var onDone: () -> Void
 
+    @State private var missingMode: Bool
     @State private var date = Calendar.current.date(byAdding: .year, value: -20, to: .now) ?? .now
     @State private var reason = ""
     @State private var confirm = false
     @State private var sending = false
     @State private var message: String?
     @State private var done = false
+
+    init(missing: Bool, onDone: @escaping () -> Void) {
+        self.missing = missing
+        self.onDone = onDone
+        _missingMode = State(initialValue: missing)
+    }
 
     private var iso: String {
         let f = DateFormatter()
@@ -34,13 +41,13 @@ struct BirthDateEntrySheet: View {
                     DatePicker("Date de naissance", selection: $date, in: range, displayedComponents: .date)
                         .foregroundStyle(.white)
                 } footer: {
-                    Text(missing
+                    Text(missingMode
                          ? "Elle ne peut être saisie qu'une seule fois et ne sera jamais affichée publiquement. Une erreur se corrige ensuite uniquement sur demande examinée."
                          : "Votre date est verrouillée. Indiquez la bonne date et la raison : la demande est examinée avant toute modification.")
                 }
                 .listRowBackground(Nova.surface)
 
-                if !missing {
+                if !missingMode {
                     Section("Raison de la correction") {
                         TextField("Ex. : erreur de saisie à l'inscription", text: $reason, axis: .vertical)
                             .lineLimit(2...4)
@@ -56,22 +63,22 @@ struct BirthDateEntrySheet: View {
 
                 Section {
                     Button {
-                        if missing { confirm = true } else { Task { await send() } }
+                        if missingMode { confirm = true } else { Task { await send() } }
                     } label: {
                         HStack {
-                            Text(missing ? "Enregistrer ma date" : "Envoyer la demande").font(.headline)
+                            Text(missingMode ? "Enregistrer ma date" : "Envoyer la demande").font(.headline)
                             Spacer()
                             if sending { ProgressView().tint(.white) }
                         }
                         .foregroundStyle(Nova.pink)
                     }
-                    .disabled(sending || done || (!missing && reason.trimmingCharacters(in: .whitespaces).count < 5))
+                    .disabled(sending || done || (!missingMode && reason.trimmingCharacters(in: .whitespaces).count < 5))
                 }
                 .listRowBackground(Nova.surface)
             }
             .scrollContentBackground(.hidden)
             .background(NovaBackground(intensity: 0.5))
-            .navigationTitle(missing ? "Date de naissance" : "Demande de correction")
+            .navigationTitle(missingMode ? "Date de naissance" : "Demande de correction")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -91,7 +98,7 @@ struct BirthDateEntrySheet: View {
         sending = true
         defer { sending = false }
         do {
-            if missing {
+            if missingMode {
                 try await API.setBirthDateOnce(iso)
                 message = "Date enregistrée. Vous pouvez relancer votre LIVE."
             } else {
@@ -101,7 +108,13 @@ struct BirthDateEntrySheet: View {
             done = true
             Haptics.success()
         } catch {
-            message = friendlyLiveMessage(error)
+            let raw = String(describing: error).lowercased()
+            if missingMode && raw.contains("birth_date_locked") {
+                missingMode = false
+                message = "Votre date est déjà verrouillée. Indiquez la bonne date et envoyez une demande de correction."
+            } else {
+                message = friendlyLiveMessage(error)
+            }
         }
     }
 }

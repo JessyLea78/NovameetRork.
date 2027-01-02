@@ -2,6 +2,7 @@ import Foundation
 import Supabase
 
 nonisolated struct SavedRow: Decodable, Sendable { let post: Post? }
+nonisolated struct BirthDateSavedRow: Decodable, Sendable { let id: UUID }
 nonisolated struct PostIdRow: Decodable, Sendable {
     let postId: UUID
     enum CodingKeys: String, CodingKey { case postId = "post_id" }
@@ -1095,7 +1096,14 @@ enum API {
 
     /// Saisie unique de la date de naissance (le serveur la verrouille ensuite, migration 42).
     static func setBirthDateOnce(_ date: String) async throws {
-        try await db.from("private_profiles").update(BirthDateUpdate(birthDate: date)).eq("id", value: try me().uuidString).execute()
+        let rows: [BirthDateSavedRow] = try await db.from("private_profiles")
+            .update(BirthDateUpdate(birthDate: date))
+            .eq("id", value: try me().uuidString)
+            .select("id")
+            .execute().value
+        guard !rows.isEmpty else {
+            throw NovaError("La date de naissance n’a pas été enregistrée. Vérifiez vos droits ou demandez une correction.")
+        }
     }
 
     /// Demande de correction d'une date déjà verrouillée, examinée par l'OWNER.

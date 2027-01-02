@@ -727,7 +727,7 @@ final class LiveEngine {
             // Repli gratuit : STUN public (connexion directe). Le relais TURN reste indisponible,
             // certains réseaux très fermés pourront alors ne pas recevoir la vidéo.
             iceServers = Self.fallbackIceServers
-            notice = "Relais vidéo indisponible : connexion directe utilisée, la vidéo peut être limitée sur certains réseaux."
+            // Repli STUN silencieux : ne pas afficher d’alerte technique dans l’interface LIVE.
         }
         await refreshParticipants()
         if let mine = myParticipant {
