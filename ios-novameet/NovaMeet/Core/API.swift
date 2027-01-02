@@ -1094,8 +1094,17 @@ enum API {
     }
 
     /// Saisie unique de la date de naissance (le serveur la verrouille ensuite, migration 42).
+    /// Le SELECT de retour évite de signaler un succès si RLS n'a modifié aucune ligne.
     static func setBirthDateOnce(_ date: String) async throws {
-        try await db.from("private_profiles").update(BirthDateUpdate(birthDate: date)).eq("id", value: try me().uuidString).execute()
+        let userId = try me()
+        let rows: [IdRow] = try await db.from("private_profiles")
+            .update(BirthDateUpdate(birthDate: date))
+            .eq("id", value: userId.uuidString)
+            .select("id")
+            .execute().value
+        guard rows.contains(where: { $0.id == userId }) else {
+            throw NovaError("La date de naissance n'a pas été enregistrée. Réessayez.")
+        }
     }
 
     /// Demande de correction d'une date déjà verrouillée, examinée par l'OWNER.
